@@ -1,0 +1,520 @@
+/* Same chassis as the original studio, with textured black faceplates,
+   inset selector windows and mechanical rocker keys. */
+#ampPanel,#backing{
+  --ink:#f6eddf;--trim:#ff8537;--key-width:39px;--mark-size:.975rem;--preset-size:.9375rem;
+  --face-key:url(assets/grain.svg) 0 0/112px 112px,linear-gradient(163deg,#2b2a29,#1e1d1c 60%,#1a1918);
+  --face-edge:inset 0 1px 0 #ffffff27,inset 0 -1px 1px #0807069c,0 1px 2px #0008;
+  background:url(assets/grain.svg) 0 0/123px 123px,linear-gradient(166deg,#1b1b1c 0%,#0b0b0b 64%,#090909);
+  border:1px solid #474643;border-bottom-color:#282828;
+  box-shadow:inset 0 1px 0 #ffffff45,inset 0 2px 3px #ffffff08,inset 0 -2px 4px #000,0 0 0 2px #070707,0 4px 5px #0008;
+  row-gap:10px;padding-block:16px
+}
+:is(#ampPanel,#backing)::before,:is(#ampPanel,#backing)::after{
+  width:10px;height:10px;margin-top:-5px;
+  background:linear-gradient(130deg,transparent 39%,#000 41% 54%,#999 57%,transparent 61%),linear-gradient(125deg,#b1aca4,#3b3a39 42%,#0a0a0b 75%,#6a6966);
+  box-shadow:inset 0 1px 1px #fff7,0 0 0 1px #000,0 1px 1px 1px #ffffff26,1px 2px 4px #0008
+}
+#ampPanel .ampChooser,#backing .backingType,#backing #jamSounds .soundRow{
+  display:grid;grid-template-columns:minmax(max-content,35%) minmax(0,1fr);gap:4px;align-items:center;min-width:0
+}
+#backing .jamRow{row-gap:9px}
+:is(#ampPanel,#backing) .ampMark,#ampPanel .monitorActions button span{
+  display:inline-block;white-space:nowrap;letter-spacing:-.012em;text-transform:none;
+  font:700 var(--mark-size)/1.25 DM,Arial,sans-serif;color:var(--ink)
+}
+#ampPanel .ampChooser,#backing .backingType,#backing #jamSounds .soundRow{padding-top:11px}
+.ampLamps{display:flex;align-items:center;justify-content:center;gap:7px;pointer-events:none}
+.ampLamps i{
+  display:block;width:6px;height:6px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 39% 27%,#aaa7a1,#65615c 49%,#393634 80%);
+  box-shadow:0 0 0 1px #0a0909,0 1px 1px 1px #fff2
+}
+.ampLamps i.lit{
+  background:radial-gradient(circle at 42% 32%,#fff5ba,#ffbd3e 32%,#ff910b 64%,#d75600);
+  box-shadow:0 0 0 1px #6e340a,0 0 4px 1px #fc7b0ace,0 0 10px 2px #ff6b0738
+}
+.presetLamps{display:none}
+:is(#ampPanel,#backing) .presetLamps{
+  position:absolute;display:flex;top:-12px;left:0;right:0;height:6px
+}
+.presetAnnouncement{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px}
+.presetKey{display:none}
+:is(#ampPanel,#backing) .ampPreset{
+  border-radius:10px;padding:2px;min-width:0;display:grid;grid-template-columns:var(--key-width) minmax(0,1fr) var(--key-width);
+  background:#080808;box-shadow:0 1px 1px #ffffff29,0 -1px 1px #000,inset 0 0 0 1px #050505
+}
+:is(#ampPanel,#backing) .ampPreset .icon{display:none}
+#ampPanel .ampPreset #homeAmp,#backing .ampPreset #backingType,#backing #jamSounds .ampPreset #kitTone{
+  width:100%;min-width:0;max-width:none;padding:0 2px;height:37px;letter-spacing:-.015em;
+  color:var(--ink);font:700 var(--preset-size)/1.2 DM,Arial,sans-serif;text-align:center;text-align-last:center;
+  background:linear-gradient(90deg,#000a 0,transparent 7%,transparent 93%,#0009 100%),linear-gradient(#070707,#151412 36%,#100f0e 66%,#070706);
+  box-shadow:inset 0 1px #ffffff2e,inset 0 -1px #fff1,inset 0 2px 6px #000;
+  border:0;border-radius:2px;text-shadow:0 1px 2px #000
+}
+/* Keep the longest kit name inside the window on smaller phones. */
+@supports (width:1cqi){
+  #backing #jamSounds .ampPreset{container-type:inline-size}
+  #backing #jamSounds .ampPreset #kitTone{font-size:clamp(.75rem,(100cqi - 2 * var(--key-width) - 6px) / 7.6,var(--preset-size))}
+}
+#detectParts{grid-column:1/-1;min-height:46px;width:100%;border-top:1px solid #383838}
+.ampPreset option{background:#202020;color:#fff}
+:is(#ampPanel,#backing) .presetKey{
+  display:grid;place-items:center;padding:0;height:37px;border-radius:8px 3px 3px 8px;
+  color:var(--ink);background:var(--face-key);box-shadow:var(--face-edge)
+}
+:is(#ampPanel,#backing) .presetKey::before{
+  content:"";border-block:5px solid transparent;border-right:7px solid currentColor;
+  filter:drop-shadow(0 1px 1px #000);margin:0 2px 1px 0
+}
+:is(#ampPanel,#backing) select+.presetKey{border-radius:3px 8px 8px 3px}
+:is(#ampPanel,#backing) select+.presetKey::before{transform:rotate(180deg);margin:0 0 1px 2px}
+/* Paired, compact rocker switches. Keep a full fingertip target. */
+#ampPanel .monitorActions{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:10px;min-width:0;padding:0
+}
+#ampPanel .monitorActions #liveInput,.driveSwitch{
+  display:flex;justify-content:center;gap:10px;padding:0 10px;
+  min-width:0;min-height:44px;height:44px;border:1px solid #080808;
+  border-radius:9px;background:var(--face-key,linear-gradient(#302f2f,#222121));color:var(--ink,#f6eddf);
+  box-shadow:var(--face-edge,inset 0 1px #fff2),0 1px 1px #ffffff1d;
+  font:700 .93rem/1.15 DM,Arial,sans-serif;letter-spacing:-.01em;white-space:nowrap;
+  transition:color .12s,box-shadow .12s
+}
+#ampPanel .monitorActions button span{font-size:.9rem}
+#ampPanel .monitorActions :is(#homeDistortion,#liveInput){
+  position:relative;min-height:38px;height:38px;gap:8px;border-radius:8px;
+}
+#ampPanel .monitorActions button::before{content:"";position:absolute;inset:-3px 0}
+#ampPanel .monitorActions #liveInput .icon{flex:none}
+#ampPanel .monitorActions #liveInput .icon{width:16px;height:16px;stroke-width:1.8;display:block;color:inherit}
+#ampPanel .monitorActions #liveInput[aria-pressed=true] .icon{color:var(--trim)!important}
+#ampPanel .monitorActions #liveInput::after,:is(.driveSwitch,.clickSwitch)::after{
+  content:"";width:9px;height:9px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 42% 30%,#857468,#42342e 46%,#1b1513);
+  box-shadow:0 0 0 1px #090909,0 1px 1px 1px #ffffff25
+}
+#ampPanel .monitorActions #liveInput[aria-pressed=true]::after,:is(.driveSwitch,.clickSwitch)[aria-checked=true]::after{
+  background:radial-gradient(circle at 42% 32%,#fffbd7,#ffbe51 39%,#ff741b 71%,#9b4009);
+  box-shadow:0 0 0 1px #693719,0 0 6px 1px #ff6a0cb0,0 0 12px 3px #ff500840
+}
+#ampPanel .ampPreset:has(select:disabled) .presetLamps{opacity:.35}
+:is(#ampPanel,#backing) .ampPreset :focus-visible{outline-offset:-2px;z-index:1}
+@media(hover:hover){
+  :is(#ampPanel,#backing) .presetKey:enabled:hover,#ampPanel .monitorActions button:enabled:hover{color:var(--trim);filter:brightness(1.12)}
+}
+:is(#ampPanel,#backing) button.presetKey:enabled:active,#ampPanel .monitorActions button:enabled:active{
+  transform:translateY(1px);box-shadow:inset 0 3px 7px #000,0 1px #fff2;color:var(--trim)
+}
+:is(#ampPanel,#backing) select:disabled{opacity:.55;cursor:default}
+@media(max-width:1020px){
+  #ampPanel,#backing{--preset-size:.925rem;--mark-size:.95rem;--key-width:37px}
+  #ampPanel .monitorActions button span{font-size:.9rem}
+  #ampPanel .monitorActions{gap:7px}
+  #ampPanel .monitorActions #liveInput{padding-inline:6px!important}
+}
+@media(min-width:681px) and (max-width:800px){
+  #ampPanel{grid-template-columns:minmax(310px,1.15fr) minmax(0,1fr)}
+  #ampPanel .monitorActions{gap:10px}
+  #ampPanel .monitorActions #liveInput{gap:6px}
+  #ampPanel,#backing{--mark-size:.9rem;--preset-size:.89rem;--key-width:34px}
+}
+@media(max-width:680px){
+  #ampPanel,#backing{padding-block:12px;--mark-size:.94rem;--key-width:clamp(36px,9.7vw,40px);row-gap:10px}
+  :is(#ampPanel,#backing)::before,:is(#ampPanel,#backing)::after{top:9px;width:6px;height:6px}
+  #ampPanel .monitorActions{grid-column:1;grid-row:2;gap:12px;margin-bottom:2px}
+  #homeKnobs{grid-row:3}
+  #backing .jamRow{grid-template-columns:minmax(0,1fr);gap:9px}
+  #ampPanel .ampChooser,#backing .backingType,#backing #jamSounds .soundRow{grid-template-columns:minmax(max-content,32%) minmax(0,1fr)}
+}
+@media(max-width:389px){
+  #ampPanel,#backing{--mark-size:.9rem;--preset-size:.9rem;--key-width:35px}
+}
+@media(max-width:354px){
+  #ampPanel,#backing{--mark-size:.875rem;--preset-size:.875rem;--key-width:31px}
+  #ampPanel .monitorActions #liveInput{gap:5px}
+  #ampPanel #homeDistortion{gap:5px;padding:0 4px!important}
+}
+.meterInfo .timingLamps{display:inline-flex;align-items:center;gap:6px;padding-block:3px}
+.timingLamps i{
+  background:radial-gradient(circle at 35% 23%,#ffffff54 0%,transparent 32%),currentColor;
+  width:12px;height:12px;border:1px solid #0007;border-radius:50%;opacity:.32;
+  box-shadow:0 0 0 1px #000,0 1px 1px 1px #fff3,inset 0 0 5px #000c;transition:box-shadow .1s,opacity .1s
+}
+.timingLamps i:nth-child(1){color:#ff3931}
+.timingLamps i:nth-child(2){color:#ff821c}
+.timingLamps i:nth-child(3){color:#ffda3e}
+.timingLamps i:nth-child(4){color:#a8e844}
+.timingLamps i:nth-child(5){color:#36ee79}
+.timingLamps[data-level="1"] i:nth-child(1),.timingLamps[data-level="2"] i:nth-child(2),
+.timingLamps[data-level="3"] i:nth-child(3),.timingLamps[data-level="4"] i:nth-child(4),
+.timingLamps[data-level="5"] i:nth-child(5){
+  opacity:1;box-shadow:0 0 0 1px #000,0 0 7px 1px currentColor,inset 0 1px 2px #fffd
+}
+@media(max-width:680px){
+  .meterInfo .timingLamps{gap:5px}
+  .timingLamps i{width:11px;height:11px}
+}
+
+/* One place to audition and save a selection from the original take. */
+#save.clipAction{height:42px;gap:8px;background:#ff602e;color:#150e0b;padding-inline:15px}
+#save.clipAction span{display:inline}
+#save.clipAction .icon{width:17px}
+#modal:has(#clipTools){width:min(520px,calc(100vw - 24px))}
+#content:has(#clipTools){gap:11px}
+#clipTools{display:grid;min-width:0;gap:11px}
+#clipTools .between{margin-bottom:-5px}
+#clipTools button{user-select:none;-webkit-user-select:none}
+#hearClip{color:#ff996e}
+#hearClip .icon{width:16px}
+#clipError,#saveError{color:#ffb296}
+#clipWave{
+  height:92px;touch-action:none;position:relative;isolation:isolate;cursor:ew-resize;user-select:none;-webkit-user-select:none;
+  margin-inline:9px;background:#0c0c0b;border-radius:4px;box-shadow:0 0 0 1px #444
+}
+#clipWave canvas{display:block;width:100%;height:100%}
+.clipSpan{position:absolute;inset:0;overflow:hidden;border-radius:4px;pointer-events:none}
+.clipSpan::after{
+  content:"";position:absolute;left:var(--left);right:calc(100% - var(--right));inset-block:0;
+  background:#ff602e0c;box-shadow:0 0 0 100vw #0a0a0ac4,inset 0 2px var(--orange),inset 0 -2px var(--orange)
+}
+.clipEdge{position:absolute;top:0;bottom:0;width:42px;left:var(--left);transform:translateX(-50%);cursor:ew-resize;outline-offset:0}
+#edge1{left:var(--right)}
+.clipEdge::before,.clipEdge::after{content:"";position:absolute;inset:0 auto 0 calc(50% - 1.5px);width:3px;background:#ff7440}
+.clipEdge::after{
+  width:18px;height:34px;left:calc(50% - 9px);border-radius:5px;
+  background:linear-gradient(#602411,#602411) center / 2px 14px no-repeat,#ff7746;
+  box-shadow:0 1px 3px #0008,inset 0 1px #ffffff8f
+}
+#edge1::after{top:auto}
+#edge0{bottom:50%}
+#edge1{top:50%}
+#edge0::before{bottom:-100%}
+#edge1::before{top:-100%}
+.clipEdge:focus-visible::after{outline:2px solid white;outline-offset:2px}
+#clipCursor{position:absolute;top:0;bottom:0;width:2px;background:white;pointer-events:none}
+#clipTools #barSnap{width:100%;min-height:54px;padding-block:8px}
+#clipTools #snapInfo{margin-top:2px}
+@media(max-width:680px){
+  .deckHead:has(.clipAction) #export span{display:none}
+  .deckHead:has(.clipAction) #export{height:42px;width:42px}
+  #save.clipAction{padding-inline:10px;gap:6px;font-size:.875rem}
+  #clipWave{height:84px}
+}
+@media(max-width:374px){
+  #save.clipAction .icon{display:none}
+  #modal:has(#clipTools){padding-inline:13px}
+}
+
+/* The four positions stay fixed as the LEDs change shape. */
+.cover{--inset:14px}
+#covers .cover strong{left:var(--inset);bottom:29px}
+#covers .cover:before{background:linear-gradient(180deg,transparent 30%,#06050535 47%,#080707d9 78%,#0b0a0a 99%)}
+.cover .beatLamps{
+  position:absolute;left:calc(var(--inset) + 1px);bottom:13px;gap:8px;
+  padding:0;pointer-events:none
+}
+.cover .beatLamps i{width:7px;height:7px}
+.cover{touch-action:pan-y pinch-zoom;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cover .beatLamps i.favourite{
+  position:relative;background:none;box-shadow:none;filter:drop-shadow(0 1px 1px #000)
+}
+.cover .beatLamps i.favourite::before{
+  content:"";position:absolute;inset:-38%;background:radial-gradient(circle at 39% 27%,#aaa7a1,#65615c 49%,#393634 80%);
+  clip-path:polygon(50% 0,65% 33%,100% 38%,74% 63%,81% 99%,50% 81%,19% 99%,26% 63%,0 38%,35% 33%)
+}
+.cover .beatLamps i.favourite.lit{filter:drop-shadow(0 0 4px #ff7412)}
+.cover .beatLamps i.favourite.lit::before{background:linear-gradient(#fffad2 14%,#ffcc48 50%,#ff7900)}
+.cover.holdingBeat .beatLamps::after{
+  content:"";position:absolute;height:2px;inset:auto 0 -6px;border-radius:2px;
+  background:#ffb04c;transform-origin:left;animation:starHold 1.8s linear .2s both
+}
+@keyframes starHold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.cover.holdingBeat .beatLamps::after{animation:none}}
+.cover:focus-visible{outline:2px solid #ffc78c;outline-offset:2px}
+@media(max-width:1020px){
+  .cover{--inset:10px}
+  #covers .cover strong{bottom:24px}
+  .cover .beatLamps{bottom:10px;gap:7px}
+  .cover .beatLamps i{width:6px;height:6px}
+}
+@media(max-width:680px){
+  #groove .stylesLabel{gap:6px;margin:14px 0 10px}
+  #covers .cover strong{font-size:clamp(.81rem,3.55vw,1.05rem)}
+}
+@media(max-width:367px){
+  .cover{--inset:7px}
+  #covers .cover strong{font-size:clamp(.73rem,3.45vw,.81rem);bottom:21px}
+  .cover .beatLamps{bottom:9px}
+}
+
+/* The tuning needle sits in the same position during practice and recording. Only the glass is a switch. Tone and timing are separate. */
+#indicators{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(328px,37vw,390px);
+  gap:12px 24px;align-items:center;padding-block:11px
+}
+#instruments{
+  display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);
+  min-width:0;width:100%;max-width:424px;gap:16px;align-items:center;
+  font-size:.95rem;--lens:#ffbd72
+}
+#guitarTuner{
+  display:block;position:relative;width:100%;height:auto;min-width:0;background:#080706;
+  padding:3px;border-radius:9px;border:1px solid #030303;
+  box-shadow:0 1px 1px #fff4,0 -1px 1px #0008,inset 0 1px 0 #49453d,inset 0 -1px 0 #27231e;
+  -webkit-user-select:none;user-select:none;container-type:inline-size
+}
+#guitarTuner:active{transform:none}
+#guitarTuner[aria-pressed=true]{--lens:#ffd391}
+#guitarTuner.inTune{--lens:#a6f788}
+#tuneGauge{display:block;overflow:hidden;border-radius:5px;pointer-events:none}
+#tuneGauge svg{width:100%;height:auto;display:block}
+#tuneGauge text{stroke:none;font:700 12px DM,sans-serif;text-anchor:middle;dominant-baseline:central}
+#tuneGauge .legend{font-size:10px;letter-spacing:.055em;fill:#694832}
+#tuneGauge .pointer{transform-origin:110px 117px;transition:transform .075s ease-out,opacity .12s}
+#tuneDisplay{
+  position:absolute;display:flex;align-items:center;justify-content:center;left:25%;right:25%;top:56%;height:25%;
+  font:700 .8125rem/1.05 DM,sans-serif;font-size:clamp(.725rem,7.5cqi,1rem);
+  font-variant-numeric:tabular-nums;letter-spacing:-.018em;white-space:pre;
+  color:var(--lens);text-shadow:0 0 5px color-mix(in srgb,var(--lens) 38%,transparent);
+  border-radius:4px;background:linear-gradient(#312921,#181511 55%,#251f18);
+  box-shadow:0 -1px 1px #765936,0 1px 1px #fff6d6,inset 0 2px 3px #0b0807;pointer-events:none
+}
+#guitarTuner::after{
+  content:"";position:absolute;inset:3px;border-radius:5px;pointer-events:none;
+  background:linear-gradient(158deg,#ffffef38,transparent 41%,#fff2 42%,transparent 55%);
+  box-shadow:inset 0 2px 7px #1b0e02a3,inset 0 -2px 4px #4c2c0342
+}
+.readouts{min-width:0;align-self:center;display:grid;grid-template-rows:auto auto}
+#tuningOptions,.meterInfo strong{
+  display:flex;align-items:center;gap:6px;width:100%;justify-content:space-between;
+  font-size:.95rem;line-height:1.25;letter-spacing:-.012em
+}
+#tuningOptions{
+  min-width:0;height:40px;padding:0;border-radius:0;text-align:left;
+  border-bottom:1px solid #ffffff21;box-shadow:0 1px #0006
+}
+#tuningName{font-size:.875rem;margin-left:auto;color:#efc597;font-weight:400}
+#tuningOptions .icon{width:14px;height:14px;color:#d3b492;margin-left:-3px}
+#tuningOptions{position:relative;cursor:pointer}
+#tuningOptions:hover #tuningName,#tuningOptions:focus-within #tuningName{color:#ff9959}
+#tuningOptions #tuning{
+  position:absolute;inset:0;opacity:0;width:100%;min-width:0;height:100%;min-height:0;margin:0;
+  padding:0;appearance:none;cursor:pointer;font-size:16px
+}
+#tuningOptions:focus-within{outline:2px solid #ffab79;outline-offset:2px;border-radius:5px}
+.meterInfo{min-height:40px;display:grid;align-content:center;gap:2px;padding-block:5px}
+.meterInfo small{color:#cfcac2;line-height:1.2}
+#jamMeter .meterInfo small{display:flex;justify-content:space-between;gap:4px;align-items:baseline;flex-wrap:wrap;font-size:.795rem}
+#jamMeter .meterInfo small[hidden]{display:none}
+.timingAverage{color:#efc597;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+#jamMeter .timingAverage{font-size:inherit;margin-left:auto}
+#trackInfo .timingAverage::before{content:' · ';color:#98948e}
+#mixTiming{row-gap:12px}
+
+@media(max-width:940px){
+  #indicators{gap:12px 17px}
+  #instruments{gap:12px}
+}
+@media(max-width:800px){
+  #indicators{grid-template-columns:minmax(0,1fr) minmax(295px,1.1fr);column-gap:14px}
+  #instruments{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:11px}
+  #tuningOptions,.meterInfo strong{font-size:.9rem;gap:4px}
+  #tuningName{font-size:.8125rem}
+  #tuneDisplay{left:22%;right:22%}
+  #tuneGauge .legend{font-size:9px}
+  #tuningOptions{height:36px}
+  .meterInfo{min-height:36px}
+}
+@media(max-width:680px){
+  #indicators{grid-template-columns:minmax(0,1fr);gap:9px;padding-block:11px}
+  #instruments{max-width:434px;justify-self:center}
+  #tuningOptions{height:38px}
+}
+@media(max-width:389px){
+  #indicators{padding-inline:10px}
+  #instruments{gap:9px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  #tuneDisplay{font-size:.72rem;letter-spacing:-.025em}
+}
+@media(max-width:354px){
+  #instruments{gap:8px}
+  #tuningName{font-size:.75rem;line-height:1.05;text-align:right}
+  #tuningOptions,.meterInfo strong{font-size:.855rem}
+  .meterInfo .timingLamps{gap:4px}
+  .meterInfo,.readouts #tuningOptions{min-height:32px;height:auto}
+  #loopTitle,#barNo{font-size:.77rem}
+}
+@media(prefers-reduced-motion:reduce){#tuneGauge .pointer{transition:none}}
+
+/* Put the volume dial on the same centreline on both faceplates. */
+#rhythmKnobs{grid-template-columns:20% 30% 30% 20%}
+#rhythmKnobs>.potSlot{--dial:inherit}
+#ampPanel #homeKnobs,#backing #rhythmKnobs{border-left-width:1px}
+#home #mainActions{gap:10px}
+#library span{display:inline}
+#navigation #output{min-width:44px;width:44px;height:44px;padding:0}
+#navigation #output .icon{width:23px;height:23px}
+#navigation #output.inputActive::after{left:28px;top:9px}
+#preferences #autoMonitor{width:100%;margin-top:14px;padding-block:12px;border-block:1px solid #383838}
+#autoMonitor #autoMonitorNote{display:block;margin:3px 0 0;line-height:1.4}
+#guitarTuner[aria-pressed=false] #tuneGauge{filter:brightness(.59) saturate(.4)}
+#guitarTuner[aria-pressed=false] #tuneDisplay{
+  inset:59% auto auto 50%;transform:translateX(-50%);width:max-content;
+  height:21%;min-height:15px;padding:0 6%;font-size:clamp(.75rem,6.3cqi,.83rem);
+  color:#ebdcc7;text-shadow:none
+}
+#recordNew{height:42px;gap:9px;white-space:nowrap}
+#recordNew .dot{flex:none;width:11px;height:11px;background:var(--orange)}
+#recordNew + #save{margin-left:-4px}
+@media(min-width:681px) and (max-width:850px){
+  #player .deckHead .mini{gap:10px}
+  #player .deckHead:has(#recordNew:not([hidden])) #export{width:44px;padding-inline:0}
+  #player .deckHead:has(#recordNew:not([hidden])) #export span{display:none}
+}
+@media(max-width:680px){
+  #player .deckHead:has(#recordNew:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  #player .deckHead:has(#recordNew:not([hidden])) .mini{width:100%;gap:8px}
+  #player #recordNew,#player #save.clipAction{flex:1 1 auto;margin:0;height:44px;font-size:.875rem;padding-inline:6px;gap:6px}
+  #player #recordNew{flex-grow:1.17}
+  #player #save.clipAction{white-space:nowrap}
+  #player .deckHead:has(.clipAction) #export{width:44px;height:44px;padding-inline:0}
+}
+@media(max-width:389px){
+  #player #recordNew .recordWord{display:none}
+  #player #recordNew .recordWord+span{text-transform:capitalize}
+  #player #save.clipAction .icon{display:none}
+  #player .deckHead:has(#recordNew:not([hidden])) .mini{gap:6px}
+}
+#mixMeter .meterInfo strong{justify-content:flex-start;gap:15px}
+#mixMeter .meterInfo{gap:6px}
+#mixMeter .meterInfo small{font-size:.875rem}
+#mixTiming{grid-template-columns:minmax(0,1fr) minmax(235px,1fr);gap:18px}
+#mixTiming .tightControls{grid-template-columns:1fr 1fr}
+#mixTiming #grid{width:100%}
+#mixTiming .tightControls .select{grid-row:auto;grid-column:auto}
+#player .deckHead .mini{flex:none}
+#player .deckHead h2{flex:1}
+.mixTone{display:flex;align-items:center;gap:12px;min-width:0}
+.mixTone .ampSelect{flex:1;gap:8px}
+.mixTone .driveSwitch,#alongOptions .driveSwitch{gap:8px}
+#mixRhythm{grid-template-columns:minmax(0,1fr) minmax(210px,23%) minmax(160px,20%);padding-inline:18px}
+#drumDials{align-items:center;align-self:center}
+#mixRhythm .control{min-width:0;gap:8px;flex-direction:column;align-items:stretch}
+#mixRhythm .soundRow .select,#mixRhythm #kitTone{max-width:none;width:100%;min-width:0}
+#mixRhythm #tempo{min-width:0;width:100%;justify-content:space-between}
+#mixRhythm #tempo,#mixRhythm #kitTone{height:44px}
+#player .mixTone :is(.select,select){min-width:0}
+@media(max-width:1050px){
+  .mixTone .ampSelect{grid-template-columns:1fr;gap:4px}
+  .mixTone .ampSelect label{display:flex;align-items:baseline;gap:6px}
+  .mixTone .ampSelect select{width:100%;max-width:none}
+  .mixTone #mixVoice{display:none}
+  .mixTone{align-items:end}
+  #player .mixTone select{height:44px}
+}
+@media(max-width:960px){
+  #home #mainActions button{padding-inline:14px;min-width:0}
+  #home #mainActions{gap:8px}
+  #mixRhythm .control{padding-inline:12px}
+  #mixRhythm{grid-template-columns:minmax(0,1fr) 180px 142px}
+  #drumDials{--dial:64px}
+  #ampPanel .monitorActions #liveInput,#ampPanel #homeDistortion{gap:7px;padding-inline:6px}
+}
+@media(max-width:800px){
+  #ampPanel #homeKnobs,#backing #rhythmKnobs{
+    padding-inline:0;border-left:0;--dial:clamp(50px,15vw,66px)
+  }
+  #home #mainActions button{font-size:.93rem;gap:6px}
+  #player #alongOptions:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  #player #alongOptions select{width:100%;min-width:0}
+  #mixRhythm{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 0;padding:16px 10px}
+  #drumDials{grid-column:1/-1}
+  #mixRhythm .control{margin:0;grid-column:auto;padding-block:0}
+  #mixRhythm .control.tempoRow{border-top:0;border-left:1px solid #424242}
+  #mixRhythm .control label{display:flex;width:auto;height:auto;overflow:visible;position:static;clip-path:none}
+  #drumDials .potSlot{--dial:inherit}
+  #jamMeter .timingLamps{gap:4px}
+  #jamMeter .timingLamps i{width:11px;height:11px}
+}
+@media(min-width:681px) and (max-width:800px){
+  #ampPanel .monitorActions{gap:6px}
+  #ampPanel .monitorActions #liveInput,#ampPanel #homeDistortion{gap:5px;padding-inline:3px}
+  #ampPanel .monitorActions button span{font-size:.86rem}
+}
+@media(max-width:680px){
+  #home #mainActions{gap:7px}
+  #home #mainActions :is(button,#jam){padding:0 3px;gap:6px;min-width:0;white-space:nowrap;font-size:clamp(.815rem,3.65vw,.94rem)}
+  #home #mainActions .icon{width:16px;height:16px;display:block}
+  #navigation #output{margin-right:-4px}
+  #ampPanel .monitorActions{margin-bottom:0}
+  #mixTiming{grid-template-columns:1fr;gap:6px}
+  #mixMeter .meterInfo{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #mixMeter .meterInfo strong{width:auto;flex-shrink:0;gap:8px}
+  #mixMeter .meterInfo small{text-align:right;font-size:.8rem;text-wrap:balance}
+  #mixTiming .tightControls{grid-template-columns:1fr 1.3fr}
+  #mixTiming .tightControls #grid{height:44px;font-size:.9rem}
+  #player #alongOptions:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+  #alongOptions #alongSlot{grid-area:1/2/3/3;min-width:81px}
+  #alongOptions .driveSwitch{height:42px}
+  #player .mixTone{gap:9px}
+  #player :is(.mixTone,#alongOptions) select,#mixRhythm #kitTone{padding-inline:8px 23px;font-size:.91rem}
+  #player :is(.mixTone,#alongOptions) .select .icon,#mixRhythm .soundRow .select .icon{right:6px;width:14px}
+  #mixRhythm .control{padding-inline:8px}
+  #drumDials .rk-key{font-size:clamp(.74rem,3.2vw,.9rem)}
+  #mixKnobs .rk-key span{display:none}
+}
+@media(max-width:490px){
+  #player .deckHead h2{
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    font-size:1.05rem;line-height:1.18;white-space:normal;overflow-wrap:anywhere
+  }
+  #player .deckHead .mini{gap:6px}
+  #player .mixTone .driveSwitch{padding-inline:6px;gap:5px;font-size:.86rem}
+  #mixRhythm #kitTone{font-size:.855rem}
+}
+@media(max-width:374px){
+  #ampPanel #homeKnobs,#backing #rhythmKnobs{--dial:clamp(46px,15.2vw,55px)}
+  #rhythmKnobs .rk-dial :is(.rk-pointer,.rk-pot){inset:8px}
+  #rhythmKnobs .rk-pointer::after{height:9px}
+  #home #mainActions{gap:5px}
+  #home #mainActions :is(#jam,button){font-size:.8rem;gap:4px}
+  #home #mainActions #jam .icon{display:none}
+  #ampPanel .monitorActions{gap:6px}
+  #drumDials{--dial:55px}
+  #drumDials .rk-key{font-size:.7rem}
+  #mixTiming .timingLamps i,#jamMeter .timingLamps i{width:10px;height:10px}
+  #mixTiming .timingLamps,#jamMeter .timingLamps{gap:4px}
+  #player .mixTone .driveSwitch{padding-inline:5px;gap:4px;font-size:.81rem}
+  #player .mixTone .driveSwitch b{min-width:44px;gap:4px}
+  #player :is(.mixTone,#alongOptions) select{padding-inline:6px 21px;font-size:.85rem}
+  #mixRhythm{grid-template-columns:1.1fr 1fr}
+  #mixRhythm #kitTone{padding-inline:5px 18px;font-size:.78rem}
+  #mixRhythm .soundRow .select .icon{right:3px;width:12px}
+  #mixRhythm #tempo{padding-inline:5px;gap:3px;font-size:.82rem}
+}
+
+/* Both transport keys use the same red jewel. Only an active transport glows. */
+#home #description:empty{display:none}
+#home:has(#description:empty){min-height:0}
+#home #description:empty+#mainActions{margin-top:18px}
+#home #mainActions .transportKey{
+  border:1px solid #070606;border-radius:9px;
+  background:url(assets/grain.svg) 0 0/112px 112px,linear-gradient(170deg,#353331,#272524 60%,#201f1e);
+  box-shadow:inset 0 1px #ffffff33,inset 0 -1px 1px #0008,0 1px 1px #ffffff30,0 2px 4px #0009;
+  color:#faf2e7;text-shadow:0 1px 1px #000;gap:10px;
+}
+#home #mainActions .transportKey::after{
+  content:"";width:10px;height:10px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 40% 31%,#cf685f,#8d2824 26%,#490e0d 72%,#250807);
+  box-shadow:0 0 0 2px #130807,0 1px 1px 2px #ffffff29
+}
+#home #mainActions :is(#jam[aria-pressed=true],#stop:enabled)::after{
+  background:radial-gradient(circle at 42% 30%,#ffe5cf,#ff5333 36%,#f11c12 70%,#9c1512);
+  box-shadow:0 0 0 1px #591615,0 0 6px 1px #ff3519ba,0 0 13px 3px #ff210d52
+}
+#home #mainActions .transportKey:enabled:active{box-shadow:inset 0 2px 6px #0009,0 1px #fff3}
+#rhythmKnobs #roomPot:has(:disabled){opacity:.55}
+@media(max-width:680px){
+  #home #mainActions .transportKey{flex:1;gap:8px}
+  #home #description:empty+#mainActions{margin-top:15px}
+}

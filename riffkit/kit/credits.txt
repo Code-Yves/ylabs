@@ -1,0 +1,75 @@
+RiffKit • sound sources
+
+Drum samples provided by DrumGizmo.org
+
+If you release music using the kit, include the line above when you
+supply album credits or liner notes. The original author allows the
+credit to be omitted if no such credits exist.
+
+MuldjordKit by Lars Muldjord / the DrumGizmo team. SFZ port by kinwie.
+https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit
+https://github.com/sfzinstruments/DrumGizmo.MuldjordKit
+Source and adapted drum samples licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Intuzu LLC mixed the microphones in Breaker, trimmed the recordings
+and matched levels for its Audizer one-shots.
+https://audizer.com/free-drum-kits/muldjord-kit/
+https://audizer.com/sample-packs/muldjord-kit-wav.zip
+
+Big Rusty Drums by Karoryfer Samples. CC0 1.0.
+https://shop.karoryfer.com/pages/free-big-rusty-drums
+Audizer one-shots rendered by Intuzu LLC.
+https://audizer.com/sample-packs/big-rusty-wav.zip
+
+RiffKit combines original stereo strikes from these sets. Edits include
+selection, pitch, EQ, dynamics, fades, layering, resampling, gain and
+stereo placement. The bank contains 67 articulations at 44.1 kHz.
+No endorsement is implied.
+
+Guitar cabinet responses
+Jester's Brutal Pack 1.0 by Bastian Karschewski / Jester Dyne
+Productions, 2022. CC0 1.0. The first 1024 samples at 48 kHz of the
+Vintage 30 (1_Cookie_Monster) and DV-77 (2_Darth_Genocider) captured
+with an SM57. Trimmed by CoyoPedal. RiffKit fades the tails, blends
+the two responses and converts them to the playback sample rate.
+https://www.jester-dyne-productions.com/brutal-ir-pack/
+https://github.com/dashersw/coyopedal/tree/main/assets/cabinets
+
+Demo guitars
+Original arrangements using the bridge-pickup samples from
+FreePats Electric Guitar FSBS (direct), version 2022-09-11. CC0 1.0.
+Notes are resampled, articulated and sequenced in RiffKit.
+https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html
+https://github.com/freepats/electric-guitar-FSBS-direct
+
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Guitar presets are independent interpretations for musical reference.
+No factory preset files or artist recordings are included.
+
+DRSKit, DrumGizmo team, Lars Muldjord and Bent Bisballe Nyeng.
+Drums lent by Jes Eiler of DRSDrums. SFZ port by kinwie.
+Intuzu LLC / Audizer one-shots, edited for the Dry thrash and Industrial
+metal kit sounds. RiffKit changes pitch, EQ and dynamics and layers the
+samples with other sounds. Original and adapted recordings under CC BY 4.0.
+https://drumgizmo.org/wiki/doku.php?id=kits:drskit
+https://audizer.com/sample-packs/drs-kit-wav.zip
+https://creativecommons.org/licenses/by/4.0/
+
+Electric Bass YR, Yamaha RBX samples by Andrea Biasior, edited by
+Roberto for FreePats, version 2019-09-30. CC0 1.0. RiffKit uses the
+picked files, edited for duration, gain, sample rate, EQ and overdrive.
+https://github.com/freepats/electric-bass-YR
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Amp captures by Lum / Steffen Dangmann and VoLum contributors (MIT).
+Compact Web Audio profiles converted from these Neural Amp Modeler rigs
+in VoLum commit 79c19374ca3399151144505ce28155772c9b3445.
+https://github.com/guitarlum/VoLum/tree/79c19374ca3399151144505ce28155772c9b3445/rigs
+Diezel Herbert Mk1/AMP-Herb-4.nam
+Lichtlaerm Prometheus/AMP-Prom-3.nam
+Soldano SLO100/AMP-SLO1-3.nam
+Neural Amp Modeler technology by Steven Atkinson and contributors (MIT).
+https://github.com/sdatkinson/NeuralAmpModelerCore
+See amp-license.txt in this directory for license notices.

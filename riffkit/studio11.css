@@ -1,0 +1,261 @@
+/* Amp controls */
+.ampPots{
+  --rk-orange:var(--orange);--rk-track:#49494a;--rk-low:#131314;--rk-value:#d0d0cf;--rk-hit:#ffae8c;--rk-glow:#ff8a56;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0
+}
+.ampPots.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rk-cell {
+    min-width:0; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; align-items:center;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+  }
+.rk-key {font-size:13px;font-weight:600;line-height:16px; white-space:nowrap}
+.rk-reading {font:500 13px/16px DM,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:var(--rk-value)}
+.rk-cell.rk-dragging .rk-reading {color:var(--rk-hit)}
+.rk-dial {
+    display:block; position:relative; width:var(--dial,74px); height:var(--dial,74px); flex:none; isolation:isolate;
+    --rk-rotation:calc(-138deg + var(--rk-angle));
+  }
+.rk-dial input {
+    position:absolute; z-index:5; inset:0; width:100%;height:100%; margin:0; padding:0;
+    background:transparent; border:none; border-radius:50%; appearance:none; -webkit-appearance:none;
+    cursor:ns-resize; touch-action:none; -webkit-tap-highlight-color:transparent;
+  }
+.rk-dial input::-webkit-slider-runnable-track {background:transparent; border:0}
+.rk-dial input::-moz-range-track {background:transparent; border:0}
+.rk-dial input::-webkit-slider-thumb {-webkit-appearance:none; appearance:none; width:1px;height:1px;opacity:0}
+.rk-dial input::-moz-range-thumb {width:1px;height:1px;opacity:0}
+.rk-dial span {display:block;border-radius:50%;position:absolute;pointer-events:none}
+.rk-sweep {
+    inset:4px;
+    background:conic-gradient(from 222deg,var(--rk-orange) 0deg var(--rk-angle),var(--rk-track) var(--rk-angle) 276deg,transparent 276deg);
+    -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3.5px),#000 calc(100% - 2.8px) calc(100% - .6px),transparent);
+    mask:radial-gradient(closest-side,transparent calc(100% - 3.5px),#000 calc(100% - 2.8px) calc(100% - .6px),transparent);
+  }
+.rk-dragging .rk-sweep {background:conic-gradient(from 222deg,var(--rk-glow) 0deg var(--rk-angle),var(--rk-track) var(--rk-angle) 276deg,transparent 276deg)}
+.rk-ticks {
+    inset:0;
+    background:repeating-conic-gradient(from 220.8deg,#aaa9a7 0deg 2.4deg,transparent 2.4deg 23deg);
+    -webkit-mask:radial-gradient(closest-side,transparent 89%,#000 91% 97%,transparent 100%);
+    mask:radial-gradient(closest-side,transparent 89%,#000 91% 97%,transparent 100%);
+    clip-path:polygon(0 0,100% 0,100% 100%,93% 100%,50% 50%,7% 100%,0 100%);
+  }
+.rk-pot {
+    inset:9px;
+    background:repeating-conic-gradient(#0005 0deg 2deg,transparent 2.5deg 6deg),
+      linear-gradient(165deg,#696a6b,#2b2b2d 47%,#0a0a0b 85%);
+    box-shadow:0 0 0 1.5px var(--rk-low),0 3px 4px #0009,inset 0 1px 1px #fffc;
+  }
+.rk-pot::before {
+    content:""; position:absolute;inset:3px;border-radius:50%;
+    background:radial-gradient(ellipse at 38% 12%,#ffffff15,transparent 65%),
+      linear-gradient(160deg,#444548 3%,#323235 42%,#222225 80%,#29292a);
+    box-shadow:0 0 0 1px #121213,inset 0 1px 1px #ffffff54,inset 0 -1.5px 1px #0009;
+  }
+.rk-pointer {inset:9px;transform:rotate(var(--rk-rotation))}
+.rk-pointer::after {
+    content:"";position:absolute;top:2px;left:50%;margin-left:-1.5px;width:3px;height:14px;
+    border-radius:1px;background:#fffaf0;box-shadow:0 0 0 .5px #0a0a0a80,0 1px 1px #0008;
+  }
+.rk-dial{cursor:ns-resize;touch-action:none;margin:5px 0 0}
+.rk-dial input{pointer-events:none}
+.rk-cell .rk-key{white-space:nowrap}
+.rk-dial:has(input:disabled){opacity:.65;cursor:wait}
+.rk-cell .rk-reading{margin-top:-4px;line-height:18px}
+.rk-key{font-size:.9rem}
+.rk-cell.rk-dragging .rk-pot::before{background:linear-gradient(160deg,#58595c 3%,#39393c 42%,#27272b 80%,#323235)}
+#mixKnobs{margin:16px auto 0;padding:14px 0;border-block:1px solid #383838}
+#liveRig .inputRig{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 24px}
+#liveKnobs{grid-column:1/-1;grid-row:2;--dial:62px}
+#liveRig .inputRig .field>.select{min-width:50%;flex:1}
+#liveRig:has(#liveKnobs[hidden]) .inputRig{gap:8px}
+#liveRig .voiceRef{display:none}
+#liveRig .monitorBox p:empty{display:none}
+#live .actions{justify-content:center}
+
+/* Studio and transport */
+main.wrap{padding-top:20px;padding-bottom:34px}
+.top{height:68px}
+.top nav button{height:44px;min-width:44px}
+#output{position:relative;min-width:44px}
+#output.inputActive:after{content:'';width:8px;height:8px;position:absolute;top:9px;left:14px;border-radius:50%;box-shadow:0 0 0 2px var(--bg);background:#8cdfad}
+#home{min-height:184px}
+#home .heroart{width:55%;background-position:50% 48%}
+#home .intro{padding:20px 0 21px 3%;max-width:65%;width:65%}
+#home h1{font-size:clamp(3.15rem,5vw,4.05rem)}
+#home #description{margin:6px 0 16px;max-width:none;font-size:1rem;line-height:1.38;color:#d5d3d2}
+#home .actions button{height:46px;min-width:150px}
+#jamPulses{margin-left:5px}
+#jamPulses b{background:#393736eb;color:#eee}
+#jamPulses b.now{background:var(--paper);color:#191817}
+#jamPulses b.now:first-child{background:var(--orange)}
+#ampPanel{display:grid;grid-template-columns:minmax(345px, .82fr) minmax(420px,1.18fr);gap:13px 34px;align-items:center;padding:19px 24px}
+#ampPanel .ampChooser{border:0;padding:0;justify-content:space-between;grid-column:1}
+#ampPanel .monitorActions{grid-column:1;grid-row:2}
+#ampPanel .monitorActions button{flex:1}
+#ampPanel .monitorActions #liveInput{flex:1.25}
+#homeKnobs{grid-column:2;grid-row:1/3;padding-left:26px;border-left:1px solid #39393a}
+#ampPanel:has(#homeKnobs[hidden]) .monitorActions{grid-column:2;grid-row:1}
+#backing{padding:17px 24px;margin-top:14px;border-radius:14px}
+#backing .jamRow{grid-template-columns:auto minmax(0,1fr);gap:14px 32px;margin:0}
+#backing .backingType,#jamSounds .soundRow{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:15px;font-weight:700;min-width:0}
+#backingType,#jamSounds #kitTone{height:44px;font-size:.96rem;font-weight:400;min-width:166px}
+#jamSounds{gap:34px}
+#jamSounds .soundRow label{position:static;clip-path:none;overflow:visible;height:auto;width:auto;white-space:nowrap}
+#jamSounds .soundRow label .icon{display:none}
+#jamSounds .beatLevel{font-weight:700}
+#backing .jamSpeed{padding-top:13px}
+#backing .jamSpeed .stepper{height:44px}
+#groove .stylesLabel{margin:16px 0 12px}
+#groove .stylesLabel h2{font-size:1.45rem}
+#groove.practicing .settings{margin-top:14px;padding:15px 0}
+#groove.practicing .cover{aspect-ratio:1.32}
+#groove.practicing .coverArt{top:-10%}
+#notice{margin:15px auto 0}
+
+/* Input, output and session defaults */
+#preferences{width:min(500px,calc(100vw - 24px));padding:16px 22px 14px}
+#preferences .modalTop{position:sticky;top:-16px;z-index:3;background:#1c1c1c;box-shadow:0 -18px 0 6px #1c1c1c;border-bottom:1px solid #373738;padding-bottom:9px}
+#closePreferences{width:44px;justify-content:center;margin-right:-9px}
+#preferences .outline{padding:0 15px;height:42px}
+#preferences h3{font-size:1rem;letter-spacing:-.02em}
+#preferences .caption{font-size:.875rem;line-height:1.4}
+#preferences #statusText{margin-top:7px;color:#bcbcbc}
+#preferences #checkBox{display:grid;gap:12px;margin-top:14px}
+#preferences .inputGrid .select,#preferences .routing .select{width:100%}
+#preferences select{padding-left:10px;font-size:1rem}
+#preferences #levelBox{font-size:.9rem}
+#preferences .meter{margin:6px 0}
+#preferences .monitorBox{border-block:1px solid #39393a;padding:7px 0 10px}
+#preferences .hear{width:100%;justify-content:space-between}
+#preferences .confirmPhones{color:#ff9268}
+#preferences .listenText,#preferences #routeNote{font-size:.85rem;line-height:1.42;color:#c0c0bf}
+#preferences .warn{color:#ffaf8b}
+#preferences .routing{display:grid;gap:6px;margin:15px auto 11px}
+#preferences #testOutput{width:100%}
+#preferences #homeStudio{margin-top:14px}
+#preferences #homeStudio small{display:block;margin:3px 0 0}
+#preferences .actions{gap:12px;border-top:1px solid #39393a;padding-top:9px;margin-top:14px;justify-content:space-between}
+#preferences .actions button{flex:none;padding:0;margin:0}
+#preferences .actions #help span{display:inline}
+#preferences .actions #help{min-width:44px;min-height:44px}
+#preferences .monitorBox .confirmPhones{min-height:44px}
+#preferences .actions .icon{color:var(--orange)}
+
+/* One take, two destinations */
+#finish{max-width:760px;margin:0 auto;padding:25px}
+#takeNote{margin-top:8px}
+.takeOptions{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:21px 0 15px}
+.takeOptions button{height:auto;padding:20px;min-height:110px;white-space:normal;text-align:left;gap:16px;justify-content:flex-start}
+.takeOptions button:hover,.takeOptions button:focus-visible{border-color:var(--orange)}
+.takeOptions .icon{color:var(--orange);height:29px;width:29px}
+.takeOptions span{font:700 1.23rem/1.3 Space,DM,sans-serif;letter-spacing:-.03em}
+.takeOptions small{display:block;font:400 .925rem/1.35 DM,sans-serif;color:#c4c4c3;letter-spacing:0;margin:4px 0 0}
+#partOptions{border-block:1px solid #383838;padding:12px 0;font-size:.94rem}
+#partOptions summary{cursor:pointer}
+.songOptions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 4px}
+.songOptions label{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);font-weight:400}
+.songOptions input,.songOptions select{height:44px;font-size:1rem}
+#finish .actions{margin-top:12px;flex-wrap:wrap;gap:6px 21px}
+#takeRestart{margin-left:auto}
+
+@media(max-width:960px){
+  #ampPanel{gap:12px 16px;grid-template-columns:minmax(300px,.9fr) minmax(340px,1fr);padding-inline:18px}
+  #homeKnobs{padding-left:13px;--dial:67px}
+  .rk-key span{display:none}
+  #backing{padding-inline:18px}
+  #backing .jamRow,#jamSounds{column-gap:19px}
+  #backing .backingType,#jamSounds .soundRow{gap:10px}
+  #backingType,#jamSounds #kitTone{min-width:148px;padding-left:10px;padding-right:23px}
+  #home .heroart{opacity:.85}
+  #home #description{max-width:350px}
+}
+@media(max-width:800px){
+  #ampPanel{grid-template-columns:1.15fr 1fr;gap:12px 19px}
+  #ampPanel .monitorActions{grid-column:2;grid-row:1}
+  #homeKnobs{grid-column:1/-1;grid-row:2;border:0;padding:13px 0 0;border-top:1px solid #373737}
+  #backing .jamRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(120px,1fr);gap:13px}
+  #jamSounds{display:contents}
+  #backing .backingType,#jamSounds .soundRow,#jamSounds .beatLevel{display:grid;gap:7px;grid-template-columns:minmax(0,1fr);font-size:.875rem}
+  #backing .beatLevel input{height:44px;min-height:44px}
+  #backingType,#jamSounds #kitTone{min-width:0}
+  #home .intro{width:74%;max-width:74%}
+  #liveRig .inputRig{grid-template-columns:minmax(0,1fr);gap:8px}
+  #liveRig .inputRig .field{grid-row:1}
+  #liveRig .monitorBox{grid-row:2}
+  #liveKnobs{grid-row:3}
+}
+@media(max-width:680px){
+  .top{height:59px}
+  .top nav{gap:5px}
+  #output .icon{width:23px;height:23px}
+  #output.inputActive:after{left:27px}
+  #output span{display:none}
+  #homeBtn{height:44px}
+  .top nav .divide{display:none}
+  .top nav #output{margin-right:-9px}
+  .top nav #library{padding-inline:6px}
+  main.wrap{padding-top:12px}
+  #home{min-height:0}
+  #home .heroart{height:100%;width:61%;opacity:.83;background-position:42% 45%;mask-image:linear-gradient(to right,transparent,black 56%);-webkit-mask-image:linear-gradient(to right,transparent,black 56%)}
+  #home .intro{padding:16px;max-width:none;width:100%;background:linear-gradient(0deg,#161616b5,transparent)}
+  #home h1{font-size:clamp(2.35rem,10.75vw,3.2rem)}
+  #home #description{margin:6px 0 13px;max-width:225px;font-size:.875rem;text-shadow:0 1px 4px black;min-height:2.7em}
+  #home .actions button,#home .actions #jam{min-width:0;flex:1;height:45px;font-size:.94rem;padding:0 4px}
+  #jamPulses{position:absolute;top:19px;right:12px;padding:3px;background:#141414cc;border-radius:24px}
+  #jamPulses b{width:20px;height:20px;font-size:.75rem}
+  #ampPanel,#backing{padding:12px 14px 11px;margin-top:10px}
+  #ampPanel{grid-template-columns:minmax(0,1fr);gap:11px}
+  #ampPanel .monitorActions,#ampPanel:has(#homeKnobs[hidden]) .monitorActions{grid-column:1;grid-row:3}
+  #ampPanel:has(#homeKnobs[hidden]) .monitorActions{grid-row:2}
+  #ampPanel .monitorActions button{height:42px;font-size:.875rem}
+  #ampPanel .ampChooser{grid-column:1;min-width:0}
+  #ampPanel #homeAmp{height:44px}
+  #homeKnobs{padding-top:0;border:0}
+  #homeKnobs,.ampPots{--dial:clamp(58px,16.2vw,68px)}
+  .rk-key{font-size:.875rem}
+  .rk-dial{margin-top:4px}
+  .rk-reading{font-size:.8rem}
+  #backing .jamRow{grid-template-columns:1fr 1fr;gap:9px 12px}
+  #backing .jamSpeed{grid-template-columns:1fr auto auto;gap:1px 9px;grid-row:2;grid-column:1/-1;padding-top:10px}
+  #backing .jamSpeed>label{grid-column:1;font-size:.875rem}
+  #backingType,#jamSounds #kitTone{font-size:.925rem;padding-left:9px;letter-spacing:-.02em}
+  #backing .select .icon{right:7px}
+  #backing #jamRange{grid-column:1/-1;grid-row:2;height:36px}
+  #jamSounds .beatLevel{grid-column:1/-1;grid-row:3;display:flex;align-items:center;gap:16px;margin-top:-8px}
+  #jamSounds .beatLevel input{height:32px;min-height:32px}
+  #jamTap{padding:0 8px}
+  #groove .stylesLabel{margin:8px 0}
+  #groove .stylesLabel h2{font-size:1.25rem}
+  #groove.practicing .cover{aspect-ratio:1.08}
+  #groove.practicing .coverArt{top:-3%}
+  #groove.practicing .settings{margin-top:12px}
+  #preferences,#finish{padding-inline:16px}
+  #preferences .inputGrid{grid-template-columns:1fr}
+  #preferences #statusText{min-height:2.8em}
+  #preferences .modalTop{padding-bottom:6px;margin-bottom:10px}
+  #finish{padding-block:18px}
+  #finish h2{font-size:1.4rem}
+  #finish .actions{justify-content:space-between;gap:4px 13px}
+  #takeRestart{margin-left:0}
+  .takeOptions{grid-template-columns:1fr;gap:10px}
+  .takeOptions button{min-height:84px;padding:14px}
+  .takeOptions span{font-size:1.1rem}
+}
+@media(max-width:405px){
+  #jamPulses{top:17px;right:10px}
+}
+@media(max-width:374px){
+  #library span{display:none}
+  #home .intro{padding:13px 12px}
+  #home h1{font-size:2rem}
+  #jamPulses{right:8px;top:13px;gap:2px}
+  #jamPulses b{height:18px;width:18px}
+  #ampPanel,#backing{padding:10px}
+  #homeKnobs,.ampPots,#liveKnobs{--dial:56px}
+  #backing .jamRow,#backing .jamSpeed{column-gap:6px}
+  #backing #jamTap{font-size:.8rem;min-width:71px;padding-inline:3px}
+  #backingType,#jamSounds #kitTone{font-size:.84rem;padding-left:6px;padding-right:21px}
+  #backing .jamSpeed .stepper button{width:30px}
+  #preferences{padding-inline:12px}
+  #preferences .actions button{font-size:.825rem;gap:6px}
+}

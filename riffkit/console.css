@@ -1,0 +1,321 @@
+/* Shared control panel. The scratches, edge highlights and screw slots
+   are CSS so the console stays sharp at every phone pixel density. */
+.potSlot{
+  --rk-orange:var(--orange);--rk-track:#49494a;--rk-low:#131314;--rk-value:#d0d0cf;--rk-hit:#ffae8c;--rk-glow:#ff8a56;
+  min-width:0;display:grid;justify-items:stretch;align-content:center;
+}
+.potSlot .rk-cell{gap:0;font-weight:500;grid-template-columns:minmax(0,1fr)}
+.potSlot .rk-reading,#bassControl .rk-reading,.tightControls .rk-reading{margin:-4px 0 0;color:var(--rk-value);text-align:center;font-weight:500;font-size:.83rem}
+.potSlot .numericRead{display:flex;align-items:center;justify-content:center;gap:2px;line-height:1;margin:-6px 0 -2px;font-size:.72rem;font-weight:600;color:#d0cdc9}
+.numericRead input,.potSlot #jamTempo{
+  text-align:center;border:0;color:var(--paper);background:transparent;padding:0;font:600 16px/1 DM,sans-serif;font-variant-numeric:tabular-nums;
+  height:22px;min-height:22px;width:49px;border-radius:4px;appearance:textfield;-moz-appearance:textfield
+}
+.potSlot #jamTempo{width:34px}
+.numericRead input:focus{background:#414142}
+.numericRead input::-webkit-inner-spin-button,.numericRead input::-webkit-outer-spin-button{display:none}
+.rk-dial:has(input:disabled){cursor:default;opacity:.78}
+.rk-dial:has(input:focus-visible){border-radius:50%;box-shadow:0 0 0 2px var(--rk-hit)}
+.rk-dial input:focus-visible{outline:0}
+#ampPanel,#backing,#mixRhythm{
+  position:relative;border-color:#41403e;
+  background:repeating-linear-gradient(0deg,#ffffff04 0 1px,transparent 1px 3px),linear-gradient(170deg,#262625,#1e1e1e 43%,#191919);
+  box-shadow:inset 0 1px #ffffff10,inset 0 -1px #0006,0 2px 4px #0003
+}
+:is(#ampPanel,#backing,#mixRhythm)::before,:is(#ampPanel,#backing,#mixRhythm)::after{
+  position:absolute;pointer-events:none;content:"";width:8px;height:8px;top:50%;margin-top:-4px;border-radius:50%;left:7px;
+  background:linear-gradient(42deg,transparent 41%,#141414 43% 55%,transparent 57%),linear-gradient(130deg,#81807f,#41403e 63%,#626261);
+  box-shadow:0 0 0 1px #0d0d0d,0 1px 1px #ffffff30,inset 0 1px 1px #fff2
+}
+:is(#ampPanel,#backing,#mixRhythm)::after{left:auto;right:7px;transform:rotate(68deg)}
+.hardwareLabel{font-weight:700;white-space:nowrap}
+#backing{display:grid;align-items:center;grid-template-columns:minmax(345px,.82fr) minmax(420px,1.18fr);gap:12px 34px}
+#backing .jamRow{grid-template-columns:minmax(0,1fr);gap:12px}
+#jamSounds{display:contents}
+#backing .backingType,#backing #jamSounds .soundRow{justify-content:space-between;padding:0}
+#rhythmKnobs{grid-column:2;border-left:1px solid #444;padding-left:26px}
+#backingType,#jamSounds #kitTone,#homeAmp{width:190px;min-width:0}
+#clickLive{grid-column:1/-1;padding-inline:4px}
+#liveInput[aria-pressed=true],#along[aria-pressed=true]{color:#ffb090;border-color:#bc653e;background:#3a271f}
+#liveInput[aria-pressed=true]::after,#along[aria-pressed=true]::after{content:"";width:7px;height:7px;border-radius:50%;background:#ffa067;box-shadow:0 0 6px #ff602e}
+#phoneGuard{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-top:12px}
+#phoneGuard span{flex:1;min-width:220px}
+#home #live{display:flex;align-items:center;flex-direction:row;gap:12px}
+#home #recTitle{color:var(--paper)}
+#home #elapsed{font:700 1rem/1.3 DM,sans-serif;letter-spacing:.02em;color:var(--paper);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:1px 1px 3px black}
+#live .dot{width:.26em;height:.26em;border-radius:50%;background:var(--orange);box-shadow:0 0 10px #fc592573}
+#home #stop:disabled{opacity:.75}
+.rack{border-radius:12px;border:1px solid #343433;padding:13px 22px;display:flex;gap:20px;align-items:center;margin-top:14px;
+  background:radial-gradient(#0b0b0b70 1px,transparent 1.2px) 0 0 / 4px 4px,linear-gradient(#1c1c1c,#171717);box-shadow:inset 0 1px 4px #0007}
+#beatStrip{flex:1;min-width:0;font-variant-numeric:tabular-nums}
+#loopTitle,#barNo{font-size:.89rem}
+#barNo{color:#d7d3ce}
+/* Recessed amber lenses, four to a bar. Separate the hot centre of the
+   current lamp from the darker trail, even at reduced motion. */
+#segments{
+  display:flex;align-items:center;gap:6px;margin:9px 0 0;padding:5px 6px;
+  border-radius:7px;background:linear-gradient(#060606,#121212);
+  box-shadow:inset 0 1px 3px #000,0 -1px 0 #050505,0 1px 1px #ffffff25
+}
+#segments i{
+  flex:1;position:relative;height:13px;border-radius:4px;
+  background:radial-gradient(ellipse at 50% 52%,#56453b,#362e2a 64%,#1f1b19);
+  box-shadow:0 0 0 1px #020202,0 1px 1px #ffffff50,inset 0 1px 2px #0009
+}
+#segments i:nth-child(4n+5){margin-left:9px}
+#segments i::before,#segments i::after{content:"";position:absolute;inset:0;border-radius:inherit}
+#segments i::before{
+  background:linear-gradient(#fffcf226,transparent 41%,#0001 70%,#ffdebe25),
+    repeating-linear-gradient(90deg,#ffffff08 0 1px,#0001 1px 2px);
+  box-shadow:inset 0 0 2px #0007
+}
+#segments i::after{inset:1px 10% auto;height:28%;background:linear-gradient(#fffcf336,transparent);border-radius:100%}
+#segments .past{
+  background:radial-gradient(ellipse at 50% 50%,#ff993e 0,#eb601b 40%,#b4340b 80%,#812209);
+  box-shadow:0 0 0 1px #1c0e06,0 0 4px #f260233d,inset 0 1px 1px #ffca684f
+}
+#segments .lit{
+  background:radial-gradient(ellipse at 50% 46%,#fffce0 0 14%,#ffe981 28%,#ffad2b 58%,#ff5907 85%);
+  box-shadow:inset 0 0 1px #fffbdc,0 0 0 1px #fb7b16,0 0 6px 1px #ff8a19da,0 0 15px 4px #ff5a1163
+}
+#segments .lit::after{inset:0;background:#ffdd8c;opacity:.12;filter:blur(4px)}
+#recLevel{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:.8rem;color:#cdcbc6}
+#recLevel .meter{flex:1;margin:0;height:7px}
+#recLevel .time{min-width:56px;text-align:right}
+#player .rack{padding:11px 15px;gap:16px}
+#along{height:42px}
+#along .icon{color:var(--orange)}
+#alongHint{margin:0}
+#alongOptions{display:flex;flex:1;justify-content:space-evenly;align-items:center;gap:10px}
+#alongSlot{--dial:58px;min-width:70px}
+.masterRow,.ampSelect,.mixerRack,.levelsRow,.mixButtons,.tightControls,.timingOptions{
+  display:grid;align-items:center;min-width:0;gap:14px
+}
+.masterRow{border-block:1px solid #383838;padding:13px 0;margin:14px 0;grid-template-columns:minmax(0,1fr) auto;gap:20px}
+.masterRow .potSlot{min-width:115px;--dial:64px}
+.masterRow:has(.potSlot[hidden]){grid-template-columns:minmax(0,1fr)}
+.masterRow .studioSwitch,#preferences #homeStudio,#studioMix{grid-column:1;margin:0;padding:0;border:0;min-height:44px}
+.studioSwitch small,#preferences #homeStudio small{display:block;margin:3px 0 0}
+.mixerRack{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 42px}
+.ampSelect{grid-template-columns:minmax(0,1fr) auto;font-weight:700}
+#mixKnobs{margin:0;border:0;padding:0;grid-row:2;grid-column:1}
+.mixButtons{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.mixButtons .clickSwitch{justify-content:space-between;gap:8px;height:44px}
+.levelsRow{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:6px}
+.levelsRow>div{display:grid;min-width:0;justify-items:center;gap:0}
+.levelsRow .plain,#bassControl .rk-key{height:28px;display:flex;align-items:center;color:var(--paper);font-size:.91rem}
+.levelsRow .plain[aria-pressed=true]{color:var(--orange)}
+.levelsRow .plain[aria-pressed=true]+div{opacity:.55}
+.levelsRow .plain .icon{width:16px}
+.levelsRow .potSlot{width:100%}
+#bassControl{display:grid;justify-items:stretch}
+.compact .rk-key{display:none}
+.tightControls{grid-template-columns:1fr 1fr}
+.tightControls .select{grid-row:auto}
+.timingOptions{grid-template-columns:minmax(110px,1fr) minmax(0,1.3fr);margin:8px 0}
+#timingSetup{margin-top:14px}
+#latencyReadout{margin-bottom:0}
+#mixRhythm{grid-template-columns:1fr 1fr minmax(212px,1.1fr) minmax(182px,1fr)}
+#mixRhythm .control{padding-inline:20px}
+.pickSaved,.songMark{display:grid;place-items:center;width:32px;height:48px;cursor:pointer;flex:none}
+.songMark{color:#aaa;cursor:default}
+.pickSaved input{accent-color:var(--orange);height:22px;width:22px;margin:0;cursor:pointer}
+.saved.selectable{gap:6px;padding-inline:8px}
+.saved:has(input:checked){border-color:var(--orange);background:#31251f}
+#combineNote{line-height:1.45}
+.riffName b{white-space:normal;overflow-wrap:anywhere}
+.songOptions .potSlot .rk-cell{gap:0}
+.songOptions .rk-dial input{height:100%}
+@media(max-width:960px){
+  #backing{gap:12px 16px;grid-template-columns:minmax(300px,.9fr) minmax(340px,1fr)}
+  #homeAmp,#backingType,#jamSounds #kitTone{width:164px}
+  #rhythmKnobs{padding-left:13px;--dial:67px}
+  .mixerRack{gap:12px 23px;--dial:65px}
+}
+@media(max-width:800px){
+  #backing{grid-template-columns:minmax(0,1fr)}
+  #backing .jamRow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #backingType,#jamSounds #kitTone{width:100%}
+  #rhythmKnobs{padding:0;border:0;grid-column:1}
+  .mixerRack{grid-template-columns:1fr}
+  .mixButtons{border-top:1px solid #383838;padding-top:9px}
+  .timingBox{grid-template-columns:1fr}
+  #mixRhythm{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:8px}
+  #mixRhythm .control{padding-inline:12px}
+  #player .rack{flex-wrap:wrap}
+}
+@media(max-width:680px){
+  .hardwareLabel{font-size:.94rem}
+  #ampPanel,#backing{padding:12px 14px}
+  :is(#ampPanel,#backing,#mixRhythm)::before,:is(#ampPanel,#backing,#mixRhythm)::after{width:6px;height:6px;left:4px;top:9px;margin:0}
+  :is(#ampPanel,#backing,#mixRhythm)::after{left:auto;right:4px}
+  #homeAmp{width:auto;max-width:52vw;min-width:154px}
+  #home #live{gap:7px}
+  #home #elapsed{font-size:.84rem}
+  #indicators{display:grid;grid-template-columns:minmax(0,1fr);padding:10px 14px 12px;gap:12px;margin-top:10px}
+  #loopTitle,#barNo{font-size:.82rem}
+  #segments{gap:3px;margin-top:7px;padding:4px}
+  #segments i:nth-child(4n+5){margin-left:4px}
+  #segments i{height:10px;border-radius:3px}
+  #recLevel{font-size:.76rem;gap:6px}
+  .timingMeter small{line-height:1.45}
+  #rhythmKnobs,.potSlot,.masterRow .potSlot{--dial:clamp(57px,16.2vw,68px)}
+  #speedPot .rk-dial input{height:100%}
+  .rk-pointer::after{height:11px}
+  #backing .jamRow{gap:10px}
+  #backing .backingType,#jamSounds .soundRow{gap:5px}
+  #backing .rk-key{font-size:clamp(.77rem,3.24vw,.875rem)}
+  #phoneGuard{gap:6px;font-size:.85rem}
+  #phoneGuard span{flex-basis:100%}
+  #phoneGuard button{height:42px;font-size:.83rem;padding:0 8px}
+  #player .rack{gap:11px;padding:10px 12px}
+  #alongHint{flex:1;min-width:104px;font-size:.79rem;line-height:1.35}
+  #along{padding:0 12px;font-size:.875rem}
+  #alongOptions{flex-basis:100%;justify-content:space-between}
+  #along[aria-pressed=true]{width:100%}
+  #alongOptions select{width:100%;font-size:.925rem}
+  .masterRow{margin:12px 0;gap:10px}
+  .masterRow .potSlot{min-width:94px}
+  .masterRow .rk-key{font-size:.82rem}
+  .masterRow .studioSwitch{font-size:.93rem;gap:7px}
+  .masterRow .studioSwitch b,.mixButtons .clickSwitch b{font-size:.76rem;min-width:54px;height:30px}
+  .masterRow .studioSwitch small,#preferences #homeStudio small{font-size:.79rem}
+  #mixVoice{font-size:.72rem}
+  .ampSelect{gap:6px;font-size:.93rem}
+  .mixButtons{grid-template-columns:1fr 1fr;gap:7px}
+  .mixButtons .clickSwitch{font-size:.815rem;gap:4px}
+  .levelsRow .plain,#bassControl .rk-key{font-size:.84rem;gap:4px}
+  .levelsRow .potSlot{--dial:66px}
+  #mixRhythm .control{padding-inline:7px}
+  #mixRhythm .control label{font-size:.825rem}
+  #mixRhythm .control select{font-size:.875rem;padding-inline:6px 22px}
+  #mixRhythm .soundRow .icon{right:5px}
+  .timingOptions{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+  .timingOptions .rk-key{font-size:.8rem}
+  .timingOptions .field{font-size:.8rem}
+}
+@media(max-width:374px){
+  #library span{display:inline}
+  #ampPanel,#backing{padding:12px 10px}
+  .ampChooser #homeAmp{min-width:132px;font-size:.84rem}
+  #home #elapsed{font-size:.75rem}
+  .rk-key,.hardwareLabel{font-size:.8rem}
+  #rhythmKnobs,.potSlot{--dial:56px}
+  #backing .rk-key{font-size:.72rem}
+  .numericRead input,.potSlot #jamTempo{transform:scale(.9)}
+  #mixRhythm .control select{font-size:.8rem}
+  .mixButtons{grid-template-columns:1fr;gap:0}
+  #mixKnobs .rk-key{font-size:.75rem}
+  .masterRow:has(.potSlot:not([hidden])){grid-template-columns:1fr}
+  .masterRow .studioSwitch{width:100%}
+  .timingOptions{gap:7px}
+}
+
+
+/* Keep the selection and song action together on a long list. */
+.savedList{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-height:0;max-height:41vh;max-height:41dvh;overflow-y:auto;overscroll-behavior:contain}
+.savedList .saved{min-width:0}
+#content:has(.savedList){gap:12px}
+#content #combineOptions{margin-block:2px}
+#modal:has(#combineOptions:not([hidden])) .savedList{max-height:clamp(132px,calc(88dvh - 380px),49dvh)}
+@media(min-width:681px) and (max-width:800px){
+  #loopTitle,#barNo{font-size:.76rem}
+  #segments{gap:2px}
+  #segments i:nth-child(4n+5){margin-left:3px}
+}
+
+/* The live amp volume is independent of the clean input and mix level. */
+#homeKnobs{grid-template-columns:repeat(5,minmax(0,1fr))}
+#homeKnobs.pair{grid-template-columns:repeat(3,minmax(0,1fr))}
+#homeKnobs.volumeOnly{grid-template-columns:1fr}
+#homeKnobs .rk-key span{display:none}
+#homeKnobs #homeLevelSlot{--dial:inherit}
+#barSnap{height:auto;min-height:66px;white-space:normal;text-align:left;background:#252525;border:1px solid #404040;padding:12px 14px;gap:8px}
+#barSnap b{flex:none}
+#barSnap small{display:block;font-size:.84rem;font-weight:400;line-height:1.35;color:#cecdca;margin-top:4px;font-variant-numeric:tabular-nums}
+#barSnap[aria-checked=true] span{color:#ff966d}
+@media(max-width:680px){
+  #homeKnobs{--dial:clamp(50px,15vw,66px)}
+  #homeKnobs .rk-key{font-size:clamp(.72rem,3.22vw,.875rem)}
+  #homeKnobs .rk-reading{font-size:.78rem}
+}
+@media(max-width:374px){
+  #homeKnobs{--dial:clamp(46px,15.2vw,55px)}
+  #homeKnobs .rk-key{font-size:.69rem}
+  #homeKnobs .rk-dial :is(.rk-pointer,.rk-pot){inset:8px}
+  #homeKnobs .rk-pointer::after{height:9px}
+  #barSnap{padding-inline:10px}
+  #barSnap small{font-size:.77rem}
+}
+
+/* Playback, selection and opening a saved track have separate hit targets. */
+.savedList .saved{position:relative}
+.savedList .savedPreview{
+  flex:0 0 44px;width:44px;height:44px;border-radius:50%;padding:0;display:grid;
+  place-items:center;background:#392b26;color:#ff8753;box-shadow:inset 0 0 0 1px #f9864b33
+}
+.savedList .savedPreview .icon{width:17px;height:17px;margin-left:2px}
+.savedList .savedPreview[aria-pressed=true]{background:var(--orange);color:#151311}
+.savedList .savedPreview[aria-pressed=true] .icon{width:14px;height:14px;margin:0}
+.savedList .savedPreview:focus-visible{outline-offset:1px}
+.savedList .preparing .savedPreview{position:relative;background:#392b26;color:#ff975f}
+.savedList .preparing .savedPreview::after{
+  content:"";position:absolute;inset:3px;border:2px solid transparent;border-radius:50%;
+  border-top-color:currentColor;border-right-color:currentColor;animation:auditionWait .8s linear infinite
+}
+.savedList .previewing::after{
+  content:"";position:absolute;height:3px;bottom:1px;left:9px;right:9px;border-radius:2px;
+  background:var(--orange);transform-origin:left;animation:auditionPosition var(--duration) linear infinite
+}
+@keyframes auditionWait{to{transform:rotate(360deg)}}
+@keyframes auditionPosition{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+  .savedList .preparing .savedPreview::after,.savedList .previewing::after{animation:none}
+}
+.savedList .saved .openSaved{height:auto;min-height:56px;padding:5px 0 5px 3px}
+.savedList .openSaved small{white-space:normal;line-height:1.35;text-wrap:pretty}
+.savedList .saved .trash{height:44px;display:grid;place-items:center;flex-basis:44px}
+.savedList .saved .trash .icon{margin:0;width:19px}
+.savedList .pickSaved,.savedList .songMark{width:36px}
+.savedList .pickSaved input:focus-visible{outline-offset:2px}
+@media(max-width:490px){
+  #modal:has(.savedList){width:calc(100vw - 20px);padding-inline:12px}
+  .savedList .saved.selectable{padding:6px 3px;gap:3px}
+  .savedList .openSaved strong{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .savedList .saved .openSaved{padding-left:5px}
+  .savedList .pickSaved input{width:20px;height:20px}
+}
+@media(hover:hover){
+  .savedList .savedPreview[aria-pressed=false]:hover{background:#513528;color:#ffb187}
+  .savedList .openSaved:hover strong{color:#ffaf81}
+}
+
+/* Edit a name inside the saved row. Keep the play control and the same
+   checkboxes mounted, including while listening to another take. */
+.savedList .savedTools{display:flex;flex:none}
+.savedList .savedTools .plain,.savedList .renameForm .plain{
+  display:grid;place-items:center;padding:0;flex:0 0 44px;width:44px;height:44px
+}
+.savedList .savedTools .editSaved .icon{width:18px;height:18px}
+.savedList .saved.renaming :is(.openSaved,.savedRiff,.savedTools){display:none}
+.savedList .renameForm{
+  flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;
+  gap:4px;align-items:center;min-height:56px
+}
+.savedList .renameForm .textbox{min-width:0;width:100%;font-size:1rem;padding-inline:9px;background:#111}
+.savedList .renameForm .textbox:focus{outline:2px solid #ff975b;outline-offset:-1px}
+.savedList .renameForm .acceptName{color:#15120d;background:var(--orange)}
+.savedList .renameForm .acceptName .icon{stroke-width:2.5}
+.savedList .renameForm small{grid-column:1/-1;color:#ffb293;margin-top:0}
+.savedList .renameForm :focus-visible,.savedList .savedTools :focus-visible{outline-offset:-1px}
+@media(max-width:440px){
+  .savedList .savedTools{flex-direction:column}
+  .savedList .saved.selectable{padding-block:2px}
+  .savedList .saved.renaming :is(.pickSaved,.songMark){display:none}
+  .savedList .saved.renaming{min-height:94px}
+  .savedList .renameForm{gap:3px;margin-left:3px}
+}
+@media(hover:hover){
+  .savedList .editSaved:hover{color:#ffaf81;background:#ffffff0c}
+  .savedList .trash:hover{color:#ff856c}
+}

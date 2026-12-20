@@ -1,0 +1,246 @@
+/* Compact amp selectors keep a full touch target behind the cap. */
+#ampPanel,#backing{--key-width:34px;--mark-size:.9rem;--preset-size:.87rem}
+#ampPanel .ampChooser,#backing .backingType,#backing #jamSounds .soundRow{
+  grid-template-columns:minmax(max-content,1fr) minmax(0,218px)
+}
+:is(#ampPanel,#backing) .ampMark,#ampPanel .monitorActions button span{font-weight:550}
+#ampPanel .ampPreset #homeAmp,#backing .ampPreset #backingType,#backing #jamSounds .ampPreset #kitTone,
+:is(#ampPanel,#backing) .presetKey{height:33px;font-weight:550;min-height:0}
+:is(#ampPanel,#backing) .presetKey{position:relative}
+:is(#ampPanel,#backing) .presetKey::after{content:'';position:absolute;inset:-5px 0}
+#ampPanel .monitorActions :is(#liveInput,#homeDistortion){height:40px;min-height:40px}
+#tuningOptions :is(#tuningName,#tuning),#tuning option,#tuning optgroup{font-size:.79rem;font-weight:500}
+#tuningOptions #tuning{font-size:.8125rem}
+#barNo:empty{display:none}
+#outputMenu{padding:14px 16px}
+#outputMenu #closeOutput{position:absolute;right:11px;top:3px;margin:0;z-index:1}
+#outputMenu #listenSlot{padding-top:23px}
+#outputMenu .routeLabel{font-size:1rem}
+#outputMenu #routeNote{font-size:.82rem;line-height:1.35;color:#bcbab8;margin:1px 0}
+#outputMenu #routeNote.warn{color:#ffab84}
+#navigation #songOutput{gap:6px}
+#preferences{width:min(488px,calc(100vw - 22px));padding:0 20px 12px;max-height:92dvh}
+#preferences .modalTop{top:0;box-shadow:none;margin:0;padding:13px 0 12px;z-index:5}
+#preferences h2{font-size:1.35rem}
+#preferences #audioBox,#preferences .prefsOutput{margin:0;padding:14px 0;border:0;border-bottom:1px solid #383837}
+#preferences h3,#preferences .routeLabel{display:flex;align-items:center;gap:9px;font-size:.97rem;font-weight:650;margin:0}
+#preferences :is(h3,.routeLabel,.prefGroup summary)>.icon:first-child,#preferences #backupSettings>.icon:first-child{color:#ff915f;width:18px;height:18px}
+#preferences #statusText,#preferences #routeNote{color:#bcbab9;font-size:.85rem;line-height:1.35;margin:4px 0 0}
+#preferences #routeNote.warn{color:#ffac87}
+#preferences #outputOptions .routing{margin:0;grid-template-columns:minmax(0,1fr) 82px;gap:18px}
+#preferences .field{gap:8px}
+#preferences .outline{height:40px;padding:0 13px;font-size:.875rem}
+#preferences #testOutput{margin-top:10px;width:auto;gap:7px;font-size:.84rem;height:37px}
+#preferences #testOutput .icon{width:13px;height:13px}
+#preferences .prefGroup,#preferences #backupSettings{
+  border:0;background:none;box-shadow:none;padding:0;margin:0;border-radius:0;
+  border-bottom:1px solid #383837;width:100%
+}
+#preferences .prefGroup summary,#preferences #backupSettings{
+  height:52px;display:flex;justify-content:flex-start;align-items:center;gap:10px;
+  color:var(--paper);font-weight:550;font-size:.95rem;list-style:none;cursor:pointer
+}
+#preferences .prefGroup summary::-webkit-details-marker,#preferences .prefGroup summary:after{display:none}
+#preferences .prefGroup summary .icon:last-child,#preferences #backupSettings .icon:last-child{width:17px;color:#b8b7b3;margin-left:auto}
+#preferences .prefGroup[open] summary .icon:last-child{transform:rotate(180deg)}
+#preferences .prefGroup[open]{padding-bottom:14px}
+#preferences #backupShort{font-size:.81rem;font-weight:400;margin-left:auto;flex:none}
+#preferences #backupSettings .icon:last-child{margin-left:0;transform:none}
+#preferences #autoMonitor,#preferences #homeStudio,#preferences #masterDefault{padding:6px 0;margin:0;border:0;box-shadow:none;background:none}
+#preferences :is(#autoMonitor,#homeStudio) span{text-align:left;font-size:.91rem}
+#preferences :is(#autoMonitor,#homeStudio) small{font-size:.81rem;line-height:1.3;font-weight:400}
+#preferences .actions{border:0;padding:4px 0 0;margin:0}
+#preferences .actions button{font-size:.85rem;font-weight:500;color:#d6d3ce}
+#preferences .actions button:hover,#preferences summary:hover,#preferences #backupSettings:hover{color:#ffab85}
+#preferences .actions .icon{width:16px}
+#preferences #closePreferences{margin-right:-7px}
+#preferences .timingOptions{margin-block:2px 10px}
+#preferences .timingOptions .field{min-width:0}
+#preferences #liveGrid{width:100%;min-width:0}
+#preferences #audioBox[hidden]+.prefsOutput{padding-top:10px}
+
+/* A single transport row shared with the trim handles. */
+#player[data-editor=riff] .deckHead .mini :is(#save,#deleteRiff,#export){
+  flex:none;width:42px;min-width:0;height:42px;margin:0;padding:0;justify-content:center;border-radius:9px
+}
+#player[data-editor=riff] .deckHead #save.clipAction span{display:none}
+#player[data-editor=riff] .deckHead #save.clipAction .icon{display:block;width:19px;height:19px;margin:0}
+#player[data-editor=riff] .deckHead #recordNew{font-size:.89rem;height:42px;gap:8px;font-weight:600;white-space:nowrap}
+#player[data-editor=riff] .deckBar :is(#restart,#loop){min-height:40px;min-width:36px;justify-content:center}
+#player #recordNew .dot{width:10px;height:10px;background:#ff592e}
+#player[data-editor=riff] .deckBar{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  margin:10px 0 0;padding:0;flex-wrap:nowrap
+}
+#player[data-editor=riff] .deckBar .transport,.trimBar{
+  display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex:none;width:auto
+}
+#player .deckBar #clock{white-space:nowrap;letter-spacing:0}
+#player #trimActions{margin-left:auto}
+#trimActions :is(#barSnap,#fullRiff){
+  padding:0 12px;border-radius:8px;gap:8px;width:auto;height:40px;min-height:40px;white-space:nowrap;
+  font-size:.86rem;font-weight:550;margin:0;letter-spacing:-.01em
+}
+#trimActions #fullRiff{color:#e6e4df;background:#252525;border:1px solid #414141}
+#trimActions #fullRiff:hover{border-color:#f78c5c}
+#trimActions #snapInfo{font-size:.8rem;color:#bdbbb6;order:-1;white-space:nowrap;margin-right:8px}
+#player[data-editor=riff] .editorHeader{display:grid;grid-template-columns:minmax(204px,1fr) 146px 146px;gap:9px}
+#player[data-editor=riff] .editorHeader :is(.mixTone,.editorSwitches){display:contents}
+#player[data-editor=riff] .ampSelect{display:flex;align-items:center;gap:15px}
+#player[data-editor=riff] .ampSelect .select{width:min(195px,58%);min-width:0;flex:0 1 195px}
+#player[data-editor=riff] :is(#mixDistortion,#along){margin:0;width:100%;min-width:0;height:42px;padding-inline:6px;font-size:.88rem;gap:8px}
+#player .ampSelect #amp{font-size:.92rem;font-weight:550;height:42px}
+#player #layerDetails{margin:0;display:flex;gap:10px;min-width:0}
+
+#player #doubleOptions{padding:9px 12px;border-radius:9px;background:#141414}
+.secondTone{display:flex;gap:16px;align-items:center;justify-content:space-between;font-size:.91rem;font-weight:550}
+.secondTone .select{min-width:0;max-width:58%}
+.secondTone select{font:inherit;min-width:0;width:100%;height:40px}
+#player[data-editor=song] .playPanel{grid-template-columns:auto minmax(0,1fr)}
+@media(min-width:981px){
+  #player[data-editor=song] .mixTone{max-width:435px}
+  #player[data-editor=song] #layerDetails{display:contents}
+  #player[data-editor=song] #doubleTrack{grid-row:2;grid-column:1;justify-self:start}
+  #player[data-editor=song] #doubleOptions{grid-row:2;grid-column:2;justify-self:start;background:none;padding:0}
+  #player[data-editor=song] .secondTone{gap:12px}
+  #player[data-editor=song] .secondTone .select{width:164px;max-width:none}
+  #player[data-editor=song] #studioInfo{grid-row:2;grid-column:2;justify-self:end;text-align:right}
+  #player[data-editor=song] .playPanel:has(#doubleOptions:not([hidden])) #studioInfo{max-width:calc(100% - 290px)}
+}
+#player[data-editor=song] :is(.editorHeader,#alongOptions){grid-column:1/-1}
+#player[data-editor=song] #layerDetails:has(+ #doubleOptions[hidden]){grid-column:1/-1}
+#player #studioInfo{font-size:.83rem;color:#b6b5b2}
+body[data-mode=busy]:has(#processing:not([hidden])) #busy{visibility:hidden}
+#processing{
+  display:grid;place-items:center;position:fixed;inset:0;z-index:1100;background:#07070748;pointer-events:none
+}
+.renderCard{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:14px 10px;
+  width:min(328px,86vw);padding:21px;background:linear-gradient(155deg,#2c2c2a,#1b1b1a);
+  border-radius:16px;border:1px solid #ffffff2b;box-shadow:0 18px 55px #000a
+}
+.renderCard .icon{width:22px;height:22px;color:#ff7b43}
+#processing #toneStatus{display:block;position:static;inset:auto;font-size:1rem;line-height:1.35;font-weight:600;text-align:left;letter-spacing:-.02em;background:none;box-shadow:none;padding:0;color:var(--paper);margin:0}
+#renderProgress{width:100%;grid-column:1/-1;height:7px;appearance:none;border:0;border-radius:6px;background:#44433f;color:var(--orange);overflow:hidden;accent-color:var(--orange)}
+#renderProgress::-webkit-progress-bar{background:#44433f}
+#renderProgress::-webkit-progress-value{background:#ff702f;border-radius:5px;transition:width .12s}
+#renderProgress::-moz-progress-bar{background:#ff702f}
+#renderProgress:indeterminate{background:linear-gradient(90deg,#464544,#ff7946,#464544);background-size:220% 100%;animation:rendering 1.2s linear infinite}
+#renderProgress:indeterminate::-webkit-progress-bar{background:transparent}
+@keyframes rendering{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){#renderProgress:indeterminate{animation:none}}
+
+/* The section title is the drag handle and the playback target. */
+#songMap .mapHead{min-height:44px;gap:8px;flex-wrap:nowrap}
+.mapHead .actions{gap:12px;flex-wrap:nowrap}
+.addSection,#undoSection{display:flex;gap:5px;align-items:center;min-height:42px;position:relative;cursor:pointer;font-size:.9rem;font-weight:550;color:#e8e6df}
+.addSection .icon,#undoSection .icon{height:17px;width:17px;color:#ff8859}
+.addSection select,.sectionPick select{position:absolute;inset:0;opacity:0;cursor:pointer;height:100%;width:100%;min-width:0;padding:0;font-size:1rem}
+.addSection:focus-within,.sectionPick:focus-within{outline:2px solid #fa915e;border-radius:6px}
+#songMap #parts,#songMap #parts:has(.part:nth-child(10)){
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px
+}
+#parts .part,.part.sectionGhost{
+  border-radius:10px;height:auto;min-height:92px;padding:5px 6px 6px;
+  background-color:#1d1d1c;display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center;position:relative
+}
+#parts .part[aria-current=true]{background:color-mix(in srgb,var(--tint) 14%,#181818);border-color:var(--tint)}
+.part .sectionTitle{
+  text-align:left;display:block;width:100%;min-width:0;max-width:none;padding:0 4px;
+  height:42px;touch-action:none;cursor:grab;font-size:.89rem;letter-spacing:-.027em;
+  background:none;font-weight:650;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+.part .sectionTitle:focus-visible{outline-offset:-3px}
+.part .removeSection{
+  position:absolute;right:2px;top:6px;width:29px;height:36px;min-width:0;min-height:0;
+  padding:0;opacity:0;background:none;border:0;border-radius:7px;pointer-events:none;color:#dcd8d3
+}
+.part .removeSection .icon{width:16px;height:16px}
+.part:is(:hover,:focus-within) .removeSection{opacity:1;pointer-events:auto}
+.part:has(.removeSection:not([hidden])):is(:hover,:focus-within) .sectionTitle{padding-right:25px}
+.part .removeSection:hover{background:#542b20;color:#ff956e}
+.sectionChoices{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+.sectionPick{position:relative;display:flex;justify-content:center;align-items:center;height:36px;background:#0c0c0c60;border:1px solid #ffffff10;border-radius:6px;cursor:pointer}
+.sectionPick:last-child{min-width:40px;padding:0 5px}
+.sectionPick:hover{background:#ffffff0e;border-color:#fff3}
+.part .sectionPick span{white-space:nowrap;font-size:.83rem;font-weight:600}
+.part .sectionPick:first-child span{color:var(--tint)}
+#parts .moving{opacity:.35;border-style:dashed}
+#parts .dropLeft{box-shadow:-4px 0 #ff8753}
+#parts .dropRight{box-shadow:4px 0 #ff8753}
+.part.sectionGhost{position:fixed;left:0;top:0;pointer-events:none;z-index:2000;box-shadow:0 12px 38px #000c;border-color:var(--tint)}
+body:has(.sectionGhost){cursor:grabbing;user-select:none;-webkit-user-select:none}
+@media(hover:none),(pointer:coarse){
+  .part .removeSection{opacity:1;pointer-events:auto}
+  .part:has(.removeSection:not([hidden])) .sectionTitle{padding-right:28px}
+  .part .sectionPick{height:40px}
+  .part .removeSection{height:40px;width:33px}
+}
+@media(max-width:980px){
+  #player[data-editor=song] .playPanel{grid-template-columns:minmax(0,1fr)}
+  #player[data-editor=song] #layerDetails{justify-content:space-between}
+  #player[data-editor=song] #layerDetails:has(#studioInfo[hidden]){justify-content:flex-end}
+  #player #doubleOptions{padding:0;background:transparent}
+  .secondTone .select{width:195px}
+  #player[data-editor=riff] .editorHeader{grid-template-columns:minmax(210px,1fr) 128px 128px}
+}
+@media(max-width:800px){
+  #trimActions #snapInfo{display:none}
+  #player[data-editor=riff] .ampSelect{gap:7px}
+  #player[data-editor=riff] .ampSelect label{display:block}
+  #player[data-editor=riff] .ampSelect .select{max-width:175px}
+  #player[data-editor=riff] .editorHeader{grid-template-columns:minmax(214px,1fr) 116px 116px}
+  #player[data-editor=riff] :is(#mixDistortion,#along){font-size:.83rem;gap:6px}
+  #player[data-editor=riff] #mixVoice{display:none}
+}
+@media(max-width:700px){
+  body[data-mode=home] .top:has(#songOutput:not([hidden])) .brand{display:flex}
+  #navigation #songOutput{gap:2px}
+  #ampPanel .ampChooser,#backing .backingType,#backing #jamSounds .soundRow{grid-template-columns:minmax(max-content,1fr) minmax(0,64%)}
+  #ampPanel,#backing{--key-width:33px;--preset-size:.87rem;--mark-size:.9rem}
+  #player[data-editor=riff] .deckHead #recordNew{flex:1}
+  #player[data-editor=riff] .deckHead .mini{width:100%}
+  #player[data-editor=riff] .deckBar .transport{gap:3px}
+  #player[data-editor=riff] .deckBar #clock{margin-left:4px}
+  #trimActions :is(#barSnap,#fullRiff){padding:0 9px;font-size:.84rem}
+  .trimBar{gap:5px}
+}
+@media(max-width:590px){
+  #player[data-editor=riff] .editorHeader{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:9px}
+  #player[data-editor=riff] .ampSelect{grid-column:1/-1;justify-content:space-between}
+  #player[data-editor=riff] .ampSelect .select{max-width:58%}
+  #player[data-editor=riff] :is(#mixDistortion,#along){font-size:.88rem;min-width:0;height:44px}
+  #player[data-editor=riff] .deckBar{gap:3px}
+  #player[data-editor=riff] .deckBar .transport{gap:1px;flex:0 1 auto}
+  #player[data-editor=riff] .deckBar :is(#restart,#loop){display:flex;min-height:40px;min-width:0;width:33px;padding:0;justify-content:center}
+  #player[data-editor=riff] .deckBar #clock{font-size:.8rem;margin:0 0 0 4px}
+  #player[data-editor=riff] #play{width:40px;height:40px;flex:none}
+  #trimActions :is(#barSnap,#fullRiff){font-size:.81rem;padding-inline:8px;gap:5px;min-width:0}
+  #trimActions .snapLong{display:none}
+  #preferences{padding-inline:15px}
+  #preferences .prefsOutput #outputOptions .routing{grid-template-columns:minmax(0,1fr) 69px;gap:10px}
+  #preferences .outline{padding-inline:10px}
+  #preferences #connectInput{font-size:.82rem}
+  #songMap .mapHead h2{font-size:1.17rem}
+  #songMap .mapHead .actions{gap:6px}
+  #songMap :is(.addSection,#undoSection){font-size:.84rem;padding-inline:2px;gap:3px}
+  #songMap #parts,#songMap #parts:has(.part:nth-child(10)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:405px){
+  body[data-mode=home] #navigation{gap:5px}
+  body[data-mode=home] .top{gap:6px}
+  body[data-mode=home] .leftNav .brand{font-size:1.23rem;gap:6px}
+  body[data-mode=home] .brand svg{width:27px}
+  #player[data-editor=riff] .deckBar #clock{font-size:.765rem;letter-spacing:-.05em}
+  #player[data-editor=riff] .deckBar :is(#restart,#loop){width:31px}
+  #trimActions :is(#barSnap,#fullRiff){padding-inline:7px}
+  #trimActions .trimBar{gap:3px}
+}
+@media(max-width:374px){
+  #player[data-editor=riff] .deckBar #restart{display:none}
+  #player[data-editor=riff] .deckBar #clock{font-size:.75rem}
+  #player[data-editor=riff] #play{width:36px;height:36px}
+  #songMap .mapHead h2{font-size:1.04rem}
+  #ampPanel,#backing{--key-width:29px;--mark-size:.82rem;--preset-size:.8rem}
+}

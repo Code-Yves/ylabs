@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RiffKit">
+<title>RiffKit · Metal drums for your guitar</title>
+<meta name="description" content="Play electric guitar to a guide beat. Turn your best takes into a song with rock and metal drums, then mix and export a WAV on your device.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+<link rel="apple-touch-icon" href="assets/appicon.png">
+<link rel="preload" as="image" href="assets/guitar.webp">
+<link rel="stylesheet" href="studio.css?v=20">
+<link rel="stylesheet" href="studio11.css?v=21">
+<link rel="stylesheet" href="console.css?v=22">
+<link rel="stylesheet" href="amp-panel.css?v=23">
+<script type="module" src="./app.js?v=23"></script>
+<link rel="stylesheet" href="editors.css?v=22">
+<link rel="stylesheet" href="local-backup.css?v=20">
+<link rel="stylesheet" href="studio23.css?v=23">
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="leftNav">
+  <button class="plain" id="homeBtn" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H4m7-7-7 7 7 7"/></svg>Home</button>
+  <div class="brand" aria-label="RiffKit"><svg viewBox="0 0 46 42" aria-hidden="true"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span></div></div>
+  <nav id="navigation">
+    <button id="library" class="plain" aria-label="Riffs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Riffs</span></button>
+    <button class="plain" id="songs" aria-label="Songs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Songs</span></button>
+    <button type="button" class="plain" id="songOutput" aria-label="Sound output" aria-haspopup="dialog" aria-expanded="false" aria-controls="outputMenu" title="Audio output"><i data-icon="Volume2"></i><span>Output</span><i data-icon="ChevronDown"></i></button>
+    <button class="plain" id="output" aria-label="Settings" title="Settings" aria-controls="preferences" aria-haspopup="dialog">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.4 1.9.8 2.1-1.3 2.8 2.9-1.3 2.1.7 1.8 2.2.6v3.6l-2.3.6-.8 1.8 1.2 2.1-2.8 2.8-2-1.3-1.9.7-.6 2.4H10l-.6-2.4-1.9-.8-2.1 1.3-2.8-2.8L4 17.1l-.8-1.8-2.2-.6v-3.6l2.3-.6.8-1.8-1.3-2.2 2.8-2.8L7.7 5l1.8-.7Z" transform="translate(1.2 .3) scale(.9)"/><circle cx="12" cy="12" r="3.6"/></svg>
+    </button>
+  </nav>
+</div></header>
+<dialog id="outputMenu" aria-label="Audio output">
+  <button class="plain" aria-label="Close sound output" id="closeOutput"><i data-icon="X"></i></button>
+  <div id="outputDock"></div>
+</dialog>
+<main class="wrap">
+  <section class="surface hero" id="home">
+    <div class="heroart"></div>
+    <div class="intro">
+      <h1 id="studioTitle">Guitar studio<span>.</span></h1>
+      <h1 id="live" hidden><span class="dot"></span><span id="recTitle" aria-live="polite">Count-in</span> <small id="elapsed"></small></h1>
+      <p id="description"></p>
+      <div class="actions" id="mainActions">
+        <button class="transportKey" id="record">Record</button>
+        <button id="jam" class="transportKey" aria-pressed="false">Play drums</button>
+        <button id="stop" class="transportKey" hidden>Stop recording</button>
+        <button id="restartTake" class="outline" hidden><i data-icon="RotateCcw"></i>Restart</button>
+      </div>
+    </div>
+  </section>
+  <section class="rack" id="indicators" aria-label="Loop position, tuner and timing">
+    <div id="beatStrip">
+      <div class="between"><b id="loopTitle"></b><span id="barNo"></span></div>
+      <div id="segments" role="progressbar" aria-label="Loop position" aria-valuemin="0" aria-valuemax="100"></div>
+      <div id="recLevel" hidden><span id="levelNote"></span><div class="meter"><div id="recordPeak"></div></div><span class="time" id="recDb"></span></div>
+    </div>
+    <div id="instruments">
+      <button id="guitarTuner" type="button" aria-label="Guitar tuner" aria-pressed="false" aria-describedby="tuneStatus">
+        <span id="tuneGauge" class="dialFace" aria-hidden="true"></span>
+        <span id="tuneDisplay" aria-hidden="true">Tap to tune</span>
+      </button>
+      <div class="readouts">
+        <label id="tuningOptions">
+          <strong>Tuner</strong><span id="tuningName">Auto · E</span><i data-icon="ChevronDown"></i>
+          <select id="tuning" aria-label="Tuning"></select>
+        </label>
+        <div id="jamMeter" class="timingMeter"></div>
+      </div>
+      <span id="tuneStatus" class="presetAnnouncement" role="status"></span>
+    </div>
+  </section>
+  <section class="notice" id="phoneGuard" hidden>
+    <span>Microphone detected. Use headphones to hear your guitar without feedback.</span>
+    <button id="confirmLive" class="outline">Headphones connected</button>
+    <button id="muteLive" class="plain">Keep muted</button>
+  </section>
+  <section id="ampPanel" class="surface" aria-label="Guitar sound">
+    <div class="ampChooser">
+      <label class="hardwareLabel" for="homeAmp"><span class="ampMark">Guitar tone</span></label>
+      <span class="select"><select aria-label="Guitar tone" id="homeAmp"><option value="chug">Mega Metal</option></select><i data-icon="ChevronDown"></i></span>
+    </div>
+    <div class="actions monitorActions">
+      <button type="button" class="driveSwitch" role="switch" aria-label="Distortion" aria-checked="true" id="homeDistortion"><span>Distortion</span></button>
+      <button class="outline" id="liveInput" aria-pressed="false" aria-label="Live monitor"><i data-icon="Headphones"></i><span>Monitor</span></button>
+    </div>
+    <div class="ampPots" id="homeKnobs"><div id="homeLevelSlot" class="potSlot"></div></div>
+  </section>
+  <section id="backing" class="surface" aria-label="Rhythm and tempo">
+    <div class="jamRow">
+      <div class="backingType"><label for="backingType"><span class="ampMark">Rhythm</span></label><span class="select"><select id="backingType" aria-label="Rhythm"><option value="drums">Drums</option><option value="guide">Simple beat</option><option value="click">Metronome</option><option value="free">Count-in only</option></select><i data-icon="ChevronDown"></i></span></div>
+      <div id="jamSounds"></div>
+    </div>
+    <div class="ampPots" id="rhythmKnobs">
+      <div class="potSlot" id="speedPot"></div><div class="potSlot" id="volumePot"></div>
+    </div>
+    <button type="button" class="clickSwitch" id="clickLive" role="switch" aria-checked="false" hidden><span>Metronome</span></button>
+  </section>
+  <section class="surface" id="finish" hidden aria-labelledby="takeTitle">
+    <div class="between"><h2 id="takeTitle">Your take</h2><span id="takeTime" class="time"></span></div>
+    <p class="caption" id="takeNote"></p>
+    <div class="takeOptions">
+      <button id="useRiff" aria-label="Single riff" aria-describedby="riffUseNote" class="outline"><i data-icon="Guitar"></i><span>Single riff<small id="riffUseNote">Add drums to this take.</small></span></button>
+    </div>
+    <div class="actions">
+      <button id="takePlay" class="plain"><i data-icon="Play"></i>Play clean take</button>
+      <button id="takeWav" class="plain"><i data-icon="Download"></i>Clean WAV</button>
+      <button id="takeRestart" class="plain"><i data-icon="RotateCcw"></i>Restart</button>
+    </div>
+  </section>
+  <section class="surface progress" id="busy" aria-live="polite" hidden>
+    <i data-icon="AudioLines"></i><h2 id="busyTitle">Finding the beat…</h2>
+  </section>
+  <section id="review" class="surface" aria-labelledby="reviewTitle" hidden>
+    <div class="between reviewTitle"><h2 id="reviewTitle">Review riffs</h2><span id="reviewTime" class="time"></span></div>
+    <p class="caption">Listen to each riff and pick your favourite take. Remove any riff you want to leave out. You can restore it later.</p>
+    <div id="reviewList"></div>
+    <div class="between reviewActions">
+      <button class="plain" id="restartReview"><i data-icon="RotateCcw"></i>Restart</button>
+      <button class="primary" id="makeSong"><i data-icon="ListMusic"></i>Make song</button>
+    </div>
+  </section>
+  <section id="player" class="surface deck" aria-label="Riff editor" hidden>
+    <div class="between deckHead">
+      <label class="trackTitle"><input id="trackName" type="text" aria-label="Riff name" maxlength="70" autocomplete="off" enterkeyhint="done" spellcheck="false"><i data-icon="Pencil"></i></label>
+      <div class="actions mini">
+        <button type="button" id="recordNew" class="outline" aria-label="Record new riff" hidden><span class="dot" aria-hidden="true"></span><span>New Riff</span></button>
+        <button id="save" class="plain clipAction" title="Save" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button>
+        <button id="deleteRiff" class="plain" aria-label="Delete riff" title="Delete riff" hidden><i data-icon="Trash2"></i></button>
+        <button id="export" class="outline" aria-label="Export" title="Export"><i data-icon="Download"></i></button>
+      </div>
+    </div>
+    <div class="trackDetails">
+      <div class="caption" id="trackInfo"></div>
+      <div class="actions" id="songTools" hidden>
+        <button class="plain" id="songRiffs" aria-label="Review riffs"><i data-icon="AudioLines"></i>Review riffs <span id="kept"></span></button>
+        <button class="plain" id="restartSong"><i data-icon="RotateCcw"></i>Restart</button>
+      </div>
+    </div>
+    <div id="trimHost" hidden></div>
+    <div id="seekHome">
+    <div id="seek" class="seek">
+      <canvas id="waves" aria-hidden="true"></canvas>
+      <div id="head"></div>
+      <input type="range" min="0" max="1000" value="0" id="scrub" aria-label="Playback position">
+    </div>
+    </div>
+    <div class="between deckBar">
+      <div class="actions transport">
+        <button class="primary round" id="play" aria-label="Play"><i data-icon="Play"></i></button>
+        <button class="plain" id="restart" aria-label="Play from beginning" title="Play from beginning"><i data-icon="RotateCcw"></i></button>
+        <button class="plain" id="loop" aria-label="Loop" aria-pressed="true" title="Loop"><i data-icon="Repeat"></i></button>
+        <span class="time" id="clock"></span>
+      </div>
+      <div id="trimActions"></div>
+    </div>
+    <div class="playPanel">
+      <div class="editorHeader">
+      <div class="mixTone">
+        <div class="ampSelect"><label for="amp">Guitar tone<small id="mixVoice"></small></label><span class="select"><select id="amp" aria-label="Guitar tone"></select><i data-icon="ChevronDown"></i></span></div>
+        <button type="button" class="driveSwitch" role="switch" aria-label="Distortion" aria-checked="true" id="mixDistortion"><span>Distortion</span></button>
+      </div>
+        <div class="editorSwitches">
+          <button class="driveSwitch" id="studioMix" role="switch" aria-checked="false" aria-label="Master Studio" aria-describedby="studioInfo"><span>Master Studio</span></button>
+          <button class="driveSwitch" id="autoBass" role="switch" aria-checked="false" aria-label="Auto bass"><span>Bass</span></button>
+          <button class="driveSwitch" id="along" role="switch" aria-label="Play along" aria-checked="false" aria-controls="alongOptions"><span>Play along</span></button>
+        </div>
+      </div>
+      <div id="layerDetails" hidden>
+        <small id="studioInfo" class="caption" role="status"></small>
+        <button class="driveSwitch" role="switch" aria-controls="doubleOptions" aria-label="Double track" aria-checked="false" id="doubleTrack" hidden><span>Double track</span></button>
+      </div>
+      <div id="doubleOptions" hidden>
+        <label class="secondTone" for="doubleVoice">Second guitar
+          <span class="select"><select id="doubleVoice" aria-label="Second guitar tone">
+            <option value="auto">Auto</option><option value="tight">Tight attack</option>
+            <option value="wide">Wide stereo</option><option value="warm">Warm mids</option>
+            <option value="bright">Bright edge</option>
+          </select><i data-icon="ChevronDown"></i></span>
+        </label>
+      </div>
+      <div id="alongOptions" hidden>
+        <span class="select"><select id="alongAmp" aria-label="Live guitar tone"></select><i data-icon="ChevronDown"></i></span>
+        <button type="button" class="driveSwitch" role="switch" aria-label="Live distortion" aria-checked="true" id="alongDistortion"><span>Distortion</span></button>
+        <div class="potSlot" id="alongSlot"></div>
+      </div>
+    </div>
+    <div class="editorPots">
+      <div class="ampPots" id="mixKnobs"></div>
+      <div class="levelsRow">
+        <div id="tightSlot" class="potSlot"></div>
+        <div><button class="plain" id="muteG" aria-label="Mute guitar" aria-pressed="false"></button><div id="guitarSlot" class="potSlot"></div></div>
+        <div id="drumGain"><button class="plain" id="muteD" aria-label="Mute drums" aria-pressed="false"></button><div id="drumsSlot" class="potSlot"></div></div>
+        <div id="bassControl" class="potSlot" hidden></div>
+        <div id="enhanceSlot" class="potSlot" hidden></div>
+      </div>
+    </div>
+    <div id="songDrums" hidden>
+      <div class="potSlot" id="songSpeed"></div>
+    </div>
+    <div id="drumStatus" class="caption" role="status" hidden>Updating drums…</div>
+
+  </section>
+  <section id="songMap" hidden aria-label="Song arrangement">
+    <div class="between mapHead"><h2>Arrangement</h2>
+      <div class="actions">
+        <button type="button" class="plain" id="undoSection" aria-label="Undo last arrangement edit" title="Undo" hidden><i data-icon="RotateCcw"></i>Undo</button>
+        <label class="addSection"><i data-icon="Plus"></i>Section<select id="addSection" aria-label="Add section"></select></label>
+      </div>
+    </div>
+    <div id="parts" role="group" aria-label="Song sections"></div>
+    <div class="presetAnnouncement" id="arrangeStatus" role="status"></div>
+  </section>
+  <div id="notice" class="notice" role="status" hidden></div>
+  <section id="groove" aria-label="Drum settings">
+    <div class="between stylesLabel"><h2>Drum style</h2>
+      <button hidden id="preview" class="plain"><i data-icon="Play"></i>Preview drums</button>
+    </div>
+    <div class="covers" id="covers" role="group" aria-label="Choose drum style"></div>
+    <div id="mixRhythm" class="surface settings">
+      <div class="ampPots" id="drumDials">
+        <div id="kickPot" class="potSlot"></div>
+        <div id="punchPot" class="potSlot" title="Soften or sharpen kick, snare and tom attacks"></div>
+        <div id="roomPot" class="potSlot" title="Stereo room for the snare and toms"></div>
+      </div>
+      <div class="control soundRow">
+        <label for="kitTone"><i data-icon="Drum"></i><span class="ampMark">Drum sound</span></label>
+        <span class="select"><select id="kitTone" aria-label="Drum sound"><option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option></select><i data-icon="ChevronDown"></i></span>
+      </div>
+      <div class="control tempoRow">
+        <label for="tempo"><i data-icon="Metronome"></i>Tempo</label>
+        <button class="dropdown" id="tempo"><span>Auto</span><i data-icon="ChevronDown"></i></button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="processing" hidden><div class="renderCard" role="status">
+  <i data-icon="AudioLines"></i><strong id="toneStatus">Preparing Master Studio…</strong>
+  <progress id="renderProgress" max="100" aria-label="Audio processing"></progress>
+</div></div>
+<dialog id="preferences" aria-labelledby="settingsTitle">
+  <div class="between modalTop"><h2 id="settingsTitle">Settings</h2><button class="plain" aria-label="Close settings" id="closePreferences"><i data-icon="X"></i></button></div>
+
+  <div id="audioBox">
+    <div class="between"><h3><i data-icon="Guitar"></i>Guitar input</h3><button class="outline" id="connectInput">Connect input</button></div>
+    <p class="caption" id="statusText" role="status"></p>
+    <div id="checkBox" hidden>
+      <div class="inputGrid">
+        <label class="field">Audio input<span class="select"><select id="devices" aria-label="Audio input"></select><i data-icon="ChevronDown"></i></span></label>
+        <label class="field" id="channelField">Channel<span class="select"><select id="channels" aria-label="Channel"></select><i data-icon="ChevronDown"></i></span></label>
+      </div>
+      <div id="levelBox">
+        <div><div class="between"><b>Guitar level</b><span id="peak" class="time">−∞ dB</span></div><div class="meter"><div id="meterMain"></div></div></div>
+        <div id="altBox" hidden><span class="caption" id="altLabel"></span><div class="meter alt"><div id="meterAlt"></div></div></div>
+        <div class="caption" id="inputWarning"></div>
+      </div>
+      <div id="monitorControls"></div>
+    </div>
+  </div>
+  <div class="prefsOutput"><div id="outputOptions"></div>
+  <button class="outline" id="testOutput"><i data-icon="Play"></i>Test output</button></div>
+  <details id="studioPrefs" class="prefGroup"><summary><i data-icon="SlidersHorizontal"></i>Studio defaults<i data-icon="ChevronDown"></i></summary>
+    <button class="clickSwitch studioSwitch" type="button" id="autoMonitor" role="switch" aria-checked="true" aria-label="Auto-monitor guitar" aria-describedby="autoMonitorNote">
+    <span>Auto-monitor guitar<small id="autoMonitorNote">Hear the amp when you start the drums or record.</small></span>
+  </button>
+  <div class="masterRow" id="masterDefault">
+    <button class="clickSwitch studioSwitch" id="homeStudio" role="switch" aria-checked="false" aria-label="Master Studio" aria-describedby="homeStudioInfo">
+      <span>Master Studio<small id="homeStudioInfo">Add bass, a second guitar and mastering to new songs.</small></span>
+    </button>
+    <div class="potSlot" id="defaultSlot" hidden></div>
+  </div>
+  </details>
+  <details class="prefGroup" id="timingSetup">
+    <summary><i data-icon="Metronome"></i>Timing calibration<i data-icon="ChevronDown"></i></summary>
+    <div class="timingOptions">
+      <div id="delaySlot" class="potSlot"></div>
+      <label class="field">Live timing grid<span class="select"><select id="liveGrid" aria-label="Live timing grid"><option value="2">8th notes</option><option value="3">Triplets</option><option value="4" selected>16th notes</option><option value="6">16th triplets</option><option value="8">32nd notes</option></select><i data-icon="ChevronDown"></i></span></label>
+    </div>
+    <p id="latencyReadout" class="caption"></p>
+  </details>
+    <button class="outline" id="backupSettings" aria-haspopup="dialog" aria-controls="backupPanel"><i data-icon="Save"></i>Local backup <span id="backupShort">On this device</span><i data-icon="ChevronRight"></i></button>
+  <div class="actions">
+    <button class="plain" id="setup"><i data-icon="Cable"></i>Scarlett Solo setup</button>
+    <button class="plain" id="help"><i data-icon="CircleHelp"></i>Help</button>
+  </div>
+</dialog>
+<dialog id="backupPanel" aria-labelledby="backupTitle">
+  <div class="between modalTop"><h2 id="backupTitle">Local backup</h2><button id="closeBackup" class="plain" aria-label="Close local backup"><i data-icon="X"></i></button></div>
+  <div class="backupSummary"><i data-icon="Save"></i><div><strong id="backupCount">On this device</strong><div class="caption" id="backupStatus" aria-live="polite"></div></div></div>
+  <section class="backupSection" id="fileSection">
+    <h3>File backup</h3>
+    <p class="caption">Download your saved takes, edits and arrangements as one .riffkit file.</p>
+    <div id="fileActions" class="backupButtons">
+      <button class="primary" id="makeFile"><i data-icon="Download"></i>Back up to file</button>
+      <button class="outline" id="restoreFile">Restore from file</button>
+    </div>
+    <div id="fileReady" hidden>
+      <p id="fileDescription" class="caption"></p>
+      <div class="backupButtons">
+        <button id="shareFile" class="primary" hidden>Share or save</button>
+        <a id="getFile" class="outline">Download</a>
+        <button id="applyFile" class="primary" hidden>Restore</button>
+        <button class="outline" id="fileCancel">Done</button>
+      </div>
+    </div>
+    <p class="backupMessage" id="fileMessage" role="status" hidden></p>
+    <details id="folderSetup" hidden>
+      <summary>Auto-backup to a folder</summary>
+      <p class="caption" id="folderInfo">Choose a local folder. While this page stays open, each new save or rename writes an editable file there.</p>
+      <div class="backupButtons">
+        <button class="outline" id="pickFolder">Choose folder</button>
+        <button class="outline" id="saveFolder" hidden>Back up existing recordings</button>
+        <button class="outline" id="retryFolder" hidden>Retry</button>
+        <button class="outline" id="stopFolder" hidden>Stop</button>
+      </div>
+      <p class="backupMessage" id="folderMessage" role="status" hidden></p>
+    </details>
+  </section>
+</dialog>
+<dialog id="modal" aria-labelledby="dialogTitle">
+  <div class="between modalTop"><h2 id="dialogTitle"></h2><button class="plain" aria-label="Close" id="close"><i data-icon="X"></i></button></div>
+  <div id="content"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Turn on JavaScript to use RiffKit.</noscript>
+</body></html>

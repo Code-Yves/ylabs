@@ -1,0 +1,76 @@
+// The same style + beat slot is used in practice and in the riff editor.
+// Favourites are device preferences. Never change a saved mix to mark one.
+const storageKey='riffkit-beat-favourites'
+export function beatFavourites(){
+  let marked=new Set()
+  try{
+    const saved=JSON.parse(localStorage.getItem(storageKey))
+    if(Array.isArray(saved))marked=new Set(saved.filter(v=>typeof v==='string'))
+  }catch{}
+  const key=(name,beat)=>name+'/'+beat
+  return {
+    has:(name,beat)=>marked.has(key(name,beat)),
+    toggle(name,beat){
+      const id=key(name,beat),on=!marked.has(id)
+      if(on)marked.add(id)
+      else marked.delete(id)
+      try{localStorage.setItem(storageKey,JSON.stringify([...marked]))}
+      catch{return {on,persistent:false}}
+      return {on,persistent:true}
+    }
+  }
+}
+
+export const holdMs=2000
+export function bindBeatHold(button,playingBeat,toggle){
+  let press=null,block=false
+  function finish(cancelled){
+    if(!press)return
+    clearTimeout(press.timer)
+    block=cancelled||press.done
+    press=null
+    button.classList.remove('holdingBeat')
+  }
+  function commit(){
+    if(!press||press.done)return
+    press.done=true
+    button.classList.remove('holdingBeat')
+    if(playingBeat()===press.beat)toggle(press.beat)
+  }
+  button.addEventListener('pointerdown',e=>{
+    if(press||!e.isPrimary||e.button!==0)return
+    block=false
+    const beat=playingBeat()
+    if(beat==null)return
+    press={beat,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,timer:setTimeout(commit,holdMs)}
+    button.classList.add('holdingBeat')
+    button.setPointerCapture(e.pointerId)
+  })
+  button.addEventListener('pointermove',e=>{
+    if(e.pointerId===press?.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>14)finish(true)
+  })
+  button.addEventListener('pointerup',e=>{
+    if(e.pointerId!==press?.id)return
+    if(e.timeStamp-press.start>=holdMs)commit()
+    finish(false)
+  })
+  for(const kind of ['pointercancel','lostpointercapture']){
+    button.addEventListener(kind,e=>{if(e.pointerId===press?.id)finish(true)})
+  }
+  button.addEventListener('contextmenu',e=>{if(press||block||playingBeat()!=null)e.preventDefault()})
+  button.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.key===' '||e.key==='Enter')block=false
+    if(e.repeat||e.key.toLowerCase()!=='f')return
+    const beat=playingBeat()
+    if(beat!=null){e.preventDefault();toggle(beat)}
+  })
+  // Touch browsers may emit a click on release, even after a long hold.
+  button.addEventListener('click',e=>{
+    if(block){block=false;e.preventDefault();e.stopImmediatePropagation()}
+  },true)
+  const cancel=()=>finish(true)
+  window.addEventListener('blur',cancel)
+  document.addEventListener('visibilitychange',cancel)
+  return cancel
+}

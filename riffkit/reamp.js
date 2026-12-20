@@ -1,0 +1,106 @@
+import {guitarTone,spread,cleanChannel} from './amp.js?v=23'
+import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=23'
+
+// Each side uses the monitor amp engine. Studio Mix adds input matching,
+// a complementary amp on paired takes and a finishing EQ after the amp.
+function guitarPass(raw,settings,right,progress){
+  const {amp,rate,drive,depth,body,clarity,compression,reverb,gain,studioMix}=settings
+  const amount=strength(settings),active=amount>0&&amp!=='dry'
+  const metal=active&&!cleanChannel(amp)
+  const mode=metal&&right?partnerAmp(amp):amp
+  const row=guitarTone(raw,rate,gain,mode,{
+    drive:metal&&right?Math.min(100,drive+2):drive,
+    depth:metal&&right?Math.min(100,depth+3):depth,
+    body,clarity,compression,reverb,progress,alternate:right,inputTrim:active?inputTrim(raw,rate)**amount:1
+  })
+  return metal?shapeGuitar(row,rate,right,amount):row
+}
+
+export function processGuitars(settings,progress){
+  const {raw,other,rate,amp,side}=settings
+  const left=guitarPass(raw,settings,side==='right',other&&progress?v=>progress(v*.5):progress)
+  if(side)return [left]
+  if(!other&&settings.doubleTrack&&(strength(settings)||(!settings.studioMix&&amp!=='dry'))){
+    return crossfeed(left,studioDouble(left,rate,settings.doubleVoice),settings)
+  }
+  if(!other)return spread(left,rate,amp)
+  const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null)
+  return crossfeed(left,right,settings)
+}
+function crossfeed(left,right,settings){
+  const {studioMix,rate,soloSpans=[]}=settings
+  const alternate=soloSpans.length?studioDouble(left,rate,settings.doubleVoice):null
+  for(const [start,end] of soloSpans){
+    const a=Math.max(0,Math.round(start*rate)),b=Math.min(left.length,Math.round(end*rate))
+    for(let j=a;j<b;j++){
+      const blend=Math.min(1,a?(j-a)/(.008*rate):1,b<left.length?(b-j-1)/(.008*rate):1)
+      right[j]+=blend*(alternate[j]-right[j])
+    }
+  }
+  if(settings.doubleTrack)colourDouble(right,rate,settings.doubleVoice)
+  if(studioMix){
+    const amount=strength(settings)
+    if(!amount)return spread(left,rate,settings.amp)
+    // Bring in the second guitar continuously from the normal stereo image.
+    const base=amount<1?spread(left.slice(),rate,settings.amp):null
+    // Match the intermediate blend to the actual recordings. A copied
+    // take shares more low-frequency energy than a second performance.
+    let norm=1
+    if(base){
+      let start=0,end=0,mixed=0
+      const ref=base[1]||base[0]
+      for(let i=0;i<left.length;i++){
+        const a=ref[i],b=.032*left[i]+.968*right[i],v=a+(b-a)*amount
+        start+=a*a;end+=b*b;mixed+=v*v
+      }
+      if(mixed>1e-10)norm=Math.min(1.42,Math.sqrt((start*(1-amount)+end*amount)/mixed))
+    }
+    for(let i=0;i<left.length;i++){
+      const a=left[i],b=right[i]
+      const l=base?base[0][i]:a,r=base?(base[1]||base[0])[i]:a
+      left[i]=l*(1-amount)+(.978*a+.022*b)*amount
+      right[i]=Math.max(-.97,Math.min(.97,(r*(1-amount)+(.032*a+.968*b)*amount)*norm))
+    }
+    return [left,right]
+  }
+  for(let i=0;i<left.length;i++){
+    const a=left[i],b=right[i]
+    left[i]=.94*a+.06*b
+    right[i]=.16*a+.84*b
+  }
+  return [left,right]
+}
+export async function reamp(input,progress){
+  if(input.raw.length<input.rate||input.amp==='dry'||typeof Worker==='undefined')
+    return processGuitars(input)
+  // Render independent performances concurrently where device capacity allows.
+  if(input.other&&navigator.hardwareConcurrency>=4){
+    const {raw,other,...setup}=input
+    const done=[0,0]
+    const report=i=>v=>{done[i]=v;progress?.((done[0]+done[1])/2)}
+    const [[left],[right]]=await Promise.all([
+      background({...setup,raw,side:'left'},report(0)),
+      background({...setup,raw:other,side:'right'},report(1))
+    ])
+    return crossfeed(left,right,input)
+  }
+  return background(input,progress)
+}
+function background(input,progress){
+  return new Promise((resolve,reject)=>{
+    let worker
+    const fallback=()=>{
+      worker?.terminate()
+      try{resolve(processGuitars(input))}catch(error){reject(error)}
+    }
+    try{
+      worker=new Worker(new URL('tone-worker.js?v=23',import.meta.url),{type:'module'})
+      worker.onmessage=({data})=>{
+        if(typeof data==='number'){progress?.(data);return}
+        worker.terminate();resolve(data)
+      }
+      worker.onerror=fallback
+      worker.postMessage(input)
+    }catch{fallback()}
+  })
+}
