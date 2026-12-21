@@ -1,4 +1,4 @@
-import {renderSaved} from './preview-mix.js?v=23'
+import {renderSaved} from './preview-mix.js?v=24'
 
 // A new selection cancels work on the previous one, including its amp
 // render. Keep the offline fallback for browsers without module workers.
@@ -17,7 +17,7 @@ export function renderInWorker(input,signal){
       try{resolve(renderSaved(input))}catch(e){reject(e)}
     }
     try{
-      worker=new Worker(new URL('preview-worker.js?v=23',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('preview-worker.js?v=24',import.meta.url),{type:'module'})
       signal.addEventListener('abort',cancel,{once:true})
       worker.onmessage=({data})=>{
         release()
@@ -74,7 +74,7 @@ export class Auditions{
     paint('loading')
     try{
       // Resume Web Audio from the tap itself, before any IndexedDB work.
-      const ctx=await this.sound.wake(false)
+      const ctx=await this.sound.wake(!!this.isLive?.())
       if(signal.aborted)return
       let buf=this.cache.get(key)
       if(!buf){

@@ -1,5 +1,5 @@
 import {onsets,pitchSampler,clamp} from './pulse.js?v=22'
-import {arrange,render,preview} from './drums.js?v=22'
+import {arrange,render,preview} from './drums.js?v=24'
 
 const mean=xs=>xs.reduce((a,b)=>a+b,0)/Math.max(1,xs.length)
 const q=(xs,f)=>[...xs].sort((a,b)=>a-b)[Math.floor(f*(xs.length-1))]||0
@@ -234,7 +234,7 @@ export function analyzeInWorker(track,rate,options){
     let worker
     const fallback=()=>{worker?.terminate();try{resolve(analyzeSession(track,rate,options))}catch(e){reject(e)}}
     try{
-      worker=new Worker(new URL('song-worker.js?v=22',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('song-worker.js?v=24',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{worker.terminate();data.error?reject(Error(data.error)):resolve(data.result)}
       worker.onerror=fallback
       worker.postMessage({track,rate,options})
@@ -420,7 +420,7 @@ export function scoreDrums(analysis,settings,version){
       return true
     })
     const put=(name,t,level,pitch=1)=>notes.push({name,time:t*beat,level,pitch})
-    if(drop)for(let j=2;j<count;j+=4)put('s'+((j-2)/4%4),j+.015,1.09,.88)
+    if(drop)for(let j=2;j<count;j+=4)put('s'+((j-2)/4%4),j+.015,1.06,1)
     if(isHook)for(const e of notes)if(/^h[0-3]$/.test(e.name)&&e.time/beat%2<1.03){e.name='ride';e.level*=.96}
     if(!first&&!notes.some(e=>e.name==='crash'&&e.time<.055)){
       const k=notes.findIndex(e=>/^(h[0-3]|ride|open)$/.test(e.name)&&e.time<.055)
@@ -439,11 +439,11 @@ export function scoreDrums(analysis,settings,version){
       for(let j=notes.length-1;j>=0;j--)if(notes[j].time>(count-1)*beat+.04&&!notes[j].name.startsWith('k'))notes.splice(j,1)
       for(const [q,name,power] of strokes){
         if(q!==.5&&(c.intensity<54||beat<.25))continue
-        put(name,count-q+(q===.75?-.008:q===.25?.01:0),power,1+(i%3-1)*.018)
+        put(name,count-q+(q===.75?-.008:q===.25?.01:0),power,1)
       }
     }
     if(last){
-      put('k0',count-2,.98);put('crash',count-2,.89,.94)
+      put('k0',count-2,.98);put('crash',count-2,.84,1)
     }
     for(const e of notes){
       const time=start+e.time+(pattern.offset||0)/1000

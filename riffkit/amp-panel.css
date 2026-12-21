@@ -227,7 +227,7 @@
 .cover .beatLamps i.favourite.lit::before{background:linear-gradient(#fffad2 14%,#ffcc48 50%,#ff7900)}
 .cover.holdingBeat .beatLamps::after{
   content:"";position:absolute;height:2px;inset:auto 0 -6px;border-radius:2px;
-  background:#ffb04c;transform-origin:left;animation:starHold 1.8s linear .2s both
+  background:#ffb04c;transform-origin:left;animation:starHold .64s linear .06s both
 }
 @keyframes starHold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media(prefers-reduced-motion:reduce){.cover.holdingBeat .beatLamps::after{animation:none}}

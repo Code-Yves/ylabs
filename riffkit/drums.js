@@ -3,19 +3,30 @@ import {drumRoom,ShellEQ} from './drum-room.js?v=17'
 import {clamp} from './pulse.js?v=22'
 export const styles=['Heavy metal','Thrash','Groove','Metalcore','Doom','Death metal']
 // k is a family of kick motifs, in sixteenths. Double is the extra foot
-// density. Pace/tuning affect the whole kit, independent of guitar pitch.
+// density. Only Drum sound sets the kit voicing, across every style.
 export const profiles={
-  'Heavy metal':{k:[[0,6,8],[0,8,10],[0,3,8,14],[0,6,10]],kick:.98,snare:.96,feel:.003,intensity:72,double:28},
-  Thrash:{k:[[0,4,8,12],[0,4,7,8,12],[0,4,8,12,13],[0,4,8,11,12]],kick:1.09,snare:1.09,feel:-.002,intensity:86,double:63},
-  Groove:{k:[[0,3,6,10],[0,7,9,14],[0,2,7,10],[0,6,9,15]],kick:.94,snare:.92,feel:.012,intensity:68,double:23},
-  Metalcore:{k:[[0,3,6,10],[0,6,7,12],[0,3,4,10],[0,6,12,14]],kick:1.03,snare:.91,feel:.006,intensity:79,double:57},
-  Doom:{k:[[0,10],[0,8],[0,6,12],[0,8]],kick:.83,snare:.78,feel:.02,intensity:61,double:0},
-  'Death metal':{k:[[0,2,6,8,10,14],[0,1,6,7,8,10,14,15],[0,3,6,8,9,10,15],[0,1,2,7,8,10,14]],kick:1.115,snare:1.15,feel:-.001,intensity:92,double:87}
+  'Heavy metal':{k:[[0,6,8],[0,8,10],[0,3,8,14],[0,6,10]],feel:.003,intensity:72,double:30},
+  Thrash:{k:[[0,4,8,12],[0,4,7,8,12],[0,4,8,12,13],[0,4,8,11,12]],feel:-.002,intensity:86,double:65},
+  Groove:{k:[[0,3,6,10],[0,7,9,14],[0,2,7,10],[0,6,9,15]],feel:.012,intensity:68,double:25},
+  Metalcore:{k:[[0,3,6,10],[0,6,7,12],[0,3,4,10],[0,6,12,14]],feel:.006,intensity:79,double:55},
+  Doom:{k:[[0,10],[0,8],[0,6,12],[0,8]],feel:.02,intensity:61,double:0},
+  'Death metal':{k:[[0,2,6,8,10,14],[0,1,6,7,8,10,14,15],[0,3,6,8,9,10,15],[0,1,2,7,8,10,14]],feel:-.001,intensity:92,double:85}
 }
 // Beat 1 retains the original guitar-following arrangement, including
-// the seed of older saved recordings. Beats 2–4 use written, alternating
+// the seed of older saved recordings. Beats 2–5 use written, alternating
 // kick phrases, snare placements and cymbal pulses in sixteenth-note units.
-export const beatCount=4
+export const beatCount=5
+// A cowbell part replaces the right hand on the fifth groove. The bell
+// accents and foot patterns stay distinct even at the same tempo.
+const bellParts=[
+  [[[0,3,6,8,10],[0,3,7,10,14]],[4,12],[0,2,4,6,8,10,12,14]],
+  [[[0,4,7,8,12,15],[0,3,4,8,11,12]],[2,6,10,14],[0,4,8,10,12,14]],
+  [[[0,3,7,10,13],[0,3,6,9,14]],[4,12],[0,3,6,8,10,12,15]],
+  [[[0,1,6,10,11],[0,3,6,10,14,15]],[8],[0,4,6,8,12,14]],
+  [[[0,6,12],[0,3,8,11]],[8],[0,4,8,12]],
+  [[[0,1,4,7,8,9,12,15],[0,1,4,5,8,11,14,15]],[2,6,10,14],[0,2,4,6,8,10,12,15]]
+].map(([k,snare,accents])=>({k,snare,accents,hand:'cowbell'}))
+
 const patterns={
   'Heavy metal':[
     {k:[[0,2,3,6,8,10,11],[0,2,3,8,10,11,14]],snare:[4,12],hand:'ride',pulse:2},
@@ -51,8 +62,8 @@ export function preview(bpm=108) {
   return {bpm,len:beat*16,peaks:[],beats:Array.from({length:18},(_,i)=>beat*i),swing:.5,loudness:[],lead:0,levelHz:1}
 }
 export function arrange(a,c) {
-  const style=c.style,profile=profiles[style],energy=c.intensity/100,feet=c.double/100
-  const pattern=patterns[style]?.[(c.beat||0)-1]
+  const style=c.style,profile=profiles[style],energy=c.intensity/100,feet=clamp((c.double||0)/100,0,1)
+  const pattern=c.beat===4?bellParts[styles.indexOf(style)]:patterns[style]?.[(c.beat||0)-1]
   const {peaks,len}=a, period=60/(c.bpm||a.bpm)
   let startBeat=a.gridStart??peaks[0]?.[0]??0
   if(Number.isFinite(a.gridStart)&&!a.barCount){
@@ -77,11 +88,12 @@ export function arrange(a,c) {
     if(name in alt)name+=alt[name]++%4
     ev.push({name,time:Math.max(0,time),level:level*(.95+.085*rand()),pitch:tune*(1+jitter*(2*rand()-1))})
   }
+  const extras=[]
   let lastKick=-1
   for(let bar=0;4*bar<beats.length-1&&beats[4*bar]<len-.035;bar++){
     const start=beats[bar*4],end=beats[bar*4+4]??start+4*period
     const shape=(bar%2+(bar%4===3?1:0)+(c.variation||0))%4
-    const base=pattern?pattern.k[bar%2]:profile.k[shape],power=.66+energy*.47
+    const base=pattern?pattern.k[bar%2]:profile.k[shape]
     const fill=energy>.26&&(bar%4===3||energy>.79&&bar%2===1&&!doom)&&end<=len+.12
     const crash=energy>.28&&(bar%4===0||bar%2===0&&(thrash||core||death||doom))
     const half=pattern?pattern.snare.length===1:doom||core&&(bar%8<4||energy<.61)
@@ -106,7 +118,7 @@ export function arrange(a,c) {
       const target=t+(straight?0:delta*.74)
       const lv=a.loudness.slice(Math.max(0,Math.floor((t+a.lead)*a.levelHz)),Math.ceil((t+a.lead+.19)*a.levelHz))
       const presence=lv.length?Math.max(...lv):1
-      const strength=power*(.73+.27*Math.sqrt(presence))
+      const strength=.73+.27*Math.sqrt(presence)
       const odd=step%2!==0,fillStep=fill&&step>=(energy>.76?11:13)
       const back=pattern?pattern.snare.includes(step):half?step===8:blast?(!c.practice&&period>.47?step%2===0:step%4===2):thrash?step%4===2:step===4||step===12
       // The stronger strums replace the stock pattern in breakdowns. Keep
@@ -115,39 +127,42 @@ export function arrange(a,c) {
       const follow=accent>(core||groove?.46:doom?.82:.64)&&(!back||core||death)&&(!odd||energy>.4)
       const lock=!pattern&&(core||groove)&&dense
       const planted=anchor||(!lock&&base.includes(step)&&(!odd||energy>.4))
-      const inRun=(step+16-run)%16<Math.round(feet*4)*4
-      const pedal=feet>0&&(feet>=.99||inRun&&(!odd||rand()<Math.min(.96,.5+feet*.58))
-        ||(!odd&&rand()<feet*.62)||accent>.5&&rand()<feet)
-      const kick=(planted||follow||pedal)&&(!peaks.length||presence>.038||anchor||feet>.75)
-      if(kick&&(!fillStep||feet>.85)&&target-lastKick>(feet>.04||core||groove||follow?Math.min(.056,beat*.22):beat*.32)){
+      // Add pedal strokes to a fixed performance. Rank gaps in each
+      // phrase so the knob cannot reshuffle the snare or remove a kick.
+      const kick=(planted||follow)&&(!peaks.length||presence>.038||anchor)
+      if(kick&&!fillStep&&target-lastKick>Math.min(.056,beat*.22)){
         const vol=anchor?1:follow?.81+accent*.15:odd?.77:.86
-        hit('k',target,strength*vol*(1-.11*feet),profile.kick,.0021)
+        hit('k',target,strength*vol,1,.0021)
         lastKick=target
+      }else if(!peaks.length||presence>.038||anchor){
+        const distance=(step+16-run)%16
+        const rank=(fillStep?22:0)+distance+((bar*7+step*3)%11)*.08-(accent>.5?2:0)
+        extras.push({rank,bar,time:target,level:strength*(odd?.74:.84)})
       }
       if(back&&(!fillStep||step===12)){
         const snare=groove&&energy<.52||blast&&step%4!==0?'g':'s'
-        hit(snare,t+profile.feel,strength*(blast?.81:half?1.19:1.06),profile.snare,death?.002:.004)
+        hit(snare,t+profile.feel,strength*(blast?.86:1.06),1,death?.002:.004)
       }
       if(fillStep){
         if(step===12)continue
         if(step===14||energy>.49||step===15&&energy>.47){
           const fillType=(bar+(c.variation||0))%3
           const drum=([['g','s','high','mid','low'],['s','s','s','high','low'],['high','s','mid','low','low']])[fillType][step-11]
-          hit(drum,t,strength*(.59+.062*(step-11)),doom?.81:.98)
+          hit(drum,t,strength*(.59+.062*(step-11)),1)
         }
         continue
       }
       if(!kick&&odd&&[3,7,9,11,15].includes(step)&&energy>.32&&rand()<(groove?.8:half?.36:.24)*energy){
-        hit('g',t+.008,(.17+.17*rand())*strength,profile.snare-.04,.009)
+        hit('g',t+.008,(.17+.17*rand())*strength,1,.009)
       }
       if(step===0&&crash){
-        hit('crash',t,(doom?.89:.72)*strength,doom?.78:.97);continue
+        hit('crash',t,.74*strength,1);continue
       }
       if(pattern){
         if(pattern.accents?pattern.accents.includes(step):step%pattern.pulse===0){
           const accent=pattern.offbeat?step%4===2:step%4===0
           const level=(pattern.hand==='crash'?.48:pattern.hand==='open'?.65:.87)*(accent?1:.69)
-          hit(pattern.hand,t+.002,level*strength*(.82+energy*.32),doom?.81:1,.004)
+          hit(pattern.hand,t+.002,level*strength,1,.004)
         }
         continue
       }
@@ -156,7 +171,17 @@ export function arrange(a,c) {
       if(!doom&&energy>.37&&(step===14&&bar%2===1||step===6&&energy>.52&&rand()<.36||thrash&&step%4===0))cymbal='open'
       if((core||doom)&&step===8&&energy>.57)cymbal='crash'
       const emphasis=cymbal==='crash'?.62:step%4===0?.95:odd?.42:.69
-      hit(cymbal,t+.002,emphasis*strength*(.82+energy*.32),doom?.81:1,.005)
+      hit(cymbal,t+.002,emphasis*strength,1,.005)
+    }
+  }
+  if(feet){
+    // Count added strokes per four bars, including a final short phrase.
+    for(let i=0;i<extras.length;){
+      let n=i+1
+      while(n<extras.length&&(extras[n].bar>>2)===(extras[i].bar>>2))n++
+      const picks=extras.slice(i,n).sort((a,b)=>a.rank-b.rank)
+      for(const p of picks.slice(0,Math.round(feet*picks.length)))hit('k',p.time,p.level,1,.0021)
+      i=n
     }
   }
   return ev.sort((x,y)=>x.time-y.time)
@@ -207,7 +232,7 @@ function voice(ev,seq,arena,extra){
     pitch*=arena?.98:1.012
   }else if(/^g[0-3]$/.test(name)){
     // A blast beat has full stick contact. Reserve soft layers for ghost notes.
-    if(level>.61)name=(arena?'as':'s')+(2+seq.snare++%2)
+    if(level>.61){name=(arena?'as':'s')+(2+seq.snare++%2);pitch*=arena?.98:1.012}
     else name='g'+(seq.ghost++%4)
   }else if(name==='crash'){
     const cycle=arena?['big','right','crash','right']:['crash','right','big','china']
@@ -274,6 +299,35 @@ function nextGap(events,i,match,period){
   if(period)for(let n=0;n<=i;n++)if(match.test(events[n].name))return period+events[n].time-events[i].time
   return Infinity
 }
+// Damped steel shell modes plus a short wooden stick transient. Cache
+// the two articulations for each rate so dense loops stay inexpensive.
+let bells
+function strikeBell(L,R,room,start,rate,event,wrap,index){
+  if(bells?.rate!==rate){
+    const make=high=>{
+      const wave=new Float32Array(Math.ceil(rate*.43))
+      const modes=[[561,.46,.073],[842,.49,.086],[1208,.16,.047],[1895,.23,.032],[2980,.2,.016],[4730,.09,.009]]
+      let seed=543,prior=0
+      for(let j=0;j<wave.length;j++){
+        const t=j/rate,u=(high?1.009:1)*t+.00024*(1-Math.exp(-t*60))
+        const noise=((seed=Math.imul(seed,16807)>>>0)/2147483648-1)
+        let v=(noise-prior)*.31*Math.exp(-t*275)
+        prior=noise
+        for(const [f,g,d] of modes)v+=g*Math.sin(2*Math.PI*f*u)*Math.exp(-t/d)
+        wave[j]=Math.tanh(v*1.5)*Math.min(1,t*3500)*Math.min(1,(wave.length-j)/180)
+      }
+      return wave
+    }
+    bells={rate,rows:[make(false),make(true)]}
+  }
+  const wave=bells.rows[index%2],level=event.level*.215
+  for(let j=0,k=start;j<wave.length;j++,k++){
+    if(k>=L.length){if(wrap<0)break;k=wrap}
+    const v=wave[j]*level
+    L[k]+=v*.87;R[k]+=v
+    if(room)room[k]+=v*.48
+  }
+}
 export function render(events,length,sampleRate,[layout,data],tone='metal',studioMix=false,loop=false,controls={}){
   const seq={hat:0,tip:0,ride:0,crash:0,high:0,mid:0,low:0,foot:0,snare:0,ghost:0,kick:-1,open:0}
   const arena=tone==='arena',extra=kits[tone]
@@ -289,6 +343,10 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
   for(let i=0;i<events.length;i++){
     const ev=events[i],start=Math.round(ev.time*sampleRate)
     if(start>=frames)break
+    if(ev.name==='cowbell'){
+      strikeBell(L,R,room,start+pre,sampleRate,ev,loop?pre:-1,i)
+      continue
+    }
     const {name,pitch,level}=voice(ev,seq,arena,extra)
     const [base,n,trim]=layout[name],speed=pitch*44100/sampleRate
     let limit=Math.min(loop?Infinity:frames-start,Math.floor((n-2)/speed)),choke=limit

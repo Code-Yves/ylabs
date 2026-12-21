@@ -1,4 +1,4 @@
-import {renderSaved} from './preview-mix.js?v=23'
+import {renderSaved} from './preview-mix.js?v=24'
 self.onmessage=({data})=>{
   try{
     const rows=renderSaved(data)

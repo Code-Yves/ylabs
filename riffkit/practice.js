@@ -1,6 +1,6 @@
-import {clickBar,startGuide} from './song.js?v=22'
+import {clickBar,startGuide} from './song.js?v=24'
 
-import {beatPhrase} from './rhythm-track.js?v=22'
+import {beatPhrase} from './rhythm-track.js?v=24'
 
 export function drumLoop(bpm,kit,settings,rate=44100){
   if(settings.backing==='click'){
@@ -42,7 +42,7 @@ export class PracticeLoop{
     this.volumeGoal=volume
     const {style,variation,beat,kitTone,intensity,double,backing,drumPunch,drumReverb}=settings
     const job={bpm,countIn,settings:{style,variation,beat,kitTone,intensity,double,backing,drumPunch,drumReverb},kit,onReady}
-    if(this.active){this.queued=job;return}
+    if(this.active){job.countIn||=this.active.countIn&&!this.playing;this.queued=job;return}
     this.prepare(job)
   }
   prepare(job){
@@ -55,7 +55,7 @@ export class PracticeLoop{
     try{
       const init=!this.worker
       if(init){
-        const worker=this.worker=new Worker(new URL('practice-worker.js?v=22',import.meta.url),{type:'module'})
+        const worker=this.worker=new Worker(new URL('practice-worker.js?v=24',import.meta.url),{type:'module'})
         worker.onmessage=({data})=>{
           if(this.worker!==worker)return
           const completed=this.active,next=this.queued

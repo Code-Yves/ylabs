@@ -67,10 +67,16 @@ function verifyAudio(audio){
   for(let i=0;i<audio.length;i++)valid(Number.isFinite(audio[i])&&Math.abs(audio[i])<100)
 }
 export async function packProject(project){
-  const {raw,song,...rest}=project
+  const {raw,song,lead,...rest}=project
   const audio=song?song.source:raw
   valid(audio instanceof Float32Array)
   const payload=song?{...rest,song:{...song,source:undefined}}:rest
+  valid(!Object.hasOwn(payload,'leadFrames'))
+  if(lead){
+    valid(song&&lead instanceof Float32Array&&int(lead.length,1,payload.rate*181))
+    verifyAudio(lead)
+    payload.leadFrames=lead.length
+  }
   if(payload.settings?.style==='Metal')payload.settings={...payload.settings,style:'Heavy metal'}
   const json=encode.encode(JSON.stringify(payload,(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v))
   valid(json.length<=META_LIMIT)
@@ -81,8 +87,8 @@ export async function packProject(project){
   const header=new Uint8Array(HEADER),view=new DataView(header.buffer)
   header.set(encode.encode(magic))
   view.setUint32(8,json.length,true)
-  view.setUint32(12,audio.length,true)
-  const data=new Blob([json,audio])
+  view.setUint32(12,audio.length+(lead?.length||0),true)
+  const data=new Blob(lead?[json,audio,lead]:[json,audio])
   const hash=await sha(data)
   header.set(hash,16)
   return {hash:asHex(hash),blob:new Blob([header,data],{type:'application/octet-stream'})}
@@ -96,17 +102,23 @@ export async function* unpackProjects(file){
     const len=view.getUint32(8,true),frames=view.getUint32(12,true)
     at+=HEADER
     const end=at+len+frames*4
-    valid(len>0&&len<=META_LIMIT&&frames>0&&frames<=MAX_FRAMES&&end<=file.size)
+    valid(len>0&&len<=META_LIMIT&&frames>0&&frames<=MAX_FRAMES*2&&end<=file.size)
     const hash=asHex(new Uint8Array(bytes,16))
     valid(asHex(await sha(file.slice(at,end)))===hash)
     let project
     try{project=JSON.parse(decode.decode(await file.slice(at,at+len).arrayBuffer()))}catch{valid(false)}
     clean(project)
     valid(!project.raw&&!project.fullRiff&&!project.song?.source)
-    validate(project,frames)
+    const leadFrames=project.leadFrames??0
+    valid(!Object.hasOwn(project,'lead')&&int(leadFrames,0,project.rate*181)&&(!leadFrames||project.song))
+    validate(project,frames-leadFrames)
     const audio=new Float32Array(await file.slice(at+len,end).arrayBuffer())
     verifyAudio(audio)
-    if(project.song)project.song.source=audio
+    if(leadFrames){
+      project.lead=audio.subarray(frames-leadFrames)
+      project.song.source=audio.subarray(0,frames-leadFrames)
+      delete project.leadFrames
+    }else if(project.song)project.song.source=audio
     else project.raw=audio
     at=end
     yield {project,hash}

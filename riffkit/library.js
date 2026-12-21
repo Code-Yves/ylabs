@@ -56,7 +56,7 @@ export async function saveTake(take){
       a.put(project)
     }else a.put(packRiff(take))
     const {name,rate,settings,id,date}=take
-    return d.put({tuning:take.tuning,timing,name,id,date,song:!!take.song,bars:take.barCut?.bars,len:take.raw.length/rate,style:settings.simpleBeat?'Simple beat':settings.style,bpm:settings.bpm||Math.round(take.analysis.bpm)})
+    return d.put({tuning:take.tuning,manualTuning:!!take.manualTuning,timing,name,id,date,song:!!take.song,bars:take.barCut?.bars,len:take.raw.length/rate,style:settings.simpleBeat?'Simple beat':settings.style,bpm:settings.bpm||Math.round(take.analysis.bpm)})
   })
   saved({id:take.id})
 }
@@ -67,6 +67,10 @@ export async function remove(id){
 }
 // Keep the edit metadata separate from the recording. Both the editor
 // and the local backup hydrate those fields in the same read transaction.
+export async function setTuning(id,tuning){
+  if(!['E standard','Drop D'].includes(tuning))throw new Error('Invalid tuning')
+  await editDetails(id,{tuning,manualTuning:true})
+}
 async function editDetails(id,changes){
   const found=await run('readwrite',(_,d)=>{
     const req=d.get(id)
@@ -107,6 +111,7 @@ export const packed=id=>run('readonly',(a,d)=>{
   details.onsuccess=()=>{
     if(audio.result&&details.result?.name)audio.result.name=details.result.name
     if(audio.result&&details.result?.tuning!==undefined){
+      if(details.result.manualTuning)audio.result.manualTuning=true
       if(details.result.tuning)audio.result.tuning=details.result.tuning
       else delete audio.result.tuning
     }
@@ -122,7 +127,7 @@ function restoredDetails(p){
   const {name,id,rate,date,settings,analysis,song,barCut,timeCut}=p
   const len=song?song.sections.reduce((n,s)=>n+s.width*s.loops,0)*240/song.bpm:
     (barCut||timeCut)?.frames/rate||p.raw.length/rate
-  return {name,id,date,tuning:p.tuning,song:!!song,bars:barCut?.bars,len,
+  return {name,id,date,tuning:p.tuning,manualTuning:!!p.manualTuning,song:!!song,bars:barCut?.bars,len,
     style:settings.simpleBeat?'Simple beat':settings.style,bpm:song?.bpm||settings.bpm||Math.round(analysis.bpm)}
 }
 // A restore is insert-only. An existing project can never be overwritten.

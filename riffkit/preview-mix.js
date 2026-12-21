@@ -1,11 +1,11 @@
 import {align,timeMap,timedAnalysis} from './timing.js?v=23'
-import {canDouble,compose,partner} from './song.js?v=22'
+import {canDouble,compose,partner} from './song.js?v=24'
 import {processGuitars} from './reamp.js?v=23'
-import {rhythmTrack} from './rhythm-track.js?v=22'
+import {rhythmTrack} from './rhythm-track.js?v=24'
 import {strength,finishBass,linkBass} from './finish.js?v=23'
 import {bassEvents,bassTrack} from './bass.js?v=22'
 import {masterTrim,headroom} from './master.js?v=20'
-import {ceiling} from './sound.js?v=23'
+import {ceiling} from './sound.js?v=24'
 
 // Share timing, alternate takes and doubling with the editor. All offsets
 // refer to the selected clip, never to the full take behind a saved cut.
@@ -41,7 +41,7 @@ export function previewStems(project,settings,kit,bank,plan,guitar){
   const scale=studio?masterTrim(guitar,drums,bass,rate,studio)**studio:1
   const gains=[settings.muteG?0:settings.guitar,settings.muteD?0:settings.drums,
     bass?settings.bass*(settings.studioMix?studio**.65:1):0].map(v=>scale*v/100)
-  return {guitar,drums,bass,gains,studio}
+  return {guitar,drums,bass,gains,studio,scale}
 }
 
 // Fold the mix into two channels at the same levels as the WAV export.
@@ -52,13 +52,14 @@ export function renderSaved({project,settings,kit,bank}){
   const plan=timeMap(raw,rate,analysis,settings)
   const doubleTrack=!!(settings.doubleTrack&&(settings.studioMix?strength(settings):song&&settings.amp!=='dry'))
   const guitar=processGuitars(guitarInput(project,settings,plan,doubleTrack))
-  const {drums,bass,gains:[g,d,b],studio}=previewStems(project,settings,kit,bank,plan,guitar)
-  if(!g&&!d&&!b)throw Error('This mix is muted. Tap its name to adjust the levels.')
+  const {drums,bass,gains:[g,d,b],studio,scale}=previewStems(project,settings,kit,bank,plan,guitar)
+  const a=project.lead&&!settings.muteLead?(settings.leadLevel??75)/100*scale:0
+  if(!g&&!d&&!b&&!a)throw Error('This mix is muted. Tap its name to adjust the levels.')
   const level=1-(1-headroom)*studio
   drums.forEach((row,c)=>{
     const input=guitar[c]||guitar[0]
     for(let i=0;i<row.length;i++){
-      const mix=(input[i]||0)*g+row[i]*d+(bass?.[i]||0)*b
+      const mix=(input[i]||0)*g+row[i]*d+(bass?.[i]||0)*b+(project.lead?.[i]||0)*a
       row[i]=level*ceiling(mix)
     }
   })

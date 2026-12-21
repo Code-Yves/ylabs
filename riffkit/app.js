@@ -1,36 +1,36 @@
-import {drawArrangement,editSections} from './arrangement.js?v=23'
+import {drawArrangement,editSections} from './arrangement.js?v=24'
 import {groupsFor,riffBpm,riffTuning} from './riff-groups.js?v=23'
-import {beatFavourites,bindBeatHold} from './beat-favourites.js?v=21'
-import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=23'
-import {guitarInput} from './preview-mix.js?v=23'
+import {beatFavourites,bindBeatHold} from './beat-favourites.js?v=24'
+import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=24'
+import {guitarInput} from './preview-mix.js?v=24'
 import {barLabel,planBars,selectBars,matchCut,atTempo} from './bar-cut.js?v=22'
 import {clipEditor,clipMarkup} from './clip-editor.js?v=23'
 import {LoopRail,estimatedDelay,timingLight} from './meters.js?v=23'
 import {installPresetKeys,showLamps} from './amp-panel.js?v=15'
-import {combineRiffs,retimeSong,inheritRhythms,boundedTempo,normalizeTempo} from './combine.js?v=23'
+import {combineRiffs,inheritRhythms,boundedTempo,normalizeTempo} from './combine.js?v=23'
 import {verticalDial,knob} from './knobs.js?v=20'
 import {acousticDefaults} from './acoustic.js?v=12'
 import {ampDefault,upgradeCompression} from './compression.js'
 import {switchMix,strength,finishBass,linkBass} from './finish.js?v=23'
 import {masterTrim} from './master.js?v=20'
 import {Tuner} from './tuner.js?v=23'
-import {renderRiffs,stopRiff,tints} from './review.js?v=23'
+import {renderRiffs,stopRiff,tints} from './review.js?v=24'
 import {reamp} from './reamp.js?v=23'
 import {timeMap,timedAnalysis,stats,beatError,TimingAverage} from './timing.js?v=23'
 import {bassEvents,bassTrack,loadBass} from './bass.js?v=22'
-import {PracticeLoop,drumLoop} from './practice.js?v=22'
+import {PracticeLoop,drumLoop} from './practice.js?v=24'
 import {defaultAmp,tones,toneById,cleanChannel,hasDrive,driveDefaults,spread} from './amp.js?v=23'
 import {outputChoices,route} from './output.js'
-import {rhythmTrack} from './rhythm-track.js?v=22'
+import {rhythmTrack} from './rhythm-track.js?v=24'
 import {roomDefault} from './drum-room.js?v=17'
-import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v=22'
+import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v=24'
 import {clamp} from './pulse.js?v=22'
-import {inspect,Transport,guitarTone,wav} from './sound.js?v=23'
+import {inspect,Transport,guitarTone,wav} from './sound.js?v=24'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=23'
-import {installBackup} from './local-backup.js?v=23'
-import {saveTake,list,remove,retrieve,renameTake,fillScore} from './library.js?v=23'
+import {installBackup} from './local-backup.js?v=24'
+import {saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=24'
 
-import {PRE_ROLL,MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=22'
+import {PRE_ROLL,MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=24'
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon '+(['Play','Pause','Square'].includes(name)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+name+'"/></svg>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -51,8 +51,7 @@ liveGrid=readLocal('live-grid',4,2,8)
 if(![2,3,4,6,8].includes(liveGrid))liveGrid=4
 knob('speedPot','jamRange','Tempo',120,{...tempoOptions,number:'jamTempo'})
 knob('volumePot','jamVolume','Volume',guideLevel).setAttribute('aria-label','Rhythm volume')
-const songRate=knob('songSpeed','songTempo','Tempo',120,{...tempoOptions,number:'songBpm'})
-knob('kickPot','double','Double kick',28,{off:true})
+knob('kickPot','double','Double kick',30,{off:true,snap:5,step:5,reset:()=>profiles[settings.style].double})
 knob('guitarSlot','guitar','Guitar volume',84,{compact:true})
 knob('drumsSlot','drums','Drum level',86,{compact:true})
 knob('bassControl','bass','Bass',65)
@@ -83,8 +82,9 @@ try{
 }catch{}
 if(location.hash==='#song')backing='guide'
 if(location.hash==='#riff')backing='free'
+let leadPass=null,leadCache=null
 let take,kit,drumBuf,guitarBuf,mode='home',capture,modalCleanup,toastTimer,playingPreview=false,previewData,loop=true,raf=0,debounce,dirty=false
-const defaults=()=>({style:styles[0],intensity:profiles[styles[0]].intensity,double:profiles[styles[0]].double,bpm:null,offset:0,variation:0,beat:0,kitTone:'metal',drumPunch:50,drumReverb:null,drivenAmp:defaultAmp,guitar:84,drums:86,amp:defaultAmp,...driveDefaults,...acousticDefaults,compression:ampDefault,compressionScale:2,reverb:0,grid:liveGrid,enhancement,tighten:70,autoBass:false,studioMix:false,bass:65,doubleTrack:false,doubleVoice:'auto',muteG:false,muteD:false})
+const defaults=()=>({style:styles[0],intensity:profiles[styles[0]].intensity,double:profiles[styles[0]].double,bpm:null,offset:0,variation:0,beat:0,kitTone:'metal',drumPunch:50,drumReverb:null,drivenAmp:defaultAmp,guitar:84,drums:86,amp:defaultAmp,...driveDefaults,...acousticDefaults,compression:ampDefault,compressionScale:2,reverb:0,grid:liveGrid,enhancement,tighten:70,autoBass:false,studioMix:false,bass:65,doubleTrack:false,doubleVoice:'auto',muteG:false,muteD:false,leadLevel:75,muteLead:false})
 let settings=defaults()
 const sound=new Transport(()=>{playingPreview=false;updatePlayback()})
 const jam=new PracticeLoop(sound)
@@ -113,8 +113,9 @@ function show(which){
   for(const id of ['restartTake','stop','recLevel'])$(id).hidden=!live
   if(!player)cancelDrumUpdate()
   const song=player&&!!take?.song
+  $('leadDeck').hidden=!song
   $('player').dataset.editor=song?'song':'riff'
-  if($('outputMenu').open)$('outputMenu').close()
+  hideOutput()
   $('studioMix').hidden=$('autoBass').hidden=$('songDrums').hidden=!song
   $('tightSlot').hidden=$('trimActions').hidden=song
   $('preview').hidden=$('mixRhythm').hidden=!player||song
@@ -232,7 +233,7 @@ function paintBeats(){
       if(marked)stars.push(i+1)
     }
     const suffix=stars.length?', favourite '+(stars.length===1?'beat ':'beats ')+stars.join(', '):''
-    button.setAttribute('aria-label',name+(active?', beat '+slot+' of '+beatCount:'')+suffix)
+    button.setAttribute('aria-label',name+(active?', beat '+slot+' of '+beatCount+(slot===5?', cowbell':''):'')+suffix)
     button.title='Hold to set favorite'
   }
 }
@@ -254,8 +255,8 @@ function applySettings(){
     $('recordNew').hidden=!!take.song
     $('deleteRiff').hidden=!!take.song||!take.id
     $('player').setAttribute('aria-label',take.song?'Song editor':'Riff editor')
-    if(take.song)setValue('songTempo',bpm())
     paintBass()
+    paintLead()
     paintTiming()
     if(take.song){
       const groups=take.song.groups.filter(g=>!g.excluded),n=groups.reduce((sum,g)=>sum+g.takes.length,0)
@@ -274,7 +275,8 @@ function updateMix(){
     $(id).setAttribute('aria-pressed',settings[id])
     $(id).setAttribute('aria-label',(settings[id]?'Unmute ':'Mute ')+title.toLowerCase())
   }
-  sound.setVolume(settings.muteG?0:settings.guitar/100*trim,settings.muteD?0:settings.drums/100*trim,settings.autoBass&&bassBuf?settings.bass/100*trim*(settings.studioMix?strength(settings)**.65:1):0)
+  sound.setVolume(settings.muteG?0:settings.guitar/100*trim,settings.muteD?0:settings.drums/100*trim,settings.autoBass&&bassBuf?settings.bass/100*trim*(settings.studioMix?strength(settings)**.65:1):0,
+    take?.lead&&!settings.muteLead?(settings.leadLevel??75)/100*trim:0)
 }
 let renderNumber=0
 function trackSwitch(){
@@ -311,7 +313,7 @@ function rendering(active){
     $('library').disabled=active
   }
   for(const id of ['muteG','muteD','guitar','drums','bass'])$(id).disabled=active&&switching
-  for(const id of ['studioMix','enhancement','amp','mixDistortion','doubleTrack','deleteRiff','export','save','doubleVoice','autoBass','tighten','songTempo','songBpm','songs','mixdrive','mixdepth','mixcompression','mixreverb','songRiffs','restartSong','tempo','recordNew'])$(id).disabled=active
+  for(const id of ['studioMix','enhancement','amp','mixDistortion','doubleTrack','deleteRiff','export','save','doubleVoice','autoBass','tighten','songs','mixdrive','mixdepth','mixcompression','mixreverb','songRiffs','restartSong','tempo','recordNew'])$(id).disabled=active
   if(!active&&cleanChannel(settings.amp))$('amp').disabled=true
   if(drumUpdate)$('export').disabled=true
 }
@@ -429,7 +431,7 @@ function updateSongDrums(){
   }
   job.timer=setTimeout(()=>{
     try{
-      const worker=job.worker=new Worker(new URL('drum-worker.js?v=22',import.meta.url),{type:'module'})
+      const worker=job.worker=new Worker(new URL('drum-worker.js?v=24',import.meta.url),{type:'module'})
       worker.onerror=fallback
       worker.onmessage=({data})=>{
         if(job!==drumUpdate)return
@@ -496,14 +498,14 @@ function play(at){
   stopPreview()
   if(!take||!drumBuf)return
   const mix=switching?priorMix:settings
-  sound.play(guitarBuf,drumBuf,loop,at>=drumBuf.duration-.004?0:at,mix.autoBass?bassBuf:null,strength(mix))
+  sound.play(guitarBuf,drumBuf,loop,at>=drumBuf.duration-.004?0:at,mix.autoBass?bassBuf:null,strength(mix),leadBuffer())
   updatePlayback()
 }
 function rebuild(){
   cancelDrumUpdate()
   clearTimeout(debounce);debounce=null
   if(mode==='home'){
-    if(jam.playing)runJam()
+    if(jam.playing||jam.active)runJam()
     applySettings();return
   }
   if(take){
@@ -636,6 +638,10 @@ function drawWaves(){
   const lanes=bassBuf&&settings.autoBass?
     [[guitarBuf,h*.23,h*.2,'#ff7647'],[bassBuf,h*.55,h*.115,'#86d4af'],[drumBuf,h*.835,h*.14,'#d8d4ca']]:
     [[guitarBuf,h*.32,h*.265,'#ff7647'],[drumBuf,h*.796,h*.167,'#d8d4ca']]
+  if(take.lead){
+    for(const lane of lanes){lane[1]=.25*h+.75*lane[1];lane[2]*=.75}
+    lanes.unshift([leadBuffer(),h*.12,h*.105,settings.muteLead?'#656677':'#beafff'])
+  }
   for(const [audio,center,tall,color] of lanes){
     const a=audio.getChannelData(0),stride=Math.max(1,Math.floor(a.length/w/360))
     ctx.fillStyle=color
@@ -657,6 +663,7 @@ async function attach(t,autoplay=true){
   kit=await loadKit()
   if(t.song&&!t.raw)Object.assign(t,compose(t.song,t.rate))
   clearArrangementHistory()
+  leadCache=null
   take=t;settings={...defaults(),...t.settings}
   if(!t.song)settings=riffMix({...settings,grid:t.settings.grid||4})
   if(t.song&&!t.id&&autoStudio&&!settings.studioMix)settings=switchMix({...settings,enhancement})
@@ -765,6 +772,7 @@ function leaveTake(restart=false){
 }
 $('takeRestart').onclick=()=>leaveTake(true)
 function reset(){
+  leadCache=null
   pause();message();clearTimeout(debounce)
   renderNumber++;rendering(false)
   trim=1;preparedBass=cachedGuitar=null;finalHits=[];switching=false;guitarKey=''
@@ -841,14 +849,15 @@ $('help').onclick=()=>{
     '<p><b>Guitar tone.</b> Tap Monitor and change the preset while playing to compare sounds. Mega Metal, the default, has a tight attack for palm mutes. Rammstein is an industrial rhythm tone. Razor Edge cuts low frequencies before distortion for fast riffs. Studio metal has a fuller low end. Drag a knob up or down. Double-tap to reset it. Guitar volume controls the live amp, including during recording. The guitar level in the mix controls playback and export. Raise Drive for more distortion and Depth for extra low end. Compression starts at the amp setting of 50%. Try 5% Reverb for a little room sound. For a wider guitar sound, record the same riff twice, choose Build a song and enable Double track. Switch Distortion off for a clean electric sound. Body and Clarity replace Drive and Depth. Switch it back on to restore the selected metal tone. The amber light above each selector shows its position in the list.</p>'+
     '<details><summary>Guitar compression</summary><p>At 0%, the compressor and input levelling are off. The amp keeps more of the difference between light and heavy picking. High gain still rounds off peaks. For the widest range, switch Distortion off. At 50% you get the regular amp response. Above 50%, the compressor adds sustain and controls peaks after the amp. Choose Original guitar under Export for the clean recording.</p><p>The percentage is a knob position. Actual gain reduction depends on your playing. Saved projects keep their knob settings.</p></details>'+
     '<details><summary>Master Studio</summary><p>Set a default for new songs in Settings or turn it on in the song editor. Enhancement blends in bass, a second guitar, extra drum room and mastering. Matching takes use a separate performance. A single take gets a stereo double. You can switch off bass or double tracking independently. Your clean recording stays intact.</p></details>'+
-    '<details><summary>Practice and record</summary><p>Play drums starts with the same four clicks as Record. Change beats during playback without another count. Tempo snaps in steps of 5 BPM. Type below the knob for an exact tempo. Tap the selected drum style to cycle through four beats. While it plays, hold the tile for two seconds to star the beat. Hold again to remove the star. With the tile focused, press F. Favourites stay in this browser. Drum Reverb adds room to the snare and toms. Play drums runs the loop without recording. Record starts with four clicks. The lights show each beat and bar. Use Play along in a mix to try a lead tone over the recording.</p></details>'+
+    '<details><summary>Practice and record</summary><p>Play drums starts with the same four clicks as Record. Change beats during playback without another count. Tempo snaps in steps of 5 BPM. Type below the knob for an exact tempo. Tap the selected drum style to cycle through five beats. The fifth adds a cowbell. Double kick adds strokes in 5% steps. Hold the playing tile for 0.7 seconds to star the beat. Hold again to remove the star. With the tile focused, press F. Favourites stay in this browser. Drum Reverb adds room to the snare and toms. Play drums runs the loop without recording. Record starts with four clicks. The lights show each beat and bar. Use Play along in a mix to try a lead tone over the recording.</p></details>'+
     '<details><summary>Timing</summary><p>Settings lets you choose a subdivision and correct for device delay. The five timing lights show how often your last 16 picks landed close to the beat. Avg shows the percentage of on-time picks across the pass. The editor and Riffs score the selected clip before tightening. Picks within 21% of one subdivision, up to 25 ms either side, count as on time. ≈ means the beat was inferred or the pick attacks were hard to distinguish. Use wired headphones for the most reliable results. In the riff editor, Tighten moves attacks toward the grid and leaves your saved clean audio alone.</p></details>'+
-    '<details><summary>Hear yourself playing</summary><p>Tap Monitor to hear the guitar on the main screen. Open Settings to change input, channel or speakers. The speaker in the top bar changes output and listening volume on every screen. This leaves the saved mix and export levels unchanged. With monitoring on, Record starts the count-in directly. You can practice without recording. For live amp tone, plug wired headphones into the Scarlett and switch Direct Monitor off. For the shortest delay, switch Auto-monitor guitar off in Settings and turn Direct Monitor on at the Scarlett. You’ll hear clean guitar live and your selected amp on playback. '+outputHelp+'</p><p>Use wired headphones for a microphone to avoid feedback. Software monitoring can have a slight delay. Monitor volume never changes the recording.</p></details>'+
-    '<details><summary>Tuner</summary><p>The needle tracks pitch from your clean input, even with a distorted tone. The tuner starts off. Tap the gauge to tune silently or while monitoring. Connecting the input, playing drums and recording leave the tuner off until you tap it. Pluck one open string at a time. In Auto, let the lowest string ring. A steady low D selects Drop D and a low E switches back to standard. Left is flat, right is sharp and green is within three cents. Select a tuning from the menu beside the gauge. Pick a specific tuning to see its string locks in that menu. That menu only sets your tuning target. Riffs estimates tuning from the recorded notes, especially the low string. The label stays fixed and shows Unknown if there is no clear match. Tap the gauge again to stop tuning.</p></details>'+
+    '<details><summary>Hear yourself playing</summary><p>Tap Monitor to hear the guitar on the main screen. Open Settings to change input, channel or speakers. Choose an output with the speaker menu. Turn the knob beside Settings to adjust listening volume. This leaves the saved mix and export levels unchanged. With monitoring on, Record starts the count-in directly. You can practice without recording. For live amp tone, plug wired headphones into the Scarlett and switch Direct Monitor off. For the shortest delay, switch Auto-monitor guitar off in Settings and turn Direct Monitor on at the Scarlett. You’ll hear clean guitar live and your selected amp on playback. '+outputHelp+'</p><p>Use wired headphones for a microphone to avoid feedback. Software monitoring can have a slight delay. Monitor volume never changes the recording.</p></details>'+
+    '<details><summary>Tuner</summary><p>The needle tracks pitch from your clean input, even with a distorted tone. The tuner starts off. Tap the gauge to tune silently or while monitoring. Connecting the input, playing drums and recording leave the tuner off until you tap it. Pluck one open string at a time. In Auto, let the lowest string ring. A steady low D selects Drop D and a low E switches back to standard. Left is flat, right is sharp and green is within three cents. Select a tuning from the menu beside the gauge. Pick a specific tuning to see its string locks in that menu. That menu only sets your tuning target. Riffs estimates tuning from the recorded notes, especially the low string. RiffKit keeps detected tunings fixed. For an unknown tuning, choose E or Drop D in Riffs. Tap the gauge again to stop tuning.</p></details>'+
     '<details><summary>Save a loop</summary><p>Tap the title to rename your riff. Drag the waveform handles or focus a handle and use the arrow keys. Snap to bars keeps whole 4/4 bars at the current tempo. Turn it off to trim by time. Playback loops by default. Tap Loop to play once, then tap Save. Full riff restores the original length. Export → Save a copy keeps another part of the same recording. Songs keep their arrangement.</p></details>'+
-    '<details><summary>Combine saved riffs</summary><p>Open Riffs. Tap a play button to preview a saved mix. Tap it again to stop. Group riffs by BPM or tuning. Tap the pencil to rename a saved riff or song. Check the parts to include and set the song tempo. Each riff keeps its beat and timing. The first selection supplies the guitar tone and drum kit. Review your parts, then tap Make song. Riffs at similar tempos usually sound best. Tap the title to rename your song, then Save. Open it again in Songs beside the gear. The original riffs stay in Riffs.</p></details>'+
+    '<details><summary>Combine saved riffs</summary><p>Open Riffs. Tap a play button to preview a saved mix. Tap it again to stop. Group riffs by BPM or tuning. Tap the pencil to rename a saved riff or song. Use Play along to monitor your guitar while a preview loops. If tuning is unknown, choose E or Drop D. Check the parts to include, then tap Build a song. The first selection sets the tempo, guitar tone and drum kit. Each riff keeps its beat. Riffs at similar tempos usually sound best. Tap the title to rename your song, then Save. Open it again in Songs beside the gear. The original riffs stay in Riffs.</p></details>'+
     '<p><b>Build a song.</b> Set your tempo and wear headphones. After four clicks, play each idea twice or more. Switch riffs on the first beat of a bar. Tap Restart for a fresh count-in and a new recording. Tap Stop, then Save. Open Riffs and check the saved clip. For a longer take, turn on Find riffs in this clip before tapping Build a song. You can record up to two minutes.</p>'+
-    '<details><summary>Choosing and arranging takes</summary><p>RiffKit compares notes and picking patterns and scores each pass for timing, consistency, completeness and clipping. The highest score is an estimate. In Review riffs, tap Play to hear any riff. Choose another take in the list, or tap Remove to leave that riff out of the song. Restore brings it back. Keep at least one riff, then tap Make song. Review riffs is also available in the mix. Drag a section by its name to move it. Tap the name to play. Choose a riff or repeat count on the section. Use the X to remove a section, or Undo to bring it back. Review riffs also lets you re-cut a recording.</p></details>'+
+    '<details><summary>Choosing and arranging takes</summary><p>RiffKit compares notes and picking patterns and scores each pass for timing, consistency, completeness and clipping. The highest score is an estimate. Build a song opens the arrangement at the first selected riff’s tempo. In Review riffs, listen to individual takes or change which ones are included. Drag a section by its name to move it. Tap the name to play. Choose a riff or repeat count on the section. Use the X to remove a section, or Undo to bring it back. Review riffs also lets you re-cut a recording.</p></details>'+
+    '<details><summary>Record a lead</summary><p>Arrange the song first. Use Play along to set the live tone, then tap Record lead. After four clicks the song plays once from the start. Stop early or let it finish. Adjust the lead level, mute or retake it, then save the song. Cancel keeps the previous lead. The lead stays at its recorded time if you move song sections. Export the mix or just the lead as a WAV.</p></details>'+
     '<details><summary>Double track</summary><p>Play the same riff twice in one recording. Save it, check it in Riffs and turn on Find riffs in this clip before you build the song. When a second take is close enough in timing and level, turn on Double track in the mix. You’ll hear two performances in stereo. A single take gets a stereo double. Enable Double track to choose the second guitar sound without changing your lead tone. The Original guitar export always gives you the selected take on its own.</p></details>'+
     '<details><summary>Drum sounds</summary><p>Modern metal gives you a tight attack for busy riffs. Arena rock uses a bigger, more open kick and snare. Dry thrash has short, fast hits. Deep doom has a lower tuning and longer decay. Industrial metal layers a sharp attack with a metallic snare. All five kits use recorded drums. Choose a Drum sound while the loop plays. In playback, Reverb adjusts the room around the snare and toms. Punch softens or sharpens kick, snare and tom attacks. Its neutral setting is 50%.</p></details>'+
     '<p><b>Single riff.</b> Choose a rhythm and set the tempo. Tap Record and play after four clicks. Count-in only lets you play freely. Metronome keeps a click going. Drums and Simple beat play at the chosen speed. Stop opens your riff trimmed to whole bars. Tap Full riff to restore the uncropped take. Record new riff starts another four-click count-in. Restart while recording clears the current pass and starts a fresh take with the same settings. From the mix, Restart offers to save your unsaved riff first. Use headphones to keep the click out of a microphone.</p>'+
@@ -928,6 +937,7 @@ function failedInput(e){
   $('statusText').textContent=captureError(e)
   $('connectInput').textContent='Retry input'
   message(captureError(e))
+  if($('libraryError')){$('libraryError').hidden=false;$('libraryError').textContent=captureError(e);return}
   if(!prefs.open&&mode==='player')toast('Check your input in Settings.')
 }
 async function connect(id){
@@ -952,6 +962,7 @@ async function connect(id){
     }
     const cap=capture=new Capture(ctx,{meter,attack:liveAttack,output:sound.out,limit:LIMIT+PRE_ROLL,ended:()=>{
       if(rev!==activeInput)return
+      if(leadPass){finishLead(true,'Input disconnected. Please try again.');return}
       if(armed)stopRecording(true)
       else failedInput(Error('Audio disconnected. Reconnect the interface and retry.'))
     }})
@@ -1183,7 +1194,7 @@ async function fromRiffs(entries,tempo,detectParts=false){
   show('busy');$('busyTitle').textContent='Matching riffs to '+tempo+' BPM…'
   try{
     await sound.wake(false)
-    if(entries.reduce((s,e)=>s+e.len*boundedTempo(e.bpm)/tempo,0)>MAX_SONG+entries.length*120/tempo)throw Error('These riffs together exceed three minutes. Try fewer riffs or a faster song tempo.')
+    if(entries.reduce((s,e)=>s+e.len*boundedTempo(e.bpm)/tempo,0)>MAX_SONG+entries.length*120/tempo)throw Error('These riffs together exceed three minutes. Select fewer riffs or shorten your clips.')
     const items=await Promise.all(entries.map(e=>retrieve(e.id)))
     const rate=44100,song=combineRiffs(items,tempo,rate)
     if(detectParts&&items.length===1){
@@ -1198,7 +1209,11 @@ async function fromRiffs(entries,tempo,detectParts=false){
     const first=riffMix(upgradeCompression({...items[0].settings}))
     const conf={...defaults(),...first,bpm:tempo,tighten:0,offset:0,simpleBeat:false,muteG:false,muteD:false}
     reset()
-    openReview({song,rate,kind:'collection',name:('Song · '+entries[0].name).slice(0,70),settings:conf})
+    show('busy');$('busyTitle').textContent='Arranging the song…'
+    planSong(song)
+    conf.doubleTrack=canDouble(song)
+    await attach({song,rate,kind:'collection',name:('Song · '+entries[0].name).slice(0,70),settings:conf})
+    dirty=true
   }catch(e){
     ;({take,settings,dirty}=prior)
     show(take?'player':'home');applySettings()
@@ -1224,9 +1239,10 @@ const auditions=new Auditions(sound,async(item,signal)=>{
   if(signal.aborted)return
   // Send only the saved passage. Leave its original source in IndexedDB.
   const {raw,rate,analysis,song,barCut}=t
-  const rows=await renderInWorker({project:{raw,rate,analysis,song,barCut},settings:options,kit:drumKit,bank},signal)
+  const rows=await renderInWorker({project:{raw,rate,analysis,song,barCut,lead:t.lead},settings:options,kit:drumKit,bank},signal)
   if(!signal.aborted)return sound.buffer(rows,rate)
 })
+auditions.isLive=()=>quick
 document.addEventListener('visibilitychange',()=>{if(document.hidden)auditions.stop()})
 window.addEventListener('pagehide',()=>auditions.stop())
 
@@ -1325,21 +1341,34 @@ function editSavedName(item,row,refreshPreview){
 async function library(songs=false){
   pause()
   if(debounce)rebuild()
-  dialog(songs?'Songs':'Riffs','<p id="listing">Looking for saved tracks…</p>',()=>auditions.stop())
+  dialog(songs?'Songs':'Riffs','<p id="listing">Looking for saved tracks…</p>',()=>{
+    auditions.stop()
+    if($('libraryAlong')){
+      if(quick)closeQuick()
+      $('indicators').after($('phoneGuard'))
+    }
+  })
   const listing=$('listing')
   let entries
   try{entries=await list()}catch{if(listing.isConnected)listing.textContent='Saved tracks are unavailable in this browser. Check your storage settings.';return}
   if(!modal.open||!listing.isConnected)return
   entries=entries.filter(e=>!!e.song===songs).sort((a,b)=>b.date-a.date)
   const canBuild=entries.some(e=>!e.song)
-  $('content').innerHTML=entries.length?(songs?'':'<div class="riffGrouping" role="group" aria-label="Group riffs by"><span>Group by</span><button type="button" id="groupBpm">BPM</button><button type="button" id="groupTuning">Tuning</button></div>'):
+  $('content').innerHTML=entries.length?(songs?'':'<div id="libraryAlongPanel"><button type="button" class="driveSwitch" id="libraryAlong" role="switch" aria-label="Play along" aria-checked="false"><span>Play along</span></button><div class="riffGrouping"  role="group" aria-label="Group riffs by"><span>Group by</span><button type="button" id="groupBpm">BPM</button><button type="button" id="groupTuning">Tuning</button></div></div>'):
     '<p>'+(songs?'Choose saved riffs in Riffs, build a song and save it here.':'Record and save a riff to find it here. Select saved riffs to build a song.')+'</p><button class="primary" id="backHome">'+(take?'Back to mix':'Back to studio')+'</button>'
   if($('backHome'))$('backHome').onclick=closeDialog
   const rows=document.createElement('div')
   rows.className='savedList'
   const error=document.createElement('p')
   error.className='riffError';error.setAttribute('role','alert');error.hidden=true
+  error.id='libraryError'
   if(entries.length)$('content').append(rows,error)
+  if($('libraryAlong'))$('libraryAlong').onclick=()=>{
+    error.hidden=true
+    if(quick){closeQuick();return}
+    openQuick(true)
+  }
+  let regroup
   const chosen=new Map(),rendered=new Map(),missing=[]
   let detectParts=false
   const update=()=>{
@@ -1347,14 +1376,15 @@ async function library(songs=false){
     $('combineOptions').hidden=!picks.length
     $('generateSong').disabled=!picks.length
     $('generateSong').textContent=picks.length?'Build a song · '+picks.length+(picks.length===1?' riff':' riffs'):'Build a song'
-    const length=picks.reduce((v,item)=>v+item.len*boundedTempo(item.bpm)/+$('combineTempo').value,0)
-    const canDetect=picks.length===1&&length>=1.9*240/+$('combineTempo').value
+    const tempo=boundedTempo(picks[0]?.bpm||guideBPM)
+    const length=picks.reduce((v,item)=>v+item.len*boundedTempo(item.bpm)/tempo,0)
+    const canDetect=picks.length===1&&length>=1.9*240/tempo
     if(!canDetect)detectParts=false
     const detect=$('detectParts')
     detect.hidden=!canDetect
     detect.setAttribute('aria-checked',detectParts)
-    $('combineNote').textContent=detectParts?'Compare repeated takes and review the best pass of each riff.':
-      canDetect?'Keep this clip together or find separate riffs in it.':'The first riff sets the sound. Review all parts at this tempo before arranging.'
+    $('combineNote').textContent=detectParts?'Choose the strongest pass of each riff.':
+      canDetect?'Keep the clip together or find separate riffs.':'First riff sets the kit and tempo · '+tempo+' BPM'
     if(length>180)$('combineNote').textContent='About '+clock(length)+' selected. Aim for 3 minutes or less.'
   }
   for(const item of entries){
@@ -1374,12 +1404,35 @@ async function library(songs=false){
       displayScore(score,item.timing)
       if(item.timing===undefined)missing.push([item,score])
       rendered.set(item,{row,badge})
+      if(item.manualTuning||riffTuning(item)==='Unknown'){
+        const picker=document.createElement('div')
+        picker.className='tuningChoice';picker.setAttribute('role','group')
+        picker.setAttribute('aria-label','Tuning for '+item.name)
+        for(const tuning of ['E standard','Drop D']){
+          const b=document.createElement('button')
+          b.type='button';b.textContent=tuning==='E standard'?'E':tuning
+          b.title=tuning;b.setAttribute('aria-pressed',String(item.tuning===tuning))
+          b.onclick=async()=>{
+            if(picker.inert||item.tuning===tuning)return
+            picker.inert=true
+            try{
+              await setTuning(item.id,tuning)
+              Object.assign(item,{tuning,manualTuning:true})
+              if(take?.id===item.id)Object.assign(take,{tuning,manualTuning:true})
+              for(const other of picker.children)other.setAttribute('aria-pressed',String(other===b))
+              if(rows.isConnected)regroup(row)
+            }catch{error.hidden=false;error.textContent='Could not save the tuning. Please try again.'}
+            finally{picker.inert=false}
+          }
+          picker.append(b)
+        }
+        row.querySelector('.savedTools').append(picker)
+      }
     }
     const refreshPreview=previewButton(item,row.querySelector('.savedPreview'),auditions,icon,error)
     row.querySelector('.editSaved').onclick=()=>editSavedName(item,row,refreshPreview)
     if(!item.song)row.querySelector('input').onchange=e=>{
       if(e.target.checked){
-        if(!chosen.size)setValue('combineTempo',Math.round(boundedTempo(item.bpm)))
         chosen.set(item.id,item)
       }else chosen.delete(item.id)
       update()
@@ -1409,15 +1462,20 @@ async function library(songs=false){
       rows.replaceChildren(frag)
       rows.scrollTop=0
     }
+    regroup=row=>{
+      const y=rows.scrollTop
+      arrange(groupBy)
+      rows.scrollTop=y
+      row.scrollIntoView({block:'nearest'})
+    }
     $('groupBpm').onclick=()=>{arrange('bpm');store('group-by','bpm')}
     $('groupTuning').onclick=()=>{arrange('tuning');store('group-by','tuning')}
     arrange(groupBy)
     fillOldScores(rows,missing)
-    $('content').insertAdjacentHTML('beforeend','<div id="combineOptions" class="timingOptions" hidden><div class="potSlot" id="combineSlot"></div><p class="caption" id="combineNote"></p><button id="detectParts" class="clickSwitch" role="switch" aria-label="Find riffs in this clip" aria-checked="false" hidden><span>Find riffs in this clip</span></button></div><button id="generateSong" disabled class="primary">Build a song</button>')
-    knob('combineSlot','combineTempo','Song tempo',guideBPM,{...tempoOptions,number:'combineBpm'}).oninput=update
+    $('content').insertAdjacentHTML('beforeend','<div id="combineOptions" class="timingOptions" hidden><p class="caption" id="combineNote"></p><button id="detectParts" class="clickSwitch" role="switch" aria-label="Find riffs in this clip" aria-checked="false" hidden><span>Find riffs in this clip</span></button></div><button id="generateSong" disabled class="primary">Build a song</button>')
     $('detectParts').onclick=()=>{detectParts=!detectParts;update()}
     $('generateSong').onclick=()=>{
-      const picks=Array.from(chosen.values()),bpm=+$('combineTempo').value
+      const picks=Array.from(chosen.values()),bpm=boundedTempo(picks[0]?.bpm||guideBPM)
       if(picks.length)leave(()=>fromRiffs(picks,bpm,detectParts))
     }
   }
@@ -1430,7 +1488,7 @@ $('export').onclick=()=>{
   const silent=sound.gains.every(v=>!v)
   dialog('Export audio',
     '<label class="field">WAV file<span class="select"><select id="format">'+
-    '<option value="mix" '+(silent?'disabled':'')+'>Guitar + drums'+(settings.autoBass?' + bass</option><option value="bass">Bass only':'')+'</option><option value="drums">Drums only</option><option value="guitar">Guitar with tone</option><option value="original">Original guitar</option>'+(take.song?'<option value="session">Full recording · all takes</option>':take.fullRiff?'<option value="full">Full riff · before clipping</option>':'')+'</select>'+icon('ChevronDown')+'</span></label>'+
+    '<option value="mix" '+(silent?'disabled':'')+'>Guitar + drums'+(take.lead&&!settings.muteLead?' + lead':'')+(settings.autoBass?' + bass</option><option value="bass">Bass only':'')+'</option><option value="drums">Drums only</option><option value="guitar">Guitar with tone</option><option value="original">Original guitar</option>'+(take.lead?'<option value="lead">Lead guitar only</option>':'')+(take.song?'<option value="session">Full recording · all takes</option>':take.fullRiff?'<option value="full">Full riff · before clipping</option>':'')+'</select>'+icon('ChevronDown')+'</span></label>'+
     '<p class="caption" id="exportNote"></p><div class="actions" id="saveBtns"></div><p class="caption" id="exportMsg">On iPhone choose Share, then Save to Files.</p><p class="caption" id="creditNote">If you release music with these drums and include credits, add “Drum samples provided by DrumGizmo.org”.</p>')
   if(take.id){
     $('content').insertAdjacentHTML('beforeend','<button class="outline" id="saveCopy">Save a copy</button>')
@@ -1441,7 +1499,7 @@ $('export').onclick=()=>{
     const type=$('format').value
     const track=guitarBuf.numberOfChannels===2?[guitarBuf.getChannelData(0),guitarBuf.getChannelData(1)]:guitarBuf.getChannelData(0)
     $('creditNote').hidden=!['mix','drums'].includes(type)||(type==='mix'&&!sound.gains[1])
-    const file=type==='full'?wav(take.fullRiff.raw,null,take.rate,1,0,'original'):type==='session'?wav(take.song.source,null,take.rate,1,0,'original'):wav(type==='original'?take.raw:track,[drumBuf.getChannelData(0),drumBuf.getChannelData(1)],take.rate,sound.gains[0],sound.gains[1],type,bassBuf?.getChannelData(0),sound.gains[2],strength(settings))
+    const file=type==='full'?wav(take.fullRiff.raw,null,take.rate,1,0,'original'):type==='session'?wav(take.song.source,null,take.rate,1,0,'original'):wav(type==='original'?take.raw:track,[drumBuf.getChannelData(0),drumBuf.getChannelData(1)],take.rate,sound.gains[0],sound.gains[1],type,bassBuf?.getChannelData(0),sound.gains[2],strength(settings),take.lead,sound.gains[3])
     const suffix=type==='mix'&&settings.studioMix?'studio-mix':type
     const name=(take.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'RiffKit')+'-'+suffix+'.wav'
     const data={files:[new File([file],name,{type:'audio/wav'})]}
@@ -1527,16 +1585,6 @@ function displayGuide(){
   }
   draw()
 }
-songRate.onchange=async()=>{
-  const speed=+songRate.value
-  if(!take?.song||speed===take.song.bpm)return
-  try{
-    if(duration(take.song)*take.song.bpm/speed>MAX_SONG+.00001)
-      throw Error('That tempo would take the song over three minutes. Shorten the arrangement or raise the tempo.')
-    await replaceSong(retimeSong(take.song,speed,take.rate),sound.playing)
-  }catch(e){setValue('songTempo',bpm());message(e.message)}
-}
-
 // Keep the unedited session until the user has chosen the riffs.
 let pendingSong=null
 function openReview(project){
@@ -1725,15 +1773,13 @@ $('songRiffs').onclick=()=>{
     tab('cutsTab')
     $('editBody').innerHTML='<p class="caption">Split the original recording again if two ideas were grouped together. This scans the full recording again, including removed riffs, and resets the arrangement. Your recording stays intact.</p>'+
       '<label class="field">Riff length'+selectField('editWidth',lengthChoices(),song.width,'New riff length')+'</label>'+
-      '<div class="potSlot" id="cutSlot"></div><button class="outline" id="recut">Find riffs again</button>'
-    knob('cutSlot','cutBpm','Recorded tempo',song.bpm,{...tempoOptions,number:'recutTempo',step:.1})
+      '<button class="outline" id="recut">Find riffs again</button>'
     $('recut').onclick=async()=>{
-      const f=$('cutBpm'),width=+$('editWidth').value
-      if(!f.reportValidity())return
+      const width=+$('editWidth').value
       const pending=rev
       $('recut').disabled=true;$('applyEdits').disabled=true;$('recut').textContent='Comparing takes…'
       try{
-        const result=await analyzeInWorker(song.source,take.rate,{bpm:+f.value,width,lead:song.lead})
+        const result=await analyzeInWorker(song.source,take.rate,{bpm:song.bpm,width,lead:song.lead})
         if(pending!==rev)return
         inheritRhythms(song,result)
         Object.assign(song,result);planSong(song,0);takesTab()
@@ -1893,6 +1939,10 @@ function paintQuick(){
   paintSwitch($('along'),along)
   $('along').querySelector('span').textContent=waiting?'Cancel':'Play along'
   $('alongOptions').hidden=!along
+  if(modal.open&&$('libraryAlong')){
+    paintSwitch($('libraryAlong'),!!monitoring)
+    $('libraryAlong').querySelector('span').textContent=waiting?'Cancel':'Play along'
+  }
   if(!quick&&!armed)$('phoneGuard').hidden=true
   $('checkBox').hidden=!ready
   $('connectInput').textContent=ready?'Disconnect':quick?'Cancel':'Connect input'
@@ -1945,17 +1995,157 @@ $('guitarTuner').onclick=()=>{
   else tuner.waiting(true)
 }
 
+// A lead is an independent, mono performance anchored to the start of
+// the song. Never bounce it into the source riffs or their rhythm amp.
+knob('leadSlot','leadLevel','Lead',75)
+function leadBuffer(){
+  const audio=take?.lead
+  if(!audio||!drumBuf)return null
+  const {length,sampleRate}=drumBuf
+  if(leadCache?.audio!==audio||leadCache.buffer.length!==length||leadCache.buffer.sampleRate!==sampleRate){
+    const buffer=sound.ctx.createBuffer(1,length,sampleRate)
+    buffer.copyToChannel(audio.subarray(0,length),0)
+    leadCache={audio,buffer}
+  }
+  return leadCache.buffer
+}
+function paintLead(){
+  if(!take?.song||leadPass)return
+  const has=!!take.lead
+  $('leadSaved').hidden=!has
+  $('leadRecord').lastElementChild.textContent=has?'Retake lead':'Record lead'
+  $('leadTitle').textContent=has?'Lead · '+(take.leadTone||'Guitar'):'Lead guitar'
+  $('leadState').textContent=has?(settings.muteLead?'Muted · ':'')+clock(take.lead.length/take.rate)+' · From the start':'4 clicks · From the start'
+  setValue('leadLevel',settings.leadLevel??75)
+  $('leadMute').innerHTML=icon(settings.muteLead?'VolumeX':'Volume2')
+  $('leadMute').setAttribute('aria-pressed',!!settings.muteLead)
+  $('leadMute').setAttribute('aria-label',settings.muteLead?'Unmute lead':'Mute lead')
+}
+$('leadLevel').oninput=e=>{settings.leadLevel=+e.target.value;updateMix();mark()}
+$('leadMute').onclick=()=>{
+  settings.muteLead=!settings.muteLead
+  mark();paintLead();updateMix();drawWaves()
+}
+$('leadRemove').onclick=()=>{
+  pause()
+  dialog('Delete the lead track?','<p>Your rhythm guitar, riffs and arrangement will stay intact.</p><button class="outline danger" id="removeLead">Delete lead</button><button class="plain" id="keepLead">Cancel</button>')
+  $('keepLead').onclick=closeDialog
+  $('removeLead').onclick=()=>{
+    closeDialog()
+    delete take.lead;delete take.leadTone;leadCache=null
+    mark();paintLead();updateMix();drawWaves()
+  }
+}
+function lockLead(on){
+  const els=document.querySelectorAll('#player > :not(.playPanel),#player .playPanel > :not(#leadPanel),#alongOptions,#leadSaved,#songMap,#homeBtn,#navigation > :not(#listenSlot)')
+  for(const el of els){
+    if(on){if(!el.inert){el.dataset.lockedForLead='';el.inert=true}}
+    else if('lockedForLead' in el.dataset){delete el.dataset.lockedForLead;el.inert=false}
+  }
+  $('leadDeck').classList.toggle('recording',on)
+  $('leadCancel').hidden=!on
+  $('leadRecord').disabled=on
+}
+async function startLeadPass(){
+  if(mode!=='player'||!take?.song||!drumBuf||leadPass||saving||switching||drumUpdate||$('player').getAttribute('aria-busy')==='true'){
+    toast('Wait for the song mix to finish.');return
+  }
+  if(debounce)rebuild()
+  pause();message()
+  const pass=leadPass={song:take,amp:alongDriven?$('alongAmp').value:'clean',len:drumBuf.duration}
+  lockLead(true)
+  $('leadTitle').textContent='Lead guitar'
+  $('leadState').textContent='Connecting input…'
+  try{
+    await (quick?connection:openQuick(false))
+    if(leadPass!==pass)return
+    if(!capture?.node||capture.closed||!lastCount)throw Error('Check the input in Settings, then try again.')
+    const ctx=await sound.wake(true)
+    if(leadPass!==pass)return
+    if(!monitoring&&autoMonitor&&!monitorMuted&&!isMic(capture))toggleMonitor(true)
+    pass.cap=capture;pass.rate=captureRate
+    pass.count=startGuide(sound,null,bpm(),.64,true,true,{countOnly:true})
+    pass.zero=pass.count.zero
+    pass.offset=latency
+    pass.cap.limit=Math.ceil(pass.len+1)
+    pass.cap.begin(channel,pass.zero+pass.offset)
+    // Arm the input and start every backing stem on one Web Audio clock.
+    sound.play(guitarBuf,drumBuf,false,0,settings.autoBass?bassBuf:null,strength(settings),null,pass.zero)
+    updatePlayback()
+    $('leadRecord').disabled=false
+    $('leadRecord').lastElementChild.textContent='Stop lead'
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(lock=>{
+      if(leadPass===pass&&!pass.finishing)pass.lock=lock
+      else lock.release()
+    }).catch(()=>{})
+    const tick=()=>{
+      const t=ctx.currentTime-pass.zero
+      if(t>=pass.len+Math.max(0,pass.offset)+.06){finishLead();return}
+      const status=t<0?'Count in · '+Math.min(4,Math.ceil(-t/pass.count.beat)):'Recording · '+clock(Math.min(t,pass.len))+' / '+clock(pass.len)
+      if($('leadState').textContent!==status)$('leadState').textContent=status
+    }
+    pass.timer=setInterval(tick,55);tick()
+  }catch(e){if(leadPass===pass)finishLead(true,e.message)}
+}
+async function finishLead(cancel=false,reason=''){
+  const pass=leadPass
+  if(!pass||pass.finishing)return
+  pass.finishing=true
+  clearInterval(pass.timer);pass.count?.stop();pass.lock?.release().catch(()=>{})
+  sound.pause();sound.pos=0;updatePlayback()
+  $('leadRecord').disabled=true;$('leadCancel').hidden=true
+  const cap=pass.cap
+  const elapsed=cap?sound.ctx.currentTime-pass.zero:0
+  let added=false
+  try{
+    if(cancel||!cap||elapsed<=0){closeQuick();return}
+    $('leadState').textContent='Processing lead…'
+    activeInput++;capture=null
+    closeQuick(false);monitoring=headphoneCheck=false;automaticDelay=0;updateLatency();paintQuick()
+    let raw=await cap.finish()
+    if(raw.length<pass.rate*.12)throw Error('Play a longer take after the count.')
+    const rate=pass.song.rate
+    if(pass.rate!==rate){
+      const offline=new OfflineAudioContext(1,Math.round(raw.length*rate/pass.rate),rate)
+      const node=offline.createBufferSource()
+      node.buffer=sound.buffer([raw],pass.rate);node.connect(offline.destination);node.start()
+      raw=(await offline.startRendering()).getChannelData(0)
+    }
+    raw=raw.subarray(0,Math.round(pass.len*rate))
+    if(!raw.some(n=>Math.abs(n)>.00035))throw Error('No lead signal. Check the input channel in Settings.')
+    const [lead]=await reamp({...defaults(),raw,amp:pass.amp,side:'left',rate,gain:1},v=>{
+      $('leadState').textContent='Processing lead · '+Math.round(v*100)+'%'
+    })
+    if(take!==pass.song)return
+    // A cancelled, silent or failed retake must keep the old track.
+    take.lead=lead;take.leadTone=cleanChannel(pass.amp)?'Clean':toneById(pass.amp).title
+    settings.muteLead=false
+    leadCache=null;mark();added=true
+  }catch(e){reason=e.message||'Could not finish the lead. Please try again.'}
+  finally{
+    if(cap&&!cap.closed)cap.close()
+    leadPass=null;lockLead(false);paintLead();updateMix();drawWaves()
+    if(reason)message(reason)
+    if(added){
+      toast('Lead recorded. Save to keep it with the song.')
+      if(!document.hidden&&sound.ctx.state==='running')play(0)
+    }
+  }
+}
+$('leadRecord').onclick=()=>leadPass?finishLead():startLeadPass()
+$('leadCancel').onclick=()=>finishLead(true)
+
 // Output stays independent of the selected recording device. The same
 // context carries guitar, guide and transport so all follow one output.
 const outputMenu=$('outputMenu')
 function outputControls(){
-  return '<div class="routing"><div class="routeSource"><label class="field"><span class="routeLabel">Audio output</span><span class="select"><select id="speakers" aria-label="Audio output" disabled><option>System default</option></select>'+icon('ChevronDown')+'</span></label><p id="routeNote" role="status"></p></div><div id="listenSlot" class="potSlot"></div></div>'
+  return '<div class="routing"><div class="routeSource"><label class="field"><span class="routeLabel">Audio output</span><span class="select"><select id="speakers" aria-label="Audio output" disabled><option>System default</option></select>'+icon('ChevronDown')+'</span></label><p id="routeNote" role="status"></p></div></div>'
 }
 let outputRequest=0
 async function fillOutputs(ctx){
   const select=$('speakers'),note=$('routeNote'),request=++outputRequest
   const {options,canRoute}=await outputChoices(ctx)
-  if(request!==outputRequest||(!prefs.open&&!outputMenu.open))return
+  if(request!==outputRequest||(!prefs.open&&outputMenu.hidden))return
   const current=()=>typeof ctx.sinkId==='string'&&ctx.sinkId!=='default'?ctx.sinkId:''
   const chooser=canRoute&&typeof navigator.mediaDevices?.selectAudioOutput==='function'
   select.replaceChildren(...options.map(o=>new Option(o.label,o.id)))
@@ -1964,6 +2154,7 @@ async function fillOutputs(ctx){
   if(select.selectedIndex<0)select.selectedIndex=0
   select.disabled=!canRoute||select.options.length<2
   note.textContent=select.disabled?outputHelp:'Volume affects listening only.'
+  if(!outputMenu.hidden)paintOutputs(select,note)
   note.className=''
   select.onchange=async()=>{
     let id=select.value
@@ -1992,30 +2183,44 @@ async function fillOutputs(ctx){
     }finally{select.disabled=false}
   }
 }
-function placeOutput(){
-  const r=$('songOutput').getBoundingClientRect()
-  outputMenu.style.right=Math.max(10,Math.min(innerWidth-360,innerWidth-r.right))+'px'
-  outputMenu.style.top=Math.max(6,Math.min(r.bottom+6,innerHeight-outputMenu.offsetHeight-8))+'px'
+function hideOutput(){
+  $('outputMenu').hidden=true
+  $('songOutput').setAttribute('aria-expanded','false')
+}
+function paintOutputs(select,note){
+  const choices=Array.from(select.options,o=>{
+    const b=document.createElement('button')
+    b.type='button';b.textContent=o.textContent
+    b.setAttribute('aria-pressed',String(o.selected))
+    b.onclick=async()=>{
+      hideOutput()
+      if(o.selected||select.disabled)return
+      select.value=o.value
+      await select.onchange()
+      if(note.className==='warn'||note.textContent.includes('monitoring'))toast(note.textContent)
+    }
+    return b
+  })
+  outputMenu.replaceChildren(...choices)
+  if(select.disabled){
+    const info=document.createElement('small')
+    info.textContent=note.textContent
+    outputMenu.append(info)
+  }
 }
 $('songOutput').onclick=async()=>{
-  $('outputDock').append($('outputOptions'))
-  outputMenu.showModal()
+  if(!outputMenu.hidden)return hideOutput()
+  outputMenu.hidden=false
   $('songOutput').setAttribute('aria-expanded','true')
-  placeOutput()
+  outputMenu.textContent='Finding outputs…'
   try{await fillOutputs(await sound.wake(!!capture))}
-  catch(e){$('routeNote').textContent=e.message}
-  if(outputMenu.open)placeOutput()
+  catch(e){outputMenu.textContent=e.message}
 }
-window.addEventListener('resize',()=>{if(outputMenu.open)placeOutput()})
-$('closeOutput').onclick=()=>outputMenu.close()
-outputMenu.addEventListener('click',e=>{
-  if(e.target!==outputMenu)return
-  const r=outputMenu.getBoundingClientRect()
-  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)outputMenu.close()
+for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
+  if(!outputMenu.hidden&&!outputMenu.parentElement.contains(e.target))hideOutput()
 })
-outputMenu.addEventListener('close',()=>{
-  $('songOutput').setAttribute('aria-expanded','false')
-  $('testOutput').before($('outputOptions'))
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!outputMenu.hidden){hideOutput();$('songOutput').focus()}
 })
 async function openSettings(){
   if(!prefs.open){
@@ -2113,7 +2318,8 @@ function paintListener(warn=false){
     monitoring?'Turn Direct Monitor off on the Scarlett.':isMic(capture)?'Use headphones with a microphone.':autoMonitor?setupTip:'For direct monitoring, leave Hear guitar off.'
   note.className='listenText'+(warn?' warn':'')
   const guard=$('phoneGuard')
-  if(warn&&!prefs.open)(mode==='player'?$('along').closest('.playPanel'):$('indicators')).after(guard)
+  if(warn&&$('libraryAlong')&&modal.open)$('libraryAlongPanel').after(guard)
+  else if(warn&&!prefs.open)(mode==='player'?$('along').closest('.playPanel'):$('indicators')).after(guard)
   guard.hidden=!warn||prefs.open
 }
 function toggleMonitor(on){
@@ -2136,11 +2342,12 @@ navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
     quickListen=false;monitorMuted=true;toggleMonitor(false)
     toast('Audio devices changed. Check the output before listening again.')
   }
-  if((prefs.open||outputMenu.open)&&sound.ctx)fillOutputs(sound.ctx)
+  if((prefs.open||!outputMenu.hidden)&&sound.ctx)fillOutputs(sound.ctx)
 })
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     stopRiff()
+    if(leadPass)finishLead(true,'Recording interrupted. Keep RiffKit open during the take.')
     if(quick)closeQuick()
     if(mode==='home')stopJam()
     if(monitoring)toggleMonitor(false)
@@ -2401,29 +2608,26 @@ styles.forEach((name,i)=>{
     const {on,persistent}=favourites.toggle(name,beat)
     paintBeats()
     toast(name+' · Beat '+(beat+1)+(on?' added to favourites':' removed from favourites')+(persistent?'':' · This session only'))
-  }))
-  b.onclick=()=>{
+  },()=>{
     if(mode==='live')return
-    const repeating=!settings.simpleBeat&&name===settings.style
     if(settings.simpleBeat&&name===settings.style)settings.beat=0
     else selectBeat(settings,name)
     settings.simpleBeat=false
     if(mode==='home'&&backing!=='drums')setBacking('drums')
     mark();rebuild()
-    // A second tap replaces the former variation button. Keep a running
-    // loop at its current beat and never request microphone access here.
-    if(repeating&&mode==='home'&&!jam.playing&&!$('jam').disabled)startJam(false)
-    if(repeating&&mode==='player'&&!sound.playing){
+    if(mode==='home'&&!jam.playing&&!jam.active&&!$('jam').disabled)startJam(false)
+    if(mode==='player'&&!sound.playing){
       const current=take
       sound.wake(!!capture).then(()=>{
         if(mode==='player'&&current===take&&!modal.open&&!sound.playing)play(sound.pos)
       }).catch(e=>message(e.message))
     }
-  }
+  }))
   $('covers').append(b)
 })
 window.addEventListener('keydown',e=>{
-  if(e.code==='Space'&&!e.repeat&&!modal.open&&!prefs.open&&!outputMenu.open&&!$('backupPanel').open&&!/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)){
+  if(leadPass){if(e.code==='Space'&&!e.repeat&&!/BUTTON|INPUT/.test(e.target.tagName)){e.preventDefault();finishLead()}return}
+  if(e.code==='Space'&&!e.repeat&&!modal.open&&!prefs.open&&outputMenu.hidden&&!$('backupPanel').open&&!/^(BUTTON|SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName)){
     if(testSource){e.preventDefault();stopTest();return}
     if(mode==='home'){e.preventDefault();$('jam').click();return}
     if(mode==='review'){e.preventDefault();stopRiff();return}

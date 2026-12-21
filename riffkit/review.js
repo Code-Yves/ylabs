@@ -1,4 +1,4 @@
-import {letter,includedRiffs,toggleRiff} from './song.js?v=22'
+import {letter,includedRiffs,toggleRiff} from './song.js?v=24'
 import {reamp} from './reamp.js?v=23'
 
 export const tints=['#ff774e','#ebc75e','#86d4af','#d2a3eb','#ed8e9c','#9ebdfb']

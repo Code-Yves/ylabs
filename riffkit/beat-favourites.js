@@ -21,8 +21,8 @@ export function beatFavourites(){
   }
 }
 
-export const holdMs=2000
-export function bindBeatHold(button,playingBeat,toggle){
+export const holdMs=700
+export function bindBeatHold(button,playingBeat,toggle,select){
   let press=null,block=false
   function finish(cancelled){
     if(!press)return
@@ -41,18 +41,22 @@ export function bindBeatHold(button,playingBeat,toggle){
     if(press||!e.isPrimary||e.button!==0)return
     block=false
     const beat=playingBeat()
-    if(beat==null)return
-    press={beat,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,timer:setTimeout(commit,holdMs)}
-    button.classList.add('holdingBeat')
-    button.setPointerCapture(e.pointerId)
+    if(beat==null&&!select)return
+    press={beat,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,timer:beat==null?null:setTimeout(commit,holdMs)}
+    if(beat!=null)button.classList.add('holdingBeat')
+    try{button.setPointerCapture(e.pointerId)}catch{}
   })
   button.addEventListener('pointermove',e=>{
     if(e.pointerId===press?.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>14)finish(true)
   })
   button.addEventListener('pointerup',e=>{
     if(e.pointerId!==press?.id)return
-    if(e.timeStamp-press.start>=holdMs)commit()
+    if(press.beat!=null&&e.timeStamp-press.start>=holdMs)commit()
+    const tap=select&&!press.done
     finish(false)
+    // Handle the release even if a touch browser withholds its compatibility
+    // click after hover or pointer capture. Consume only the matching click.
+    if(tap){block=true;select()}
   })
   for(const kind of ['pointercancel','lostpointercapture']){
     button.addEventListener(kind,e=>{if(e.pointerId===press?.id)finish(true)})
@@ -67,7 +71,8 @@ export function bindBeatHold(button,playingBeat,toggle){
   })
   // Touch browsers may emit a click on release, even after a long hold.
   button.addEventListener('click',e=>{
-    if(block){block=false;e.preventDefault();e.stopImmediatePropagation()}
+    if(block&&e.detail!==0){block=false;e.preventDefault();e.stopImmediatePropagation();return}
+    block=false;select?.()
   },true)
   const cancel=()=>finish(true)
   window.addEventListener('blur',cancel)
