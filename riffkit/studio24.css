@@ -129,3 +129,21 @@ header .top{position:relative;z-index:65}
   #homeBtn{font-size:0;gap:0;min-width:30px}
   #navigation #output{min-width:32px;width:32px}
 }
+
+/* Keep fine controls within reach without expanding the faceplate. */
+.rk-cell{position:relative}
+.rk-cell .rk-reading[role=button]{cursor:text;min-width:40px;text-align:center;touch-action:manipulation}
+.rk-reading[role=button]:is(:hover,:focus-visible){color:#ffb389;text-decoration:underline;text-underline-offset:3px}
+.rk-cell:has(.rk-entry) .rk-reading{visibility:hidden}
+.rk-cell input.rk-entry{
+  position:absolute;z-index:6;bottom:-6px;left:50%;transform:translateX(-50%);
+  appearance:none;width:60px;height:31px;padding:1px;border:1px solid #fe8653;border-radius:7px;
+  background:#141313;color:#fff4ec;font:500 16px/1.2 DM,sans-serif;text-align:center;
+  box-shadow:0 2px 10px #000a;outline:none;user-select:text;-webkit-user-select:text
+}
+.rk-cell.rk-fine .rk-pot{outline:1px solid #ffab7b;outline-offset:1px}
+.rk-hint{
+  position:fixed;z-index:1000;pointer-events:none;transform:translateX(-50%);white-space:nowrap;
+  padding:5px 9px;border:1px solid #925338;border-radius:8px;background:#211c18;
+  color:#ffb18b;box-shadow:0 3px 12px #0009;font:600 13px/1.25 DM,sans-serif;font-variant-numeric:tabular-nums
+}

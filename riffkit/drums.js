@@ -1,5 +1,5 @@
 import {Filter} from './filters.js'
-import {drumRoom,ShellEQ} from './drum-room.js?v=17'
+import {drumRoom,ShellEQ} from './drum-room.js?v=25'
 import {clamp} from './pulse.js?v=22'
 export const styles=['Heavy metal','Thrash','Groove','Metalcore','Doom','Death metal']
 // k is a family of kick motifs, in sixteenths. Double is the extra foot
@@ -272,6 +272,11 @@ function bus(L,R,rate,arena,extra,studio){
   const peakGuard=x=>Math.abs(x)<.72?x:Math.sign(x)*(.72+.21*Math.tanh((Math.abs(x)-.72)/.21))
   const attack=1-Math.exp(-1/(rate*(.0046+.0021*blend))),release=1-Math.exp(-1/(rate*(arena?.118:.077)))
   const width=extra?.room??(arena?1.13:1.02)
+  // Only turn the brass down when repeated strikes build up. One slow
+  // detector covers both channels, keeping the cymbal image stable.
+  const airL=new Filter(rate,'band',6860,1.13),airR=new Filter(rate,'band',6860,1.13)
+  const rise=1-Math.exp(-1/(rate*.013)),fall=1-Math.exp(-1/(rate*.096))
+  let glare=0
   for(let i=0;i<L.length;i++){
     const l=L[i],r=R[i]
     low+=sense*(.5*(l+r)-low)
@@ -284,8 +289,16 @@ function bus(L,R,rate,arena,extra,studio){
       mid=snap.tick(centre.tick(mid))
       side+=blend*(sideBass.tick(side)-side)
     }
-    L[i]=peakGuard(gain*(mid+side))
-    R[i]=peakGuard(gain*(mid-side))
+    const a=mid+side,b=mid-side,hi=airL.tick(a),hj=airR.tick(b)
+    const heat=.5*(hi*hi+hj*hj)
+    glare+=(heat-glare)*(heat>glare?rise:fall)
+    const excess=Math.max(0,glare-.00145)
+    const soften=(.29+.065*blend)*excess/(excess+.002)
+    const outL=gain*(a-soften*hi),outR=gain*(b-soften*hj)
+    const crest=Math.max(Math.abs(outL),Math.abs(outR))
+    const linked=crest>.72?peakGuard(crest)/crest:1
+    L[i]=linked*outL
+    R[i]=linked*outR
   }
 }
 function interpolate(data,q,u){

@@ -3,10 +3,10 @@ import {Filter} from './filters.js'
 // A short, damped stereo room. Feed only snare and tom samples into it.
 // Separate delay lengths diffuse the reflections without smearing hats or feet.
 class Reflection {
-  constructor(rate,ms){
+  constructor(rate,ms,decay=490){
     this.buf=new Float32Array(Math.round(ms*.001*rate)|1)
-    this.gain=.5*10**(-3*ms/490)
-    this.filter=1-Math.exp(-2*Math.PI*6400/rate)
+    this.gain=.5*10**(-3*ms/decay)
+    this.filter=1-Math.exp(-2*Math.PI*5450/rate)
     this.at=0;this.value=0
   }
   next(x){
@@ -28,27 +28,43 @@ const rooms={
 export const roomDefault=tone=>tone==='guide'?0:Math.round((rooms[tone]||rooms.metal)[0]*250)
 export function drumRoom(left,right,send,rate,tone,studio,amount){
   const [preset,close]=tone==='guide'?[0,0]:rooms[tone]||rooms.metal
-  const space=amount==null||amount===roomDefault(tone)?preset:Math.max(0,Math.min(100,amount))*.004
+  const detent=roomDefault(tone),knob=amount==null?detent:Math.max(0,Math.min(100,amount))
+  // Pass exactly through the kit preset while keeping every 0.1% step
+  // in order, even if the factory value was rounded for the display.
+  const space=knob<=detent&&detent?preset*knob/detent:preset+(.4-preset)*(knob-detent)/(100-detent)
   const reflection=space*(1+.45*Number(studio)),parallel=close*(1+.36*Number(studio))
-  const a=new Reflection(rate,11.39),b=new Reflection(rate,16.67)
-  const c=new Reflection(rate,24.11),d=new Reflection(rate,32.81)
+  const decay=350+3.6*knob
+  const a=new Reflection(rate,17.39,decay),b=new Reflection(rate,22.67,decay)
+  const c=new Reflection(rate,29.11,decay),d=new Reflection(rate,34.81,decay)
+  // Short overhead reflections followed by a denser, darker late field.
+  // Keep the dry centre intact and the early room arrivals in polarity.
+  const wallL=new Reflection(rate,8.37),wallR=new Reflection(rate,11.29)
+  const cloud1=new Reflection(rate,3.73),cloud2=new Reflection(rate,6.23)
+  const tail=Math.round(rate*(decay*.001+.15))
   const hp=new Filter(rate,'hp',155),snap=new Filter(rate,'hp',97)
   const rise=1-Math.exp(-1/(rate*.008)),fall=1-Math.exp(-1/(rate*.09))
   let level=0,through=0
   for(let i=0;i<send.length;i++){
     const s=send[i]
-    if(s!==0)through=i+Math.round(rate*.66)
+    if(s!==0)through=i+tail
     if(i>=through)continue
     const strike=snap.tick(s),abs=Math.abs(strike)
     level+=(abs-level)*(abs>level?rise:fall)
     const body=strike*(level>.11?(.11/level)**.76:1)
-    const x=hp.tick(.45*s+.55*body)
+    const add=parallel*body
+    left[i]+=add;right[i]+=add
+    if(!reflection)continue
+    const early=hp.tick(.39*s+.61*body)
+    const el=wallL.next(early),er=wallR.next(early)
+    const first=cloud1.value-.55*early
+    cloud1.next(early+.55*first)
+    const x=cloud2.value-.57*first
+    cloud2.next(first+.57*x)
     const u=a.value+b.value,v=a.value-b.value,w=c.value+d.value,z=c.value-d.value
     const l=a.next(x+a.gain*(u+w)),r=b.next(-x+b.gain*(v+z))
     const l2=c.next(x+c.gain*(u-w)),r2=d.next(x+d.gain*(v-z))
-    const add=parallel*body
-    left[i]+=add+reflection*(l-.68*l2+.30*r2)
-    right[i]+=add+reflection*(r+.68*r2+.30*l2)
+    left[i]+=reflection*(.61*el-.19*er+.78*l-.48*l2+.39*r2)
+    right[i]+=reflection*(.61*er-.19*el-.78*r+.48*r2+.39*l2)
   }
 }
 

@@ -3,7 +3,7 @@ import {dynamics} from './compression.js'
 import {Filter} from './filters.js'
 import {Profile} from './neural.js'
 import {herbert,slo,prometheus} from './profiles.js'
-import {Compressor,Reverb} from './effects.js?v=20'
+import {Compressor,Reverb} from './effects.js?v=25'
 import {Speaker} from './speaker.js'
 // The same sample processor runs in the input worklet and the mix renderer.
 // These original voicings are musical references, not artist equipment models.
@@ -20,7 +20,7 @@ const allTones=[
   {id:'death',title:'Swedish death',ref:'Entombed',hint:'Grinding, chainsaw-like mids',cut:71,boost:8.3,drive:11.6,sat:4.7,asym:.09,sag:.22,gate:.0039,bass:5.8,mids:8,freq:1030,bite:1.8,pres:2.2,top:4280,depth:.096,out:.28},
   {id:'lead',title:'Singing lead',ref:'Van Halen',hint:'Smooth sustain and a short echo',cut:91,boost:4.8,drive:5.3,sat:3.15,asym:.16,sag:.38,gate:.00115,bass:2.7,mids:3.2,freq:820,bite:2.15,pres:-1.7,top:4180,depth:.21,out:.32},
   {id:'acoustic',title:'Acoustic',ref:'Steel-string simulation',hint:'Warm body and clear pick attack'},
-  {id:'clean',title:'Clean electric',ref:'Clean electric',hint:'Distortion off · Clean preamp'},
+  {id:'clean',title:'Clean electric',ref:'Clean electric',hint:'Distortion off · Open-back clean'},
   {id:'dry',title:'Original',ref:'Clean input',hint:'Unprocessed guitar'}
 ]
 // Retain the original playback settings for earlier local projects.
@@ -50,7 +50,7 @@ const rigs={
 }
 export const hasDrive=id=>Object.hasOwn(rigs,id)||id==='heavy'
 export const cleanChannel=id=>id==='acoustic'||id==='dry'||id==='clean'
-const widthFor=mode=>mode==='clean'?.42:mode==='acoustic'?.62:hasDrive(mode)?1:0
+const widthFor=mode=>mode==='clean'?.55:mode==='acoustic'?.62:hasDrive(mode)?1:0
 export const driveDefaults={drive:82,depth:78}
 function knobs(options){
   const limit=v=>Math.max(0,Math.min(100,v))/100
@@ -71,6 +71,26 @@ class Resonance {
     return x-amount*y*this.max*excess/(excess+this.floor)
   }
 }
+// Polyphase 2x pedal. A symmetric 15-tap half-band filter reconstructs
+// the odd phases before clipping, then rejects out-of-band harmonics
+// before decimation. The direct phase is delayed by 7 host samples in
+// total. Only the pedal runs at 2x, keeping the neural head at its rate.
+function half(x,i){
+  return .3082352885*(x[(i+4)&7]+x[(i+5)&7])-.0762385454*(x[(i+3)&7]+x[(i+6)&7])
+    +.0232515731*(x[(i+2)&7]+x[(i+7)&7])-.0052483162*(x[(i+1)&7]+x[i])
+}
+export class Pedal {
+  constructor(){
+    this.i=0;this.input=new Float32Array(8);this.odd=new Float32Array(8)
+  }
+  tick(v){
+    const i=this.i,x=this.input,y=this.odd
+    x[i]=v
+    y[i]=valve(3.12*half(x,i))
+    this.i=(i+1)&7
+    return .58*(.5*valve(1.56*x[this.i])+half(y,i))
+  }
+}
 class Studio {
   constructor(rate,id,options){
     const r=this.r=rigs[id]
@@ -78,6 +98,7 @@ class Studio {
     this.hp=new Filter(rate,'hp',tight?64:41,.72)
     this.boost=new Filter(rate,'peak',tight?1290:id==='industrial'?810:985,.66,r.boost)
     this.inputLp=new Filter(rate,'lp',7250,.7)
+    this.pedal=new Pedal()
     this.net=new Profile(rate,r.model)
     this.dc=new Filter(rate,'hp',64,.72)
     this.low=new Filter(rate,'peak',r.hz,1.12,2.95)
@@ -89,7 +110,9 @@ class Studio {
     this.cab=new Speaker(rate,options?.alternate?1-r.cab:r.cab)
     this.thump=new Filter(rate,'lp',167,.79)
     this.bottom=new Filter(rate,'hp',57,.66)
-    this.air=new Filter(rate,'lp',8620,.61)
+    this.air=new Filter(rate,'lp',8280,.66)
+    // Tame stationary cabinet whistle, independently of the pick band.
+    this.fizz=new Resonance(rate,tight?5230:4860,2.15,.00021,.44,.005,.070)
     this.bodyControl=new Resonance(rate,166,1.48,.005,.42,.009,.065)
     this.edgeControl=new Resonance(rate,3240,1.84,.0038,.31,.003,.048)
     this.throat=new Filter(rate,'peak',858,.97,1.05)
@@ -99,7 +122,7 @@ class Studio {
     this.pick=0;this.pickAttack=coef(.00085,rate);this.pickRelease=coef(.043,rate)
     this.hold=Math.floor((tight?.017:id==='industrial'?.022:.034)*rate)
     this.decay=1-coef(.019,rate);this.slew=coef(.008,rate)
-    this.env=0;this.gate=0;this.follower=0;this.lowIn=0;this.open=0;this.prev=0
+    this.env=0;this.gate=0;this.follower=0;this.lowIn=0;this.open=0;this.held=false
     this.set(options)
     this.drive=this.target;this.depth=this.weight
   }
@@ -113,9 +136,13 @@ class Studio {
     this.drive+=(this.target-this.drive)*this.slew
     this.depth+=(this.weight-this.depth)*this.slew
     this.env=Math.max(a,this.env*this.decay)
-    if(a>.0038)this.open=this.hold
+    // Separate opening and closing thresholds keep the tail of a bend
+    // alive without letting idle pickup noise repeatedly open the gate.
+    if(a>(this.held?.00194:.00365)){this.open=this.hold;this.held=true}
     else if(this.open>0)this.open--
-    const gate=this.open?1:Math.max(0,Math.min(1,(this.env-.00142)*530))
+    else this.held=false
+    const fade=Math.min(1,Math.max(0,(this.env-.00097)/.0016))
+    const gate=this.held?1:fade*fade*(3-2*fade)
     this.gate+=(gate-this.gate)*(gate>this.gate?this.up:this.down)
     this.follower+=(a-this.follower)*(a>this.follower?this.follow:this.release)
     this.lowIn+=this.k*(x-this.lowIn)
@@ -126,9 +153,7 @@ class Studio {
     // At zero the divisor is constant and has no envelope dependence.
     const follow=amount*this.follower+(1-amount)*.16
     const v=pre*this.drive*r.level/(1+4.1*follow)
-    const z=.29*(valve(.78*(v+this.prev))+valve(1.56*v))
-    this.prev=v
-    const hot=this.net.tick(z)
+    const hot=this.net.tick(this.pedal.tick(v))
     const punch=this.mud.tick(this.low.tick(this.dc.tick(hot)))
     const head=this.smooth.tick(this.edge.tick(this.attack.tick(this.mid.tick(punch))))
     const box=this.air.tick(this.cab.tick(head*this.gate))
@@ -141,7 +166,7 @@ class Studio {
     const full=ceiling*valve((box+this.depth*sub)*r.gain/ceiling)
     const tone=this.edgeControl.tick(this.bodyControl.tick(this.throat.tick(full),amount),amount)
     const natural=.23+.96*this.pick/(this.pick+.063)
-    return tone*(1+free*(natural-1))
+    return this.fizz.tick(tone,amount)*(1+free*(natural-1))
   }
 }
 
@@ -258,30 +283,47 @@ class HighGain{
 }
 
 
-// Clean electric preamp. No drive stage, waveshaper, noise gate or
-// acoustic modelling. Keep pick dynamics, even on quiet harmonics.
+// An open-back combo voiced in parallel with a little pickup detail.
+// Keep the whole path linear at Comp 0, with no gain gate or saturation.
+// The rear contribution is band-limited so it cannot comb the pick edge.
 class CleanElectric {
   constructor(rate,options){
-    this.cut=new Filter(rate,'hp',44,.71)
-    this.low=new Filter(rate,'band',155,.86)
-    this.mid=new Filter(rate,'peak',640,.85,-2.1)
-    this.presence=new Filter(rate,'band',2760,.83)
-    this.top=new Filter(rate,'lp',8040,.69)
+    this.cut=new Filter(rate,'hp',48,.75)
+    this.low=new Filter(rate,'band',145,.85)
+    this.wood=new Filter(rate,'peak',202,1.16,1.32)
+    this.mid=new Filter(rate,'peak',565,.83,-2.75)
+    this.box=new Filter(rate,'peak',988,1.9,-1.05)
+    this.bell=new Filter(rate,'peak',1780,1.03,1.48)
+    this.presence=new Filter(rate,'band',3070,.86)
+    this.glass=new Filter(rate,'peak',3910,2.43,-2.48)
+    this.cone=new Filter(rate,'lp',5890,.78)
+    this.top=new Filter(rate,'lp',10200,.7)
+    this.rear=new Filter(rate,'band',241,.69)
+    this.delay=new Float32Array(Math.max(1,Math.round(.00136*rate)));this.i=0
     this.slew=coef(.012,rate)
-    this.rise=coef(.006,rate);this.release=coef(.122,rate);this.power=0
+    this.rise=coef(.008,rate);this.release=coef(.105,rate);this.power=0
+    this.sense=1-Math.exp(-2*Math.PI*104/rate);this.lows=0
     this.set(options)
     this.body=this.bodyGoal;this.clarity=this.clarityGoal
   }
   set({body=62,clarity=57}={}){
-    this.bodyGoal=(body-45)*.013;this.clarityGoal=(clarity-42)*.013
+    this.bodyGoal=10**((body-48)*.0058)-1
+    this.clarityGoal=10**((clarity-44)*.0062)-1
   }
   tick(input,compression){
     this.body+=this.slew*(this.bodyGoal-this.body)
     this.clarity+=this.slew*(this.clarityGoal-this.clarity)
-    const x=this.mid.tick(this.cut.tick(input))
-    const y=this.top.tick(x+this.body*this.low.tick(x)+this.clarity*this.presence.tick(x))
-    this.power+=(y*y-this.power)*(y*y>this.power?this.rise:this.release)
-    return 1.85*y/Math.sqrt(1+compression*11*this.power)
+    const di=this.cut.tick(input)
+    const x=this.bell.tick(this.box.tick(this.mid.tick(this.wood.tick(di))))
+    const voice=x+this.body*this.low.tick(x)+this.clarity*this.presence.tick(x)
+    const back=this.delay[this.i]
+    this.delay[this.i]=this.rear.tick(x)
+    if(++this.i===this.delay.length)this.i=0
+    const y=this.top.tick(.84*this.cone.tick(this.glass.tick(voice))+.16*di-.135*back)
+    this.lows+=this.sense*(y-this.lows)
+    const p=(y-.38*this.lows)**2
+    this.power+=(p-this.power)*(p>this.power?this.rise:this.release)
+    return 1.81*y/Math.sqrt(1+compression*13.6*this.power)
   }
 }
 

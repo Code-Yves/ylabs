@@ -46,12 +46,24 @@ export function rootNote(source,rate,at,until){
     const fifth=Math.min(bins[n+7],support)
     // Low strings often have a much louder second partial. Distinguish
     // an open power chord from a single isolated second harmonic.
-    const score=(a+.82*b+.68*c+.33*d+.47*fifth+.56*support)*2**((40-n)/34)
+    // A power chord can have a louder fifth than root, especially with
+    // a bridge pickup. Require evidence of a third pitch at the octave
+    // before rewarding the 1 : 1.5 : 2 series. Otherwise a missing root
+    // could make the detector choose an imaginary sub-octave.
+    const upper=bins[n+7],strongest=Math.max(a,b,upper)
+    const chord=Math.min(a*2.45,upper,b*2.6)
+    const confirmed=chord>strongest*.29&&a>strongest*.19
+    // Also check whether these pitches are simply the second or
+    // third partial of a ringing lower string.
+    const partial=(n>=43&&bins[n-12]>.22*a)||(n>=50&&bins[n-19]>.2*a&&bins[n-7]>.19*a)
+    const bonus=confirmed&&!partial?1.49*chord+.31*fifth:0
+    const score=(a+.82*b+.68*c+.33*d+.47*fifth+.56*support+bonus)*2**((40-n)/34)
     if(score>best){best=score;root=n}
   }
   // The second harmonic can dominate a picked low string. Require both
   // a lower fundamental and an odd partial before going down an octave.
-  if(root>=43&&frames>.064*fs&&bins[root-12]>.24*bins[root]&&bins[root+7]>.11*bins[root])root-=12
+  if(root>=43&&frames>.064*fs&&bins[root-12]>.24*bins[root]&&bins[root+7]>.11*bins[root]
+    &&bins[root+7]<1.4*bins[root])root-=12
   return best>Math.sqrt(power*frames)*.165?root:null
 }
 // Measure the envelope on the clean performance before timing correction.
@@ -103,7 +115,10 @@ const ratios=[.819,.821,.878,.803,.812,1.009,.877,.833,.819,.894,.854,.863,.655]
 const end=38040,blend=2450
 function sample(x,i){
   const k=Math.floor(i),t=i-k
-  return (x[k]+t*(x[k+1]-x[k]))/32768
+  // Cubic interpolation keeps pick detail when a neighbouring take
+  // is transposed to follow the root. Never read outside a sample.
+  const a=x[k?k-1:0],b=x[k],c=x[k+1],d=x[k+2]
+  return (b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a))))/32768
 }
 // Neighbouring recorded articulations are transposed back onto the same
 // note. Cycle predictably so repeat listens and exports stay identical.

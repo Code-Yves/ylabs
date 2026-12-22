@@ -1,5 +1,5 @@
-import {guitarTone,spread,cleanChannel} from './amp.js?v=23'
-import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=23'
+import {guitarTone,spread,cleanChannel} from './amp.js?v=25'
+import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=25'
 
 // Each side uses the monitor amp engine. Studio Mix adds input matching,
 // a complementary amp on paired takes and a finishing EQ after the amp.
@@ -21,7 +21,7 @@ export function processGuitars(settings,progress){
   const left=guitarPass(raw,settings,side==='right',other&&progress?v=>progress(v*.5):progress)
   if(side)return [left]
   if(!other&&settings.doubleTrack&&(strength(settings)||(!settings.studioMix&&amp!=='dry'))){
-    return crossfeed(left,studioDouble(left,rate,settings.doubleVoice),settings)
+    return crossfeed(left,studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)),settings)
   }
   if(!other)return spread(left,rate,amp)
   const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null)
@@ -29,7 +29,7 @@ export function processGuitars(settings,progress){
 }
 function crossfeed(left,right,settings){
   const {studioMix,rate,soloSpans=[]}=settings
-  const alternate=soloSpans.length?studioDouble(left,rate,settings.doubleVoice):null
+  const alternate=soloSpans.length?studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)):null
   for(const [start,end] of soloSpans){
     const a=Math.max(0,Math.round(start*rate)),b=Math.min(left.length,Math.round(end*rate))
     for(let j=a;j<b;j++){
@@ -94,7 +94,7 @@ function background(input,progress){
       try{resolve(processGuitars(input))}catch(error){reject(error)}
     }
     try{
-      worker=new Worker(new URL('tone-worker.js?v=23',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('tone-worker.js?v=25',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(typeof data==='number'){progress?.(data);return}
         worker.terminate();resolve(data)

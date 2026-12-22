@@ -1,11 +1,12 @@
+import {cleanChannel} from './amp.js?v=25'
 import {align,timeMap,timedAnalysis} from './timing.js?v=23'
-import {canDouble,compose,partner} from './song.js?v=24'
-import {processGuitars} from './reamp.js?v=23'
-import {rhythmTrack} from './rhythm-track.js?v=24'
-import {strength,finishBass,linkBass} from './finish.js?v=23'
-import {bassEvents,bassTrack} from './bass.js?v=22'
-import {masterTrim,headroom} from './master.js?v=20'
-import {ceiling} from './sound.js?v=24'
+import {canDouble,compose,partner} from './song.js?v=25'
+import {processGuitars} from './reamp.js?v=25'
+import {rhythmTrack} from './rhythm-track.js?v=25'
+import {strength,finishBass,linkBass} from './finish.js?v=25'
+import {bassEvents,bassTrack} from './bass.js?v=25'
+import {masterTrim,headroom} from './master.js?v=25'
+import {ceiling} from './sound.js?v=25'
 
 // Share timing, alternate takes and doubling with the editor. All offsets
 // refer to the selected clip, never to the full take behind a saved cut.
@@ -35,10 +36,10 @@ export function previewStems(project,settings,kit,bank,plan,guitar){
     const notes=bassEvents(raw,rate,plan)
     if(notes.length){
       bass=bassTrack(raw.length,rate,notes,bank)
-      if(settings.studioMix)bass=linkBass(finishBass(bass,rate),rate,hits,!settings.muteD&&settings.drums>0)
+      if(settings.studioMix)bass=linkBass(finishBass(bass,rate,cleanChannel(settings.amp)),rate,hits,!settings.muteD&&settings.drums>0)
     }
   }
-  const scale=studio?masterTrim(guitar,drums,bass,rate,studio)**studio:1
+  const scale=studio?masterTrim(guitar,drums,bass,rate,studio,project.lead)**studio:1
   const gains=[settings.muteG?0:settings.guitar,settings.muteD?0:settings.drums,
     bass?settings.bass*(settings.studioMix?studio**.65:1):0].map(v=>scale*v/100)
   return {guitar,drums,bass,gains,studio,scale}

@@ -1,4 +1,4 @@
-import {render} from './drums.js?v=24'
+import {render} from './drums.js?v=25'
 
 // Render from the existing hit list so a kit or room change cannot
 // re-arrange a section, or alter the timing of any of the saved riffs.

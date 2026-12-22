@@ -1,36 +1,36 @@
-import {drawArrangement,editSections} from './arrangement.js?v=24'
+import {drawArrangement,editSections} from './arrangement.js?v=25'
 import {groupsFor,riffBpm,riffTuning} from './riff-groups.js?v=23'
 import {beatFavourites,bindBeatHold} from './beat-favourites.js?v=24'
-import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=24'
-import {guitarInput} from './preview-mix.js?v=24'
+import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=25'
+import {guitarInput} from './preview-mix.js?v=25'
 import {barLabel,planBars,selectBars,matchCut,atTempo} from './bar-cut.js?v=22'
 import {clipEditor,clipMarkup} from './clip-editor.js?v=23'
 import {LoopRail,estimatedDelay,timingLight} from './meters.js?v=23'
 import {installPresetKeys,showLamps} from './amp-panel.js?v=15'
 import {combineRiffs,inheritRhythms,boundedTempo,normalizeTempo} from './combine.js?v=23'
-import {verticalDial,knob} from './knobs.js?v=20'
+import {verticalDial,knob} from './knobs.js?v=25'
 import {acousticDefaults} from './acoustic.js?v=12'
 import {ampDefault,upgradeCompression} from './compression.js'
-import {switchMix,strength,finishBass,linkBass} from './finish.js?v=23'
-import {masterTrim} from './master.js?v=20'
+import {switchMix,strength,finishBass,linkBass} from './finish.js?v=25'
+import {masterTrim} from './master.js?v=25'
 import {Tuner} from './tuner.js?v=23'
-import {renderRiffs,stopRiff,tints} from './review.js?v=24'
-import {reamp} from './reamp.js?v=23'
+import {renderRiffs,stopRiff,tints} from './review.js?v=25'
+import {reamp} from './reamp.js?v=25'
 import {timeMap,timedAnalysis,stats,beatError,TimingAverage} from './timing.js?v=23'
-import {bassEvents,bassTrack,loadBass} from './bass.js?v=22'
-import {PracticeLoop,drumLoop} from './practice.js?v=24'
-import {defaultAmp,tones,toneById,cleanChannel,hasDrive,driveDefaults,spread} from './amp.js?v=23'
+import {bassEvents,bassTrack,loadBass} from './bass.js?v=25'
+import {PracticeLoop,drumLoop} from './practice.js?v=25'
+import {defaultAmp,tones,toneById,cleanChannel,hasDrive,driveDefaults,spread} from './amp.js?v=25'
 import {outputChoices,route} from './output.js'
-import {rhythmTrack} from './rhythm-track.js?v=24'
-import {roomDefault} from './drum-room.js?v=17'
-import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v=24'
+import {rhythmTrack} from './rhythm-track.js?v=25'
+import {roomDefault} from './drum-room.js?v=25'
+import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v=25'
 import {clamp} from './pulse.js?v=22'
-import {inspect,Transport,guitarTone,wav} from './sound.js?v=24'
-import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=23'
+import {inspect,Transport,guitarTone,wav} from './sound.js?v=25'
+import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=25'
 import {installBackup} from './local-backup.js?v=24'
 import {saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=24'
 
-import {PRE_ROLL,MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=24'
+import {PRE_ROLL,MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=25'
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon '+(['Play','Pause','Square'].includes(name)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+name+'"/></svg>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -60,8 +60,8 @@ function defaultRoom(){
   const guide=mode==='home'||mode==='live'?backing==='guide':settings.simpleBeat
   return roomDefault(guide?'guide':settings.kitTone)
 }
-knob('roomPot','drumReverb','Reverb',roomDefault('metal'),{off:true,reset:defaultRoom}).setAttribute('aria-label','Drum reverb')
-knob('punchPot','drumPunch','Punch',50).setAttribute('aria-label','Drum punch')
+knob('roomPot','drumReverb','Reverb',roomDefault('metal'),{step:.1,off:true,reset:defaultRoom}).setAttribute('aria-label','Drum reverb')
+knob('punchPot','drumPunch','Punch',50,{step:.1}).setAttribute('aria-label','Drum punch')
 knob('defaultSlot','studioDefault','Enhancement',enhancement,{reset:72})
 knob('enhanceSlot','enhancement','Enhancement',enhancement,{reset:72})
 knob('alongSlot','alongLevel','Live level',35)
@@ -323,7 +323,7 @@ async function buildBass(raw,rate,plan,request){
   const notes=bassEvents(raw,rate,plan)
   if(!notes.length)throw Error('No clear low notes found for bass. Try a clean guitar recording.')
   const row=bassTrack(raw.length,rate,notes,bank)
-  return settings.studioMix?finishBass(row,rate):sound.buffer([row],rate)
+  return settings.studioMix?finishBass(row,rate,cleanChannel(settings.amp)):sound.buffer([row],rate)
 }
 function setBass(data){
   preparedBass=settings.studioMix?data:null
@@ -369,13 +369,13 @@ $('autoBass').onclick=async()=>{
   }catch(e){if(request===renderNumber){paintBass();message(e.message)}}
   finally{if(request===renderNumber)rendering(false)}
 }
-async function guitar(){
+async function guitar(ampOnly=false){
   const {raw,rate,analysis,song}=take
   const request=++renderNumber
   $('toneStatus').textContent=settings.studioMix?'Preparing Master Studio…':'Rendering guitar…'
   rendering(true)
   try{
-    const plan=timeMap(raw,rate,analysis,settings)
+    const plan=ampOnly?timePlan:timeMap(raw,rate,analysis,settings)
     const {drive,depth,body,clarity,compression,reverb,amp,studioMix,grid,tighten,bpm}=settings
     const doubleTrack=trackSwitch(),pair=doubleTrack&&canDouble(song)
     const key=JSON.stringify([amp,drive,depth,body,clarity,compression,reverb,studioMix,pair,doubleTrack,doubleTrack&&settings.doubleVoice,settings.enhancement,grid,tighten,bpm])
@@ -392,7 +392,7 @@ async function guitar(){
     }
     if(request!==renderNumber)return false
     let bass=null
-    if(settings.autoBass)try{
+    if(settings.autoBass&&!ampOnly)try{
       $('renderProgress').value=85
       if(!$('processing').hidden)await new Promise(resolve=>setTimeout(resolve,18))
       if(request!==renderNumber)return false
@@ -402,7 +402,7 @@ async function guitar(){
     if(switching&&guitarBuf&&raw.length<=4200000)cachedGuitar={raw,key:guitarKey,buffer:guitarBuf}
     else if(cachedGuitar?.raw!==raw)cachedGuitar=null
     guitarBuf=next;guitarKey=key
-    timePlan=plan;mixAnalysis=timedAnalysis(analysis,plan);setBass(bass)
+    if(!ampOnly){timePlan=plan;mixAnalysis=timedAnalysis(analysis,plan);setBass(bass)}
     return true
   }finally{if(request===renderNumber)rendering(false)}
 }
@@ -431,7 +431,7 @@ function updateSongDrums(){
   }
   job.timer=setTimeout(()=>{
     try{
-      const worker=job.worker=new Worker(new URL('drum-worker.js?v=24',import.meta.url),{type:'module'})
+      const worker=job.worker=new Worker(new URL('drum-worker.js?v=25',import.meta.url),{type:'module'})
       worker.onerror=fallback
       worker.onmessage=({data})=>{
         if(job!==drumUpdate)return
@@ -456,13 +456,18 @@ function drums(data,rate){
   return finishDrums(rows,rate)
 }
 function finishDrums(rows,rate){
+  refreshMaster(rows,rate)
+  return sound.buffer(rows,rate)
+}
+function refreshMaster(rows,rate=take?.rate){
+  if(!rows&&(!drumBuf||!guitarBuf))return
   const studio=take?strength(settings):0
   if(studio){
     const g=[guitarBuf.getChannelData(0)]
     if(guitarBuf.numberOfChannels>1)g.push(guitarBuf.getChannelData(1))
-    trim=masterTrim(g,rows,settings.autoBass&&bassBuf?bassBuf.getChannelData(0):null,rate,studio)**studio
+    const d=rows||[drumBuf.getChannelData(0),drumBuf.getChannelData(1)]
+    trim=masterTrim(g,d,settings.autoBass&&bassBuf?bassBuf.getChannelData(0):null,rate,studio,take.lead)**studio
   }else trim=1
-  return sound.buffer(rows,rate)
 }
 function updatePlayback(){
   if(mode==='finish')$('takePlay').innerHTML=sound.playing?icon('Square')+'Stop playback':icon('Play')+'Play clean take'
@@ -561,7 +566,7 @@ $('kitTone').onchange=()=>{
   if(take?.song){setValue('drumReverb',settings.drumReverb??defaultRoom());updateSongDrums()}
   else rebuild()
 }
-async function changeTone(double,refresh=false,voice=null,other=null){
+async function changeTone(double,refresh=false,voice=null,other=null,effect=false){
   if(switching)return
   const oldTone=settings.amp,oldDriven=settings.drivenAmp,oldPreferred=preferredAmp,oldDouble=settings.doubleTrack
   const oldVoice=settings.doubleVoice
@@ -570,8 +575,15 @@ async function changeTone(double,refresh=false,voice=null,other=null){
   else if(!refresh)chooseAmp(voice||$('amp').value)
   mark()
   try{
-    if(!await guitar()||mode!=='player')return
-    rebuild()
+    // An amp adjustment cannot change the timing map or the drum hits.
+    // Reuse those buffers, including the aligned bass unless its voicing
+    // changes between clean and driven. Full remixes follow the normal path.
+    const ampOnly=!!(timePlan&&drumBuf&&!debounce&&!drumUpdate&&
+      (effect||double||other||!refresh)&&cleanChannel(oldTone)===cleanChannel(settings.amp))
+    if(!await guitar(ampOnly)||mode!=='player')return
+    if(!ampOnly){rebuild();return}
+    refreshMaster();applySettings();drawWaves()
+    if(sound.playing&&!playingPreview)play(sound.time())
   }catch{
     preferredAmp=oldPreferred;settings.amp=oldTone;settings.drivenAmp=oldDriven
     paintAmp();settings.doubleTrack=oldDouble;settings.doubleVoice=oldVoice;trackSwitch()
@@ -846,9 +858,9 @@ $('setup').onclick=setupDialog
 $('help').onclick=()=>{
   pause()
   dialog('Using RiffKit',
-    '<p><b>Guitar tone.</b> Tap Monitor and change the preset while playing to compare sounds. Mega Metal, the default, has a tight attack for palm mutes. Rammstein is an industrial rhythm tone. Razor Edge cuts low frequencies before distortion for fast riffs. Studio metal has a fuller low end. Drag a knob up or down. Double-tap to reset it. Guitar volume controls the live amp, including during recording. The guitar level in the mix controls playback and export. Raise Drive for more distortion and Depth for extra low end. Compression starts at the amp setting of 50%. Try 5% Reverb for a little room sound. For a wider guitar sound, record the same riff twice, choose Build a song and enable Double track. Switch Distortion off for a clean electric sound. Body and Clarity replace Drive and Depth. Switch it back on to restore the selected metal tone. The amber light above each selector shows its position in the list.</p>'+
+    '<p><b>Guitar tone.</b> Tap Monitor and change the preset while playing to compare sounds. Mega Metal, the default, has a tight attack for palm mutes. Rammstein is an industrial rhythm tone. Razor Edge cuts low frequencies before distortion for fast riffs. Studio metal has a fuller low end. Drag up or down. Hold a knob until Fine appears, then drag for smaller changes. You can also slide sideways while dragging to switch to Fine. Tap the number below an amp, Punch or Reverb knob to type a value. Double-tap the knob to reset it. Guitar volume controls the live amp, including during recording. The guitar level in the mix controls playback and export. Raise Drive for more distortion and Depth for extra low end. Compression starts at the amp setting of 50%. Try 5% Reverb for a little room sound. For a wider guitar sound, record the same riff twice, choose Build a song and enable Double track. Switch Distortion off for a clean electric sound. Body and Clarity replace Drive and Depth. Switch it back on to restore the selected metal tone. The amber light above each selector shows its position in the list.</p>'+
     '<details><summary>Guitar compression</summary><p>At 0%, the compressor and input levelling are off. The amp keeps more of the difference between light and heavy picking. High gain still rounds off peaks. For the widest range, switch Distortion off. At 50% you get the regular amp response. Above 50%, the compressor adds sustain and controls peaks after the amp. Choose Original guitar under Export for the clean recording.</p><p>The percentage is a knob position. Actual gain reduction depends on your playing. Saved projects keep their knob settings.</p></details>'+
-    '<details><summary>Master Studio</summary><p>Set a default for new songs in Settings or turn it on in the song editor. Enhancement blends in bass, a second guitar, extra drum room and mastering. Matching takes use a separate performance. A single take gets a stereo double. You can switch off bass or double tracking independently. Your clean recording stays intact.</p></details>'+
+    '<details><summary>Master Studio</summary><p>Set a default for new songs in Settings or turn it on in the song editor. Enhancement blends in bass, a second guitar, extra drum room and mastering. Matching takes use a separate performance. A single take gets a stereo double. Bass follows your low notes and makes room for each kick. With Distortion off, the bass uses less grit. The final level takes the lead track and loudest sections into account. You can switch off bass or double tracking independently. Your clean recording stays intact.</p></details>'+
     '<details><summary>Practice and record</summary><p>Play drums starts with the same four clicks as Record. Change beats during playback without another count. Tempo snaps in steps of 5 BPM. Type below the knob for an exact tempo. Tap the selected drum style to cycle through five beats. The fifth adds a cowbell. Double kick adds strokes in 5% steps. Hold the playing tile for 0.7 seconds to star the beat. Hold again to remove the star. With the tile focused, press F. Favourites stay in this browser. Drum Reverb adds room to the snare and toms. Play drums runs the loop without recording. Record starts with four clicks. The lights show each beat and bar. Use Play along in a mix to try a lead tone over the recording.</p></details>'+
     '<details><summary>Timing</summary><p>Settings lets you choose a subdivision and correct for device delay. The five timing lights show how often your last 16 picks landed close to the beat. Avg shows the percentage of on-time picks across the pass. The editor and Riffs score the selected clip before tightening. Picks within 21% of one subdivision, up to 25 ms either side, count as on time. ≈ means the beat was inferred or the pick attacks were hard to distinguish. Use wired headphones for the most reliable results. In the riff editor, Tighten moves attacks toward the grid and leaves your saved clean audio alone.</p></details>'+
     '<details><summary>Hear yourself playing</summary><p>Tap Monitor to hear the guitar on the main screen. Open Settings to change input, channel or speakers. Choose an output with the speaker menu. Turn the knob beside Settings to adjust listening volume. This leaves the saved mix and export levels unchanged. With monitoring on, Record starts the count-in directly. You can practice without recording. For live amp tone, plug wired headphones into the Scarlett and switch Direct Monitor off. For the shortest delay, switch Auto-monitor guitar off in Settings and turn Direct Monitor on at the Scarlett. You’ll hear clean guitar live and your selected amp on playback. '+outputHelp+'</p><p>Use wired headphones for a microphone to avoid feedback. Software monitoring can have a slight delay. Monitor volume never changes the recording.</p></details>'+
@@ -1830,13 +1842,13 @@ function paintAmp(){
   for(const id of ['homeAmp','amp']){
     const el=$(id)
     if(el.options.length!==tones.length)ampChoices(el)
-    if(on&&!tones.includes(tone)){
-      // Preserve a retired preset on saved projects without adding a stop.
-      const current=new Option('Saved tone',tone.id)
+    if(!tones.includes(tone)){
+      // Show the actual signal path without adding a selectable preset.
+      const current=new Option(on?'Saved tone':tone.id==='clean'?'Clean electric':'Saved clean',tone.id)
       current.hidden=current.disabled=true
       el.add(current)
     }
-    el.value=on?tone.id:drivePreset()
+    el.value=tone.id
     el.disabled=!on||(id==='amp'&&$('player').getAttribute('aria-busy')==='true')
     paintSwitch($(id==='amp'?'mixDistortion':'homeDistortion'),on)
   }
@@ -1860,7 +1872,15 @@ $('homeDistortion').onclick=$('mixDistortion').onclick=toggleDrive
 $('alongDistortion').onclick=()=>{
   alongDriven=!alongDriven
   paintSwitch($('alongDistortion'),alongDriven)
-  $('alongAmp').disabled=!alongDriven
+  const picker=$('alongAmp')
+  if(!alongDriven){
+    picker.dataset.driven=picker.value
+    picker.replaceChildren(new Option('Clean electric','clean'))
+  }else{
+    ampChoices(picker)
+    picker.value=picker.dataset.driven||defaultAmp
+  }
+  picker.disabled=!alongDriven
   sendMonitor()
 }
 function stopTest(){
@@ -2032,7 +2052,7 @@ $('leadRemove').onclick=()=>{
   $('keepLead').onclick=closeDialog
   $('removeLead').onclick=()=>{
     closeDialog()
-    delete take.lead;delete take.leadTone;leadCache=null
+    delete take.lead;delete take.leadTone;leadCache=null;refreshMaster()
     mark();paintLead();updateMix();drawWaves()
   }
 }
@@ -2120,7 +2140,7 @@ async function finishLead(cancel=false,reason=''){
     // A cancelled, silent or failed retake must keep the old track.
     take.lead=lead;take.leadTone=cleanChannel(pass.amp)?'Clean':toneById(pass.amp).title
     settings.muteLead=false
-    leadCache=null;mark();added=true
+    leadCache=null;mark();added=true;refreshMaster()
   }catch(e){reason=e.message||'Could not finish the lead. Please try again.'}
   finally{
     if(cap&&!cap.closed)cap.close()
@@ -2381,10 +2401,9 @@ function controlName(id){
   return id==='drive'?'body':id==='depth'?'clarity':id
 }
 function addKnob(section,place,id){
-  const key=place+id,label=document.createElement('label')
+  const key=place+id,label=document.createElement('div')
   const title=id[0].toUpperCase()+id.slice(1)
   label.className='rk-cell'
-  label.htmlFor=key
   label.innerHTML='<span class="rk-key">'+title+'</span>'+
     '<span class="rk-dial" title="Drag up or down. Double-tap to reset.">'+
       '<span class="rk-ticks"></span><span class="rk-sweep"></span><span class="rk-pot"></span><span class="rk-pointer"></span>'+
@@ -2392,7 +2411,7 @@ function addKnob(section,place,id){
     '<output class="rk-reading" for="'+key+'" id="'+key+'Value"></output>'
   section.append(label)
   const slider=$(key)
-  if(id==='compression')slider.step='0.5'
+  slider.step='0.1'
   verticalDial(slider,()=>{
     const preset=defaults()
     const control=controlName(id)
@@ -2400,10 +2419,11 @@ function addKnob(section,place,id){
   })
   slider.oninput=()=>{
     settings[controlName(id)]=+slider.value
-    paintKnobs();sendMonitor()
+    paintKnobs(id)
+    if(mode!=='player'&&monitoring)sendMonitor()
   }
   slider.onchange=()=>{
-    if(mode==='player')changeTone(false,true)
+    if(mode==='player')changeTone(false,true,null,null,true)
   }
 }
 for(const place of ['home','mix']){
@@ -2416,7 +2436,7 @@ const liveVolume=knob('homeLevelSlot','homeLevel','Volume',listenVolume,{reset:3
 liveVolume.setAttribute('aria-label','Guitar volume')
 liveVolume.oninput=()=>adjustMonitor(+liveVolume.value)
 setValue('alongLevel',listenVolume)
-function paintKnobs(){
+function paintKnobs(changed){
   const dry=settings.amp==='dry'
   for(const place of ['home','mix']){
     const section=$(place+'Knobs')
@@ -2425,19 +2445,21 @@ function paintKnobs(){
     section.classList.toggle('volumeOnly',dry&&place==='home')
     section.classList.toggle('pair',!hasDrive(settings.amp)&&!cleanChannel(settings.amp))
     for(const id of knobs){
+      if(changed&&changed!==id)continue
       const key=place+id,slider=$(key)
       if(!slider)continue
       const control=controlName(id)
-      const label=slider.closest('label')
+      const label=slider.closest('.rk-cell')
       label.hidden=dry||((id==='drive'||id==='depth')&&id===control&&!hasDrive(settings.amp))
       const title=control[0].toUpperCase()+control.slice(1)
-      if(id==='compression')label.firstElementChild.innerHTML='Comp<span>ression</span>'
-      else label.firstElementChild.textContent=title
+      if(!changed&&id==='compression')label.firstElementChild.innerHTML='Comp<span>ression</span>'
+      else if(!changed)label.firstElementChild.textContent=title
       slider.setAttribute('aria-label',title)
       slider.value=settings[control]??acousticDefaults[control]
       label.style.setProperty('--rk-angle',(+slider.value*2.76).toFixed(2)+'deg')
       const value=(id==='compression'||id==='reverb')&&!+slider.value?'Off':slider.value+'%'
       $(key+'Value').textContent=value
+      $(key+'Value').setAttribute('aria-label','Edit '+title.toLowerCase()+' · '+value)
       const description=id!=='compression'||!settings[id]?value:
         value+(settings[id]===ampDefault?', amp default':settings[id]<ampDefault?', reduced amp levelling':', added compression')
       slider.setAttribute('aria-valuetext',description)

@@ -2,46 +2,118 @@
 // motion keeps the setting steady on touch-down anywhere on the dial.
 export function verticalDial(input,defaultValue,snap=0){
   const dial=input.parentElement
-  const cell=dial.closest('label')
-  let drag,lastTap
+  const cell=dial.closest('.rk-cell')
+  const precise=!snap&&+input.step===.1
+  const read=cell.querySelector?.('.rk-reading')
+  let drag,lastTap,timer,hint
+  const change=()=>input.dispatchEvent(new Event('change',{bubbles:true}))
   function set(value){
     const before=input.value
-    input.value=snap?Math.round(value/snap)*snap:value
+    input.value=snap?Math.round(value/snap)*snap:+value.toFixed(5)
     if(before!==input.value)input.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  if(snap)input.addEventListener('keydown',e=>{
+  if(precise&&read){
+    // Edit the number in place. Keep an uncommitted value out of the
+    // real-time graph, and run one offline render when the edit commits.
+    read.setAttribute('role','button');read.tabIndex=0
+    read.setAttribute('aria-label','Edit '+input.getAttribute('aria-label').toLowerCase()+' · '+read.textContent)
+    read.title='Tap to type a value'
+    const edit=()=>{
+      if(input.disabled||drag||cell.querySelector('.rk-entry'))return
+      const field=document.createElement('input')
+      Object.assign(field,{className:'rk-entry',type:'text',inputMode:'decimal',value:input.value,maxLength:7})
+      field.setAttribute('aria-label',input.getAttribute('aria-label')+' percent')
+      let cancel=false
+      field.enterKeyHint='done'
+      field.onkeydown=e=>{
+        e.stopPropagation()
+        if(e.key==='Escape'||e.key==='Enter'){
+          e.preventDefault();cancel=e.key==='Escape';field.blur()
+        }
+      }
+      field.onblur=()=>{
+        const before=input.value,text=field.value.trim().replace(',','.')
+        field.remove()
+        if(cancel||input.disabled||!/^([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(text))return
+        set(+text)
+        if(before!==input.value)change()
+      }
+      cell.append(field);field.focus();field.select()
+    }
+    read.addEventListener('click',e=>{e.preventDefault();edit()})
+    read.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();edit()}
+    })
+  }
+  if(snap||precise)input.addEventListener('keydown',e=>{
     const up=e.key==='ArrowUp'||e.key==='ArrowRight'
     if(!up&&e.key!=='ArrowDown'&&e.key!=='ArrowLeft')return
     e.preventDefault()
-    const before=input.value,n=+before/snap
-    set(snap*(up?Math.floor(n)+1:Math.ceil(n)-1))
-    if(before!==input.value)input.dispatchEvent(new Event('change',{bubbles:true}))
+    const before=input.value,n=+before/(snap||1)
+    set(snap?snap*(up?Math.floor(n)+1:Math.ceil(n)-1):n+(up?1:-1)*(e.shiftKey?.1:1))
+    if(before!==input.value)change()
   })
+  dial.title='Drag up or down. Hold for fine control. Double-tap to reset.'
+  input.setAttribute?.('aria-description',precise?'Drag vertically. Hold for fine control, or tap the value to type. Shift and arrows change by a tenth.':'Drag vertically. Hold for fine control. Double-tap to reset.')
+  function show(){
+    if(!hint)return
+    hint.textContent=(drag.fine?'Fine · ':'')+(input.getAttribute('aria-valuetext')||input.value).split(',')[0]
+  }
+  function fine(){
+    if(!drag||drag.fine)return
+    drag.fine=true
+    drag.moved=true
+    drag.value=+input.value
+    cell.classList.add('rk-fine')
+    show()
+  }
   dial.addEventListener('pointerdown',e=>{
     if(input.disabled||drag||!e.isPrimary||e.button!==0)return
     e.preventDefault()
     input.focus({preventScroll:true})
-    drag={id:e.pointerId,y:e.clientY,x:e.clientX,value:+input.value,fine:e.shiftKey,moved:false}
+    drag={id:e.pointerId,y:e.clientY,x:e.clientX,value:+input.value,initial:+input.value,moved:false}
     dial.setPointerCapture(e.pointerId)
     cell.classList.add('rk-dragging')
+    if(dial.ownerDocument){
+      const rect=dial.getBoundingClientRect()
+      hint=document.createElement('span')
+      hint.className='rk-hint';hint.setAttribute('aria-hidden','true')
+      hint.style.left=Math.min(window.innerWidth-57,Math.max(57,rect.left+rect.width/2))+'px'
+      hint.style.top=(rect.top<39?rect.bottom+8:rect.top-35)+'px'
+      ;(dial.closest('dialog')||document.body).append(hint)
+      show()
+    }
+    if(e.shiftKey)fine()
+    else timer=setTimeout(fine,350)
   })
   dial.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return
     const diff=drag.y-e.clientY
+    if(e.shiftKey||Math.abs(e.clientX-drag.x)>32)fine()
     if(!drag.moved&&Math.abs(diff)<2)return
+    clearTimeout(timer)
     drag.moved=true
-    set(drag.value+diff*((+input.max- +input.min)||100)/(drag.fine?500:135))
+    drag.y=e.clientY
+    // Integrate motion so changing speeds and reversing at an end stop
+    // never cause a jump. Keep sub-step motion until it adds to a tick.
+    const min=+input.min||0,max=+input.max||100,range=max-min
+    const distance=drag.fine?(precise?2000:500):135
+    drag.value=Math.max(min,Math.min(max,drag.value+diff*range/distance))
+    const before=input.value
+    set(precise&&!drag.fine?Math.round(drag.value):drag.value)
+    if(before!==input.value)show()
   })
   const end=e=>{
     if(e.pointerId!==drag?.id)return
-    const initial=drag.value
+    clearTimeout(timer);hint?.remove();hint=null
+    const initial=drag.initial
     const tap=e.type==='pointerup'&&!drag.moved&&Math.abs(drag.x-e.clientX)<12
     if(tap&&lastTap&&e.timeStamp-lastTap<340){
       set(defaultValue());lastTap=null
     }else lastTap=tap?e.timeStamp:null
     drag=null
-    cell.classList.remove('rk-dragging')
-    if(+input.value!==initial)input.dispatchEvent(new Event('change',{bubbles:true}))
+    cell.classList.remove('rk-dragging','rk-fine')
+    if(+input.value!==initial)change()
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])dial.addEventListener(event,end)
   dial.addEventListener('click',e=>e.preventDefault())
@@ -52,9 +124,8 @@ export function verticalDial(input,defaultValue,snap=0){
 // range input remains available to the keyboard and screen readers.
 export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',reset=start,off=false,number=false,compact=false}={}){
   const host=document.getElementById(slot)
-  const label=document.createElement('label')
+  const label=document.createElement('div')
   label.className='rk-cell'+(compact?' compact':'')
-  label.htmlFor=id
   label.innerHTML='<span class="rk-key"></span><span class="rk-dial" title="Drag vertically. Double-tap to reset.">'+
     '<span class="rk-ticks"></span><span class="rk-sweep"></span><span class="rk-pot"></span><span class="rk-pointer"></span>'+
     '<input type="range" aria-orientation="vertical"></span><output class="rk-reading"></output>'
@@ -87,6 +158,7 @@ export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',r
     label.style.setProperty('--rk-angle',276*(v-min)/(max-min)+'deg')
     const text=off&&!v?'Off':(min<0&&v>0?'+':'')+v+unit
     display.textContent=text
+    if(display.hasAttribute('role'))display.setAttribute('aria-label','Edit '+input.getAttribute('aria-label').toLowerCase()+' · '+text)
     if(field)field.value=input.value
     input.setAttribute('aria-valuetext',text)
   }

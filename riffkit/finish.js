@@ -16,7 +16,7 @@ export const strength=s=>s.studioMix?clip((s.enhancement??100)/100,0,1):0
 // For single takes, keep the low strings in phase on the two sides.
 // A forward/backward crossover avoids delaying the dry attack. Only
 // the upper part gets the second speaker colour and small timing drift.
-export function studioDouble(left,rate,voice){
+export function studioDouble(left,rate,voice,clean=false){
   const right=new Float32Array(left.length)
   const low=new Filter(rate,'lp',139),back=new Filter(rate,'lp',139)
   for(let i=0;i<left.length;i++)right[i]=low.tick(left[i])
@@ -36,7 +36,7 @@ export function studioDouble(left,rate,voice){
     const index=i-(pos+=inc),j=Math.floor(index),frac=index-j
     const high=j<0?0:history[j%history.length]*(1-frac)+history[(j+1)%history.length]*frac
     const x=top.tick(mid.tick(presence.tick(high)))
-    right[i]=clip(right[i]+Math.tanh(1.12*x)*Math.min(1,(left.length-i)/(.009*rate)),-.94,.94)
+    right[i]=clip(right[i]+(clean?x:Math.tanh(1.12*x))*Math.min(1,(left.length-i)/(.009*rate)),-.94,.94)
   }
   return right
 }
@@ -111,7 +111,7 @@ export function shapeGuitar(row,rate,right,amount=1){
 
 // No new pitch or timing decisions here. Shape the already aligned bass.
 // Use a forward/backward crossover so the lows recombine without a delay.
-export function finishBass(raw,rate){
+export function finishBass(raw,rate,clean=false){
   const full=new Float32Array(raw.length),low=new Float32Array(raw.length)
   const removeDC=new Filter(rate,'hp',27)
   const cross=new Filter(rate,'lp',142)
@@ -124,7 +124,8 @@ export function finishBass(raw,rate){
   }
   const back=new Filter(rate,'lp',142)
   for(let i=low.length-1;i>=0;i--)low[i]=back.tick(low[i])
-  const attack=coef(rate,.008),release=coef(rate,.073)
+  const attack=coef(rate,.010),release=coef(rate,.082)
+  const drive=clean?6.5:15
   let env=0,energy=0,reduced=0,top=0,wet=0,last=0
   for(let i=0;i<raw.length;i++){
     const x=low[i],a=Math.abs(x)
@@ -132,7 +133,7 @@ export function finishBass(raw,rate){
     const compressed=env>.147?x*(.147/env)**(2/3):x
     energy+=x*x;reduced+=compressed*compressed
     const h=full[i]-x
-    const v=21*preLP.tick(preHP.tick(h))
+    const v=drive*preLP.tick(preHP.tick(h))
     const over=.5*(Math.tanh(.5*(last+v))+Math.tanh(v))
     last=v
     const y=grit.tick(postLP.tick(postHP.tick(over)))
@@ -140,7 +141,11 @@ export function finishBass(raw,rate){
     full[i]=y
   }
   const makeup=Math.min(1.6,Math.sqrt(energy/(reduced+1e-12)))
-  const mix=Math.min(.22,.87*Math.sqrt(top/(wet+1e-12)))
+  const mix=Math.min(.20,(clean?.29:.68)*Math.sqrt(top/(wet+1e-12)))
+  // A quiet, filtered second harmonic of the bass fundamental helps the
+  // pitch carry on small speakers. Keep the original deep band centred.
+  const harmonicHP=new Filter(rate,'hp',67),harmonicLP=new Filter(rate,'lp',234)
+  const gloss=clean?.19:.29
   const second=new Filter(rate,'hp',27),mud=new Filter(rate,'peak',235,1.4,-1.2)
   // Reuse the measured gain for the full performance.
   env=0
@@ -148,7 +153,8 @@ export function finishBass(raw,rate){
     const x=second.tick(raw[i]),original=low[i],a=Math.abs(original)
     env+=(a-env)*(a>env?attack:release)
     low[i]=makeup*(env>.147?original*(.147/env)**(2/3):original)
-    full[i]=mud.tick(low[i]+.87*(x-original)+mix*full[i])
+    const octave=harmonicLP.tick(harmonicHP.tick(low[i]*low[i]))
+    full[i]=mud.tick(low[i]+gloss*octave+(clean?.98:.91)*(x-original)+mix*full[i])
   }
   return {full,low}
 }

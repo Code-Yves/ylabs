@@ -1,5 +1,5 @@
 import {AttackDetector} from './attacks.js?v=22'
-import {LiveAmp} from './amp.js?v=23'
+import {LiveAmp} from './amp.js?v=25'
 // The output path can be monitored through the amp. Capture only reads the
 // dry input, even while changing monitor volume or the active amp.
 class InputTap extends AudioWorkletProcessor {
