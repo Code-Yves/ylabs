@@ -1,4 +1,4 @@
-import {MAX_SONG,duration,includedRiffs,letter} from './song.js?v=25'
+import {MAX_SONG,duration,includedRiffs,letter} from './song.js?v=26'
 
 const partNames=['Intro','Verse','Chorus','Bridge','Breakdown','Interlude','Solo','Outro']
 function widthFor(song,part,id){
@@ -19,6 +19,10 @@ export function editSections(song,action){
   if(type==='move'&&item&&sections[value]){
     sections.splice(index,1)
     sections.splice(value,0,item)
+  }else if(type==='duplicate'&&item){
+    sections.splice(index+1,0,{...item})
+  }else if(type==='append'&&includedRiffs(song).includes(value)){
+    sections.push({part:'Verse',riff:value,width:song.groups[value].bars,loops:1})
   }else if(type==='drop'&&item&&sections.length>1){
     sections.splice(index,1)
   }else if(type==='loops'&&item&&Number.isInteger(value)&&value>=1&&value<=allowedLoops(song,index)){
@@ -139,7 +143,8 @@ function bindDrag(button,card,index,root,edit,play){
 }
 
 export function drawArrangement(root,song,{edit,play,tints,icon}){
-  const riffs=includedRiffs(song).map(i=>[i,'Riff '+letter(i)])
+  const label=i=>song.groups[i].name||'Riff '+letter(i)
+  const riffs=includedRiffs(song).map(i=>[i,label(i)])
   const add=document.getElementById('addSection')
   add.replaceChildren(new Option('Add section',''),...partNames.map(s=>new Option(s,s)))
   add.options[0].disabled=true
@@ -150,9 +155,11 @@ export function drawArrangement(root,song,{edit,play,tints,icon}){
     const name=s.part+' '+(i+1)
     card.className='part';card.style.setProperty('--tint',tints[s.riff%tints.length])
     title.className='sectionTitle'
-    title.type='button';title.textContent=s.part
-    title.title='Play section · Drag to move'
-    title.setAttribute('aria-label','Play '+name+', riff '+letter(s.riff)+', × '+s.loops)
+    const riff=document.createElement('span')
+    riff.className='sectionRiff';riff.textContent=label(s.riff)
+    title.type='button';title.append(s.part,riff)
+    title.title=label(s.riff)+' · Play section · Drag to move'
+    title.setAttribute('aria-label','Play '+name+', '+label(s.riff)+', × '+s.loops)
     title.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight')
     bindDrag(title,card,i,root,edit,play)
     remove.className='removeSection';remove.type='button';remove.innerHTML=icon('X')
@@ -163,8 +170,15 @@ export function drawArrangement(root,song,{edit,play,tints,icon}){
     first.onchange=e=>edit({type:'riff',index:i,value:+e.target.value})
     count.onchange=e=>edit({type:'loops',index:i,value:+e.target.value})
     bottom.className='sectionChoices'
-    bottom.append(first,count)
-    card.append(title,remove,bottom)
+    first.querySelector('span').textContent='Riff '+letter(s.riff)
+    first.title='Change riff · '+label(s.riff)
+    const copy=document.createElement('button')
+    copy.type='button';copy.className='duplicateSection';copy.title='Duplicate section'
+    copy.setAttribute('aria-label','Duplicate '+name)
+    copy.innerHTML='<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>'
+    copy.onclick=()=>edit({type:'duplicate',index:i})
+    bottom.append(first,count,copy,remove)
+    card.append(title,bottom)
     root.append(card)
   })
 }

@@ -1,5 +1,5 @@
 import {validTuning,tunings} from './tuner.js?v=23'
-import {boundedTempo} from './combine.js?v=23'
+import {boundedTempo} from './combine.js?v=26'
 import {timeMap} from './timing.js?v=23'
 
 // The displayed tempo matches what will play when this item opens.

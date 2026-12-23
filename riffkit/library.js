@@ -1,4 +1,4 @@
-import {riffTiming} from './riff-groups.js?v=23'
+import {riffTiming} from './riff-groups.js?v=26'
 import {packRiff,unpackRiff} from './bar-cut.js?v=22'
 let open
 function db(){
@@ -52,7 +52,10 @@ export async function saveTake(take){
     // Save the full source and the edit list once. The arranged buffers
     // are rebuilt when opened, so edits never duplicate minutes of audio.
     if(take.song){
-      const {raw,analysis,...project}=take
+      const {raw,analysis,leadSource,...project}=take
+      // Only one lead channel on disk and in backups. Render its effects
+      // from this source at preview/open time, exactly like the rhythm track.
+      if(leadSource&&project.leadFX)project.lead=leadSource
       a.put(project)
     }else a.put(packRiff(take))
     const {name,rate,settings,id,date}=take

@@ -1,5 +1,5 @@
 import {AttackDetector} from './attacks.js?v=22'
-import {LiveAmp} from './amp.js?v=25'
+import {LiveAmp} from './amp.js?v=26'
 // The output path can be monitored through the amp. Capture only reads the
 // dry input, even while changing monitor volume or the active amp.
 class InputTap extends AudioWorkletProcessor {
@@ -13,7 +13,7 @@ class InputTap extends AudioWorkletProcessor {
     this.port.onmessage=({data})=>{
       if(data.type==='monitor'){this.monitor.change(data);return}
       if(data.type==='begin'){
-        this.pass=data.pass;this.record=true;this.from=data.startFrame||0;this.used=0;this.channel=data.channel;this.peaks=[0,0]
+        this.pass=data.pass;this.record=true;this.from=data.startFrame||0;this.before=0;this.used=0;this.channel=data.channel;this.peaks=[0,0]
       }
       if(data.type==='end'){
         if(this.used&&this.record)this.send(this.used)
@@ -39,9 +39,16 @@ class InputTap extends AudioWorkletProcessor {
     }
     this.channels=input.length
     for(let i=0;i<input[0].length;i++){
-      if(this.record&&currentFrame+i<this.from)continue
       this.peaks[0]=Math.max(this.peaks[0],Math.abs(input[0][i]))
       if(input[1])this.peaks[1]=Math.max(this.peaks[1],Math.abs(input[1][i]))
+      if(this.record&&currentFrame+i<this.from){
+        // Meter rehearsal, never include its samples in the recording.
+        if(++this.before===this.frame.length){
+          this.port.postMessage({pass:this.pass,peaks:this.peaks,channels:this.channels})
+          this.before=0;this.peaks=[0,0]
+        }
+        continue
+      }
       if(this.record)this.frame[this.used]=input[this.channel]?.[i]||0
       if(++this.used===this.frame.length)this.send(this.used)
     }

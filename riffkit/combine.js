@@ -130,7 +130,7 @@ function groupFor(meta,source,offset,rate,bpm,barIndex){
   const phase=Number.isFinite(clip.analysis.guideStart)&&clip.settings.bpm?
     (origin-clip.analysis.guideStart)*ratio/bar:undefined
   const rhythm=Object.fromEntries(Object.entries({style,beat,variation,intensity,double,simpleBeat,phase,offset:shift||0}).filter(([,v])=>v!=null))
-  return {bars,best:0,choice:0,name:clip.name,rhythm,originalBpm:ratio*bpm,takes:[take]}
+  return {bars,best:0,choice:0,name:clip.name,libraryId:clip.id,libraryDate:clip.date,rhythm,originalBpm:ratio*bpm,takes:[take]}
 }
 
 export function combineRiffs(items,bpm,rate=44100){
@@ -151,6 +151,25 @@ export function combineRiffs(items,bpm,rate=44100){
     return group
   })
   return {source,bpm,groups,version:0,width:0,barCount,start:0,lead:0}
+}
+
+// Keep the current performances and their timing intact. Add only the new
+// riff, tightened and stretched once from its saved, clean source.
+export function appendRiff(song,clip,rate){
+  if(!clip||clip.song)throw Error('Choose a saved riff.')
+  const existing=song.groups.findIndex(g=>clip.id&&g.libraryId===clip.id&&g.libraryDate===clip.date&&!g.excluded)
+  if(existing>=0)return {song,riff:existing}
+  const addition=combineRiffs([clip],song.bpm,rate)
+  const frames=song.source.length+addition.source.length
+  if(frames>rate*190||song.groups.length>=256)throw Error('The song source is full. Choose a shorter riff.')
+  const source=new Float32Array(frames)
+  source.set(song.source);source.set(addition.source,song.source.length)
+  const group=addition.groups[0],offset=song.barCount||0
+  for(const take of group.takes){
+    take.start+=song.source.length/rate
+    take.bar+=offset
+  }
+  return {song:{...song,source,barCount:offset+group.bars,groups:[...song.groups,group]},riff:song.groups.length}
 }
 
 // Always stretch from the session source while editing, even after a

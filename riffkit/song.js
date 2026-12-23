@@ -1,9 +1,8 @@
 import {onsets,pitchSampler,clamp} from './pulse.js?v=22'
-import {arrange,render,preview} from './drums.js?v=25'
+import {arrange,render,preview} from './drums.js?v=26'
 
 const mean=xs=>xs.reduce((a,b)=>a+b,0)/Math.max(1,xs.length)
 const q=(xs,f)=>[...xs].sort((a,b)=>a-b)[Math.floor(f*(xs.length-1))]||0
-export const PRE_ROLL=.15
 export const MAX_SONG=180
 export const letter=i=>i>25?letter(Math.floor(i/26)-1)+letter(i%26):String.fromCharCode(65+i)
 
@@ -34,7 +33,7 @@ export function clickBar(rate,bpm){
 // Count, guide and input all reference the same AudioContext clock.
 // The guide goes only to the output. The capture graph reads the hardware.
 // For a free single riff, schedule a single bar and no repeating source.
-export function startGuide(sound,kit,bpm,volume,countIn,click=false,{countOnly=false,backingBuffer=null}={}){
+export function startGuide(sound,kit,bpm,volume,countIn,click=false,{countOnly=false,backingBuffer=null,practice=false}={}){
   const ctx=sound.ctx,duration=240/bpm,nodes=[]
   const level=ctx.createGain()
   level.gain.value=volume
@@ -47,11 +46,15 @@ export function startGuide(sound,kit,bpm,volume,countIn,click=false,{countOnly=f
     return n
   }
   const count=countIn?make(true):null,loop=count&&countOnly?null:make(false)
-  const now=ctx.currentTime+.09,zero=count?now+count.buffer.duration:now
+  const now=ctx.currentTime+.09,loopStart=count?now+count.buffer.duration:now
+  const beat=(loop||count).buffer.duration/(loop&&backingBuffer?16:4)
+  // One continuous source drives rehearsal and capture. Schedule the second
+  // pass on the exact audio frame boundary, independently of UI updates.
+  const practiceBars=practice&&loop?4:0,zero=loopStart+practiceBars*4*beat
   if(count)count.start(now)
-  if(loop){loop.loop=true;loop.start(zero)}
+  if(loop){loop.loop=true;loop.start(loopStart)}
   return {
-    zero,beat:(loop||count).buffer.duration/(loop&&backingBuffer?16:4),countIn,countOnly:!loop,
+    zero,loopStart,practiceBars,beat,countIn,countOnly:!loop,
     volume:v=>level.gain.setTargetAtTime(v,ctx.currentTime,.014),
     stop(){
       level.gain.setTargetAtTime(0,ctx.currentTime,.004)
@@ -234,7 +237,7 @@ export function analyzeInWorker(track,rate,options){
     let worker
     const fallback=()=>{worker?.terminate();try{resolve(analyzeSession(track,rate,options))}catch(e){reject(e)}}
     try{
-      worker=new Worker(new URL('song-worker.js?v=25',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('song-worker.js?v=26',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{worker.terminate();data.error?reject(Error(data.error)):resolve(data.result)}
       worker.onerror=fallback
       worker.postMessage({track,rate,options})
@@ -273,6 +276,14 @@ export function planSong(song,version=0){
   const ids=includedRiffs(song)
   if(!ids.length)throw Error('Keep at least one riff to make a song.')
   delete song.hiddenParts
+  if(ids.length===1){
+    const riff=ids[0],width=groups[riff].bars
+    const loops=Math.min(4,Math.floor((MAX_SONG+1e-6)/(bar*width)))
+    if(!loops)throw Error('Trim this riff to three minutes or less.')
+    song.version=version
+    song.sections=[{part:'Verse',riff,width,loops}]
+    return song
+  }
   const take=i=>groups[i].takes[groups[i].choice]
   const pick=(pool,fn)=>pool.reduce((best,i)=>fn(take(i))>fn(take(best))?i:best,pool[0])
   const hook=pick(ids,t=>t.fill-.047*t.density+.23*t.rms)

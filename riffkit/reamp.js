@@ -1,5 +1,15 @@
-import {guitarTone,spread,cleanChannel} from './amp.js?v=25'
+import {Reverb} from './effects.js?v=25'
+import {ampDefault} from './compression.js'
+import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=26'
 import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=25'
+
+// New leads are saved dry. Older projects have a printed amp tone, which
+// remains available as the original source when effects are changed.
+export function leadInput(raw,rate,fx={}){
+  const amp=tones.some(t=>t.id===fx.amp)||fx.amp==='clean'?fx.amp:'printed'
+  return {raw,rate,side:'left',amp,gain:1,...driveDefaults,compression:ampDefault,
+    reverb:Math.max(0,Math.min(100,Number(fx.reverb)||0))}
+}
 
 // Each side uses the monitor amp engine. Studio Mix adds input matching,
 // a complementary amp on paired takes and a finishing EQ after the amp.
@@ -11,19 +21,26 @@ function guitarPass(raw,settings,right,progress){
   const row=guitarTone(raw,rate,gain,mode,{
     drive:metal&&right?Math.min(100,drive+2):drive,
     depth:metal&&right?Math.min(100,depth+3):depth,
-    body,clarity,compression,reverb,progress,alternate:right,inputTrim:active?inputTrim(raw,rate)**amount:1
+    body,clarity,compression,reverb,progress,monitorMatch:settings.monitorMatch&&!studioMix,alternate:right,inputTrim:active?inputTrim(raw,rate)**amount:1
   })
   return metal?shapeGuitar(row,rate,right,amount):row
 }
 
 export function processGuitars(settings,progress){
   const {raw,other,rate,amp,side}=settings
+  if(amp==='printed'){
+    if(!settings.reverb)return [raw.slice()]
+    const room=new Reverb(rate,settings.reverb)
+    const row=new Float32Array(raw.length)
+    for(let i=0;i<row.length;i++)row[i]=room.tick(raw[i])
+    return [row]
+  }
   const left=guitarPass(raw,settings,side==='right',other&&progress?v=>progress(v*.5):progress)
   if(side)return [left]
   if(!other&&settings.doubleTrack&&(strength(settings)||(!settings.studioMix&&amp!=='dry'))){
     return crossfeed(left,studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)),settings)
   }
-  if(!other)return spread(left,rate,amp)
+  if(!other)return spread(left,rate,amp,settings.monitorMatch&&!settings.studioMix)
   const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null)
   return crossfeed(left,right,settings)
 }
@@ -94,7 +111,7 @@ function background(input,progress){
       try{resolve(processGuitars(input))}catch(error){reject(error)}
     }
     try{
-      worker=new Worker(new URL('tone-worker.js?v=25',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('tone-worker.js?v=26',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(typeof data==='number'){progress?.(data);return}
         worker.terminate();resolve(data)

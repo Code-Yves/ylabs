@@ -312,32 +312,52 @@ function nextGap(events,i,match,period){
   if(period)for(let n=0;n<=i;n++)if(match.test(events[n].name))return period+events[n].time-events[i].time
   return Infinity
 }
-// Damped steel shell modes plus a short wooden stick transient. Cache
-// the two articulations for each rate so dense loops stay inexpensive.
+// A struck cowbell has two strong mouth resonances, quieter beating
+// side walls, and a much shorter woody contact at the stick. Precompute
+// alternating strikes. The shell pitch stays the same across drum kits.
 let bells
-function strikeBell(L,R,room,start,rate,event,wrap,index){
-  if(bells?.rate!==rate){
-    const make=high=>{
-      const wave=new Float32Array(Math.ceil(rate*.43))
-      const modes=[[561,.46,.073],[842,.49,.086],[1208,.16,.047],[1895,.23,.032],[2980,.2,.016],[4730,.09,.009]]
-      let seed=543,prior=0
-      for(let j=0;j<wave.length;j++){
-        const t=j/rate,u=(high?1.009:1)*t+.00024*(1-Math.exp(-t*60))
-        const noise=((seed=Math.imul(seed,16807)>>>0)/2147483648-1)
-        let v=(noise-prior)*.31*Math.exp(-t*275)
-        prior=noise
-        for(const [f,g,d] of modes)v+=g*Math.sin(2*Math.PI*f*u)*Math.exp(-t/d)
-        wave[j]=Math.tanh(v*1.5)*Math.min(1,t*3500)*Math.min(1,(wave.length-j)/180)
-      }
-      return wave
+function bellStrike(rate,variant){
+  const wave=new Float32Array(Math.ceil(rate*.53))
+  const mouth=[1,.91,1.03,.96][variant],hit=[.92,1.12,1.04,.86][variant]
+  const shift=[1,1.002,.999,.997][variant]
+  const modes=[
+    [538,.52*mouth,.098],[545,.11,.066],[799,.45,.084],[811,.15*hit,.063],
+    [1061,.115,.047],[1436,.105*mouth,.051],[1748,.16,.035],[2131,.116*hit,.027],
+    [2766,.105,.019],[3328,.094*hit,.014],[4180,.071,.011],[5733,.05,.009]
+  ]
+  const tau=2*Math.PI
+  // The steel relaxes after the initial flex. Higher modes lose energy first.
+  for(const [hz,amp,decay] of modes){
+    if(hz>rate*.45)continue
+    const step=tau*hz*shift/rate,loss=Math.exp(-1/(decay*rate))
+    let phase=.11*variant*hz/1000,level=amp,bend=.023*hit
+    const relax=Math.exp(-1/(rate*.004))
+    for(let i=0;i<wave.length&&level>1e-5;i++){
+      wave[i]+=level*Math.sin(phase)
+      phase+=step*(1+bend);bend*=relax;level*=loss
     }
-    bells={rate,rows:[make(false),make(true)]}
   }
-  const wave=bells.rows[index%2],level=event.level*.215
+  let seed=3217+variant*473,low=0,high=0,body=0
+  for(let i=0;i<wave.length;i++){
+    const t=i/rate
+    const noise=(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1
+    high+=(1-Math.exp(-tau*7200/rate))*(noise-high)
+    low+=(1-Math.exp(-tau*1600/rate))*(high-low)
+    const stick=hit*((high-low)*.55*Math.exp(-t*303)+.22*Math.sin(tau*1080*t)*Math.exp(-t*430))
+    const hitBody=(wave[i]+stick)*Math.min(1,t*4500)
+    body+=.18*(hitBody-body)
+    wave[i]=(.82*hitBody+.18*body)/(1+.29*Math.abs(hitBody))*Math.min(1,(wave.length-i)/(.027*rate))
+  }
+  return wave
+}
+function strikeBell(L,R,room,start,rate,event,wrap,index){
+  if(bells?.rate!==rate)bells={rate,rows:[]}
+  const n=index%4,wave=bells.rows[n]??=bellStrike(rate,n)
+  const level=event.level*.264
   for(let j=0,k=start;j<wave.length;j++,k++){
     if(k>=L.length){if(wrap<0)break;k=wrap}
     const v=wave[j]*level
-    L[k]+=v*.87;R[k]+=v
+    L[k]+=v*.88;R[k]+=v
     if(room)room[k]+=v*.48
   }
 }
@@ -352,12 +372,12 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
   // 50 is neutral. A short transient envelope changes attack relative to
   // sustain on the shells, preserving all the cymbal and hit timings.
   const punch=clamp(((controls.drumPunch??50)-50)/50,-1,1)
-  let lastCymbal=-Infinity
+  let lastCymbal=-Infinity,bellIndex=0
   for(let i=0;i<events.length;i++){
     const ev=events[i],start=Math.round(ev.time*sampleRate)
     if(start>=frames)break
     if(ev.name==='cowbell'){
-      strikeBell(L,R,room,start+pre,sampleRate,ev,loop?pre:-1,i)
+      strikeBell(L,R,room,start+pre,sampleRate,ev,loop?pre:-1,bellIndex++)
       continue
     }
     const {name,pitch,level}=voice(ev,seq,arena,extra)

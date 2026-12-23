@@ -1,6 +1,6 @@
 import {clamp,analyze} from './pulse.js?v=22'
 import {headroom} from './master.js?v=25'
-import {session,latencyTarget} from './capture.js?v=25'
+import {session,latencyTarget} from './capture.js?v=26'
 export function inspect(track,rate){
   return new Promise((resolve,reject)=>{
     let worker
@@ -13,7 +13,7 @@ export function inspect(track,rate){
     } catch {fallback()}
   })
 }
-export {guitarTone} from './amp.js?v=25'
+export {guitarTone} from './amp.js?v=26'
 export function mono(buffer) {
   const l=buffer.getChannelData(0)
   if(buffer.numberOfChannels===1)return l.slice()
@@ -42,7 +42,7 @@ export function wav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lea
   str('RIFF');i32(bytes+36);str('WAVEfmt ');i32(16);i16(1);i16(channels);i32(rate);i32(rate*channels*3);i16(channels*3);i16(24);str('data');i32(bytes)
   for(let i=0;i<size;i++)for(let c=0;c<channels;c++){
     const g=pair?guitar[c][i]:first[i]
-    const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+(lead?.[i]||0)*A):type==='lead'?(lead?.[i]||0):type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):g
+    const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+(lead?.[i]||0)*A):type==='lead'?(lead?.[i]||0):type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):type==='guitar'&&Math.abs(g)>.95?Math.sign(g)*(.95+.05*Math.tanh((Math.abs(g)-.95)*20)):g
     const z=Math.round(clamp(n,-1,1)*8388607)
     out[offset++]=z&255;out[offset++]=(z>>8)&255;out[offset++]=(z>>16)&255
   }
@@ -96,7 +96,10 @@ export class Transport {
     rows.forEach((row,i)=>buffer.copyToChannel(row,i))
     return buffer
   }
-  play(g,d,loop,offset=0,bass=null,studioMix=false,lead=null,startAt=null){
+  previewDrums(buffer,offset,volume){
+    this.play(null,buffer,true,offset,null,false,null,null,volume)
+  }
+  play(g,d,loop,offset=0,bass=null,studioMix=false,lead=null,startAt=null,previewGain=null){
     this.pause()
     const ctx=this.ctx,at=startAt??ctx.currentTime+.022
     if(studioMix)this.masterLevel.gain.value=(1-(1-headroom)*Number(studioMix))/headroom
@@ -104,10 +107,10 @@ export class Transport {
     this.playing=true;this.loop=loop;this.pos=offset;this.start=at-offset;this.len=d.duration
     for(const [index,buf] of [g,d,bass,lead].entries()){
       if(!buf)continue
-      const source=ctx.createBufferSource(),level=ctx.createGain(),gain=!g?1:this.gains[index]
+      const source=ctx.createBufferSource(),level=ctx.createGain(),gain=!g?(previewGain??1):this.gains[index]
       source.buffer=buf;source.loop=loop;source.connect(level);level.connect(studioMix?this.studioOut:this.out)
       level.gain.setValueAtTime(0,at);level.gain.linearRampToValueAtTime(gain,at+.004)
-      const current={source,level,index}
+      const current={source,level,index,preview:previewGain!=null}
       this.nodes.push(current)
       if(index===1)source.onended=()=>{
         if(this.playing&&this.nodes.includes(current)&&!this.loop){this.pause();this.pos=0;this.ended()}
@@ -122,7 +125,9 @@ export class Transport {
   }
   setVolume(G,D,B=0,A=0){
     this.gains=[G,D,B,A]
-    if(this.playing&&this.nodes.length>=2)for(const n of this.nodes)n.level.gain.setTargetAtTime(this.gains[n.index],this.ctx.currentTime,.009)
+    if(this.playing)for(const n of this.nodes){
+      if(this.nodes.length>=2||n.preview)n.level.gain.setTargetAtTime(this.gains[n.index],this.ctx.currentTime,.009)
+    }
   }
   pause(){
     this.pos=this.time();this.playing=false

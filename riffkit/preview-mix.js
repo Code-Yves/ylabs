@@ -1,12 +1,12 @@
-import {cleanChannel} from './amp.js?v=25'
+import {cleanChannel} from './amp.js?v=26'
 import {align,timeMap,timedAnalysis} from './timing.js?v=23'
-import {canDouble,compose,partner} from './song.js?v=25'
-import {processGuitars} from './reamp.js?v=25'
-import {rhythmTrack} from './rhythm-track.js?v=25'
+import {canDouble,compose,partner} from './song.js?v=26'
+import {processGuitars,leadInput} from './reamp.js?v=26'
+import {rhythmTrack} from './rhythm-track.js?v=26'
 import {strength,finishBass,linkBass} from './finish.js?v=25'
 import {bassEvents,bassTrack} from './bass.js?v=25'
 import {masterTrim,headroom} from './master.js?v=25'
-import {ceiling} from './sound.js?v=25'
+import {ceiling} from './sound.js?v=26'
 
 // Share timing, alternate takes and doubling with the editor. All offsets
 // refer to the selected clip, never to the full take behind a saved cut.
@@ -48,6 +48,10 @@ export function previewStems(project,settings,kit,bank,plan,guitar){
 // Fold the mix into two channels at the same levels as the WAV export.
 // Reuse the drum buffers to limit the memory cost on phones.
 export function renderSaved({project,settings,kit,bank}){
+  if(project.lead&&project.leadFX&&!project.leadSource){
+    const [lead]=processGuitars(leadInput(project.lead,project.rate,project.leadFX))
+    project={...project,lead,leadSource:project.lead}
+  }
   if(project.song&&!project.raw)Object.assign(project,compose(project.song,project.rate))
   const {raw,analysis,rate,song}=project
   const plan=timeMap(raw,rate,analysis,settings)

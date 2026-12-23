@@ -16,11 +16,12 @@
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="console.css?v=22">
 <link rel="stylesheet" href="amp-panel.css?v=24">
-<script type="module" src="./app.js?v=25"></script>
+<script type="module" src="./app.js?v=26"></script>
 <link rel="stylesheet" href="editors.css?v=22">
 <link rel="stylesheet" href="local-backup.css?v=20">
 <link rel="stylesheet" href="studio23.css?v=23">
 <link rel="stylesheet" href="studio24.css?v=25">
+<link rel="stylesheet" href="studio26.css?v=26">
 </head>
 <body>
 <header><div class="wrap top">
@@ -47,9 +48,9 @@
       <h1 id="live" hidden><span class="dot"></span><span id="recTitle" aria-live="polite">Count-in</span> <small id="elapsed"></small></h1>
       <p id="description"></p>
       <div class="actions" id="mainActions">
-        <button class="transportKey" id="record">Record</button>
-        <button id="jam" class="transportKey" aria-pressed="false">Play drums</button>
-        <button id="stop" class="transportKey" hidden>Stop recording</button>
+        <button class="transportKey" id="record" aria-keyshortcuts="Shift+Space" title="Record (Shift + Space)">Record</button>
+        <button id="jam" aria-keyshortcuts="Space" title="Play or stop drums (Space)" class="transportKey" aria-pressed="false">Play drums</button>
+        <button id="stop" aria-keyshortcuts="Space" title="Stop (Space)" class="transportKey" hidden>Stop recording</button>
         <button id="restartTake" class="outline" hidden><i data-icon="RotateCcw"></i>Restart</button>
       </div>
     </div>
@@ -192,10 +193,12 @@
         <div class="potSlot" id="alongSlot"></div>
       </div>
       <div id="leadDeck" hidden>
-        <button id="leadRecord" class="outline"><span class="recordLight"></span><span>Record lead</span></button>
+        <button id="leadRecord" aria-keyshortcuts="Shift+Space" title="Record lead (Shift + Space)" class="outline"><span class="recordLight"></span><span>Record lead</span></button>
         <button id="leadCancel" class="plain" hidden>Cancel</button>
         <div id="leadText"><strong id="leadTitle">Lead guitar</strong><small id="leadState" role="status">4 clicks · From the start</small></div>
         <div id="leadSaved" hidden>
+          <label class="leadVoice"><span>Lead tone</span><span class="select"><select id="leadAmp" aria-label="Recorded lead tone"></select><i data-icon="ChevronDown"></i></span></label>
+          <div id="leadRoomSlot" class="potSlot"></div>
           <button id="leadMute" type="button" class="plain" aria-label="Mute lead" aria-pressed="false"></button>
           <div id="leadSlot" class="potSlot"></div>
           <button id="leadRemove" type="button" class="plain" aria-label="Delete lead" title="Delete lead"><i data-icon="Trash2"></i></button>
@@ -223,6 +226,7 @@
     <div class="between mapHead"><h2>Arrangement</h2>
       <div class="actions">
         <button type="button" class="plain" id="undoSection" aria-label="Undo last arrangement edit" title="Undo" hidden><i data-icon="RotateCcw"></i>Undo</button>
+        <button type="button" id="addRiff" class="plain addSection" aria-label="Add riff from library"><i data-icon="Plus"></i>Add riff</button>
         <label class="addSection"><i data-icon="Plus"></i>Section<select id="addSection" aria-label="Add section"></select></label>
       </div>
     </div>

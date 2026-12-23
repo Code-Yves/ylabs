@@ -1,0 +1,117 @@
+/* Keep routing, listening level and settings on a shared centre line. */
+header .top #navigation{align-items:center}
+#navigation :is(#library,#songs,#songOutput){font-size:.875rem;font-weight:550;line-height:1.2}
+#navigation :is(#library,#songs) .icon,#navigation #songOutput .icon:first-child{width:18px;height:18px}
+#navigation #songOutput{
+  padding:0 8px;gap:5px;height:34px;min-height:34px;min-width:0;border-radius:8px;
+  border-color:#393837;background:#1c1c1c;color:#e5e3df;font-size:.83rem
+}
+#navigation #songOutput .icon:last-child{width:13px}
+#navigation #songOutput[aria-expanded=true],#navigation #songOutput:hover{background:#272523;border-color:#865338;color:#ffb187}
+#navigation #outputMenu{width:min(234px,calc(100vw - 126px));border-radius:10px;padding:5px}
+#navigation #outputMenu button{font-size:.84rem;line-height:1.25;min-height:39px;padding:7px 8px}
+#navigation #outputMenu small{font-size:.76rem}
+#navigation #listenSlot{--dial:53px;min-width:var(--dial);width:var(--dial);padding-top:3px}
+#navigation #listenSlot .rk-reading{margin-top:-6px;line-height:12px;font-weight:550;color:#d5d1cf;font-variant-numeric:tabular-nums}
+#navigation #listenSlot :is(.rk-pot,.rk-pointer){inset:7px}
+#navigation #listenSlot .rk-pointer:after{height:11px}
+#navigation #listenSlot .rk-sweep{inset:3.2px}
+#navigation #output .icon{width:21px;height:21px}
+#home #live[data-phase=practice] #recTitle{color:#ffbd71;white-space:nowrap;text-shadow:0 2px 12px #000a}
+#home #live:is([data-phase=count],[data-phase=practice]) .dot{background:#ffbe65;box-shadow:0 0 12px #ec9a37aa}
+#home #live[data-phase=record] .dot{background:#ff473c;box-shadow:0 0 14px #ff341a99}
+#home:has(#live:is([data-phase=practice],[data-phase=count])) #mainActions #stop:enabled::after{
+  background:radial-gradient(circle at 45% 40%,#ffe7a4,#d18327 50%,#733b10 85%);box-shadow:0 0 6px #edb46c6e
+}
+#home #live #elapsed{letter-spacing:0;text-transform:none}
+
+/* Arrangement. Keep all four operations reachable on touch screens. */
+#songMap .mapHead{flex-wrap:wrap;gap:2px 10px}
+#songMap .mapHead .actions{margin-left:auto;gap:13px}
+#songMap .mapHead #addRiff{color:#ffab84;border:0;background:none;min-width:0;padding-inline:0}
+#songMap #parts,#songMap #parts:has(.part:nth-child(10)){grid-template-columns:repeat(auto-fill,minmax(206px,1fr));gap:10px}
+#parts .part,.part.sectionGhost{padding:5px 8px 8px;min-height:94px}
+.part .sectionTitle,.part:has(.removeSection:not([hidden])):is(:hover,:focus-within) .sectionTitle,
+.part:has(.removeSection:not([hidden])) .sectionTitle{
+  display:flex;align-items:center;gap:7px;padding:0 4px;justify-content:flex-start;letter-spacing:-.018em
+}
+.part .sectionRiff{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:.82rem;color:var(--tint);
+  line-height:1.2;font-weight:550;border-left:1px solid #ffffff30;padding-left:7px
+}
+.part .sectionChoices{grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:3px}
+.part .sectionPick{min-width:0;height:38px;padding-inline:4px}
+.part .sectionPick:first-child span{color:#dddad6;overflow:hidden;text-overflow:ellipsis}
+.part .sectionPick:nth-child(2){min-width:43px}
+.part .sectionPick:nth-child(2) span{color:var(--tint)}
+.part .sectionChoices :is(.duplicateSection,.removeSection){
+  position:static;background:none;border:0;display:flex;align-items:center;justify-content:center;
+  padding:0;min-width:0;min-height:0;width:35px;height:38px;opacity:1;pointer-events:auto;color:#c5c1bc;border-radius:6px
+}
+.part .duplicateSection .icon{width:16px;height:16px;stroke:currentColor;stroke-width:1.9;fill:none}
+.part .sectionChoices .duplicateSection:is(:hover,:focus-visible){background:#383432;color:#ffac83}
+.part .sectionChoices .removeSection:is(:hover,:focus-visible){background:#542b20;color:#ff956e}
+#insertList{display:grid;gap:8px;max-height:62dvh;overflow:auto}
+#insertList .insertRow{display:grid;align-items:center;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:9px}
+#insertList .insertPick{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;min-width:0;padding-right:5px}
+.insertPick span{display:grid;min-width:0;gap:3px}
+.insertPick strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.insertPick small{font-size:.82rem;font-weight:450;color:#c8c3c0}
+.insertPick .icon{flex:none;color:var(--orange)}
+
+/* Recorded lead controls are separate from the live input. */
+#player #leadPanel:has(#leadSaved:not([hidden])){grid-template-columns:minmax(0,1fr)}
+#player #leadPanel:has(#leadSaved:not([hidden])) #alongOptions{grid-column:1/-1}
+#player #leadPanel #leadSaved{--dial:60px;gap:14px;min-width:0}
+#leadSaved .leadVoice{display:grid;gap:6px;min-width:0;font-size:.86rem;font-weight:600}
+#leadSaved .leadVoice :is(.select,select){min-width:0;width:100%;max-width:100%}
+#leadSaved .leadVoice select{height:40px;font-size:.9rem;min-width:138px;font-weight:550}
+#leadSaved .rk-key,#leadSaved .rk-reading{font-size:.8rem}
+#leadSaved :is(#leadRoomSlot,#leadSlot){--dial:60px;min-width:64px}
+#leadSaved :is(#leadRemove,#leadMute){padding:0}
+#player #leadPanel #leadSaved #leadMute{margin-right:-9px}
+@media(max-width:950px){
+  #player #leadPanel #leadSaved{width:100%;margin:0;justify-content:center;padding-top:12px;gap:16px;border-top:1px solid #323232}
+  #player #leadPanel #leadText{margin-left:auto}
+}
+@media(max-width:800px){
+  #navigation #songOutput{gap:2px;padding-inline:6px;min-width:43px}
+  #navigation #listenSlot{--dial:47px}
+  #navigation #listenSlot :is(.rk-pot,.rk-pointer){inset:6px}
+  #home #live{flex-wrap:wrap;gap:5px 9px}
+  #home #live #elapsed{flex:0 0 100%}
+}
+@media(max-width:700px){
+  #navigation #outputMenu button{min-height:44px}
+  #navigation #songOutput{border-color:transparent;background:none;min-height:40px}
+  #navigation #outputMenu{right:-18px}
+  #songMap #parts,#songMap #parts:has(.part:nth-child(10)){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #parts .part,.part.sectionGhost{padding:5px 5px 7px}
+  .part .sectionChoices{gap:2px}
+  .part .sectionPick{padding-inline:2px}
+  .part .sectionChoices :is(.duplicateSection,.removeSection){width:32px}
+  .part .sectionPick:nth-child(2){min-width:37px}
+  .part .sectionTitle{font-size:.82rem}
+  .part .sectionRiff,.part .sectionPick span{font-size:.77rem}
+  #home #live[data-phase=practice] #recTitle{font-size:clamp(2.1rem,10vw,3.6rem)}
+}
+@media(max-width:560px){
+  #navigation :is(#library,#songs){padding-inline:3px;font-size:.82rem}
+  #player #leadPanel #leadSaved{
+    display:grid;grid-template-columns:40px 1fr 1fr 40px;align-items:center;gap:8px;justify-items:center
+  }
+  #player #leadPanel #leadSaved #leadMute{margin:0}
+  #leadSaved .leadVoice{grid-column:1/-1;display:flex;align-items:center;gap:14px;width:100%;white-space:nowrap}
+  #leadSaved .leadVoice .select{flex:1;min-width:0}
+  #leadSaved .leadVoice select{font-size:1rem}
+  #leadSaved #leadRoomSlot{grid-column:2;grid-row:2}
+  #leadSaved #leadMute{grid-column:1;grid-row:2}
+  #songMap .mapHead .actions{gap:10px}
+  #songMap .mapHead .icon{display:block}
+  #songMap #undoSection{font-size:0;gap:0;width:29px;justify-content:center}
+}
+@media(max-width:365px){
+  #songMap #parts,#songMap #parts:has(.part:nth-child(10)){grid-template-columns:minmax(0,1fr)}
+  #navigation #listenSlot{--dial:44px}
+  #navigation #songOutput{padding:0;min-width:38px}
+}

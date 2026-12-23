@@ -1,4 +1,4 @@
-import {renderSaved} from './preview-mix.js?v=25'
+import {renderSaved} from './preview-mix.js?v=26'
 
 // A new selection cancels work on the previous one, including its amp
 // render. Keep the offline fallback for browsers without module workers.
@@ -17,7 +17,7 @@ export function renderInWorker(input,signal){
       try{resolve(renderSaved(input))}catch(e){reject(e)}
     }
     try{
-      worker=new Worker(new URL('preview-worker.js?v=25',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('preview-worker.js?v=26',import.meta.url),{type:'module'})
       signal.addEventListener('abort',cancel,{once:true})
       worker.onmessage=({data})=>{
         release()

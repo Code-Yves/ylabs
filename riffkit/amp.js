@@ -189,13 +189,13 @@ export class Room {
       -.146*b[(i+n-d[3])%n]-.117*b[(i+n-d[4])%n]+.104*b[(i+n-d[5])%n]+.072*b[(i+n-d[6])%n]
   }
 }
-export function spread(mono,rate,mode){
+export function spread(mono,rate,mode,monitorMatch=false){
   const width=widthFor(mode)
   if(!width)return [mono]
   const room=new Room(rate),right=new Float32Array(mono.length)
   for(let i=0;i<mono.length;i++){
     const x=mono[i],v=width*room.tick(x)
-    const side=Math.sign(v)*Math.min(Math.abs(v),Math.max(0,.935-Math.abs(x)))
+    const side=monitorMatch?v:Math.sign(v)*Math.min(Math.abs(v),Math.max(0,.935-Math.abs(x)))
     mono[i]=x+side
     right[i]=x-side
   }
@@ -487,7 +487,7 @@ export function guitarTone(source,rate,amount,mode,options){
   }
   // Only the final level changes in the mix. The input to the non-linear
   // stages is identical to live monitoring, regardless of the mix fader.
-  const gain=dry?amount:Math.min(6,.855/(peak+.00001),.154/Math.sqrt(power/Math.max(1,out.length)+1e-9))
+  const gain=dry?amount:options?.monitorMatch?1:Math.min(6,.855/(peak+.00001),.154/Math.sqrt(power/Math.max(1,out.length)+1e-9))
   for(let i=0;i<out.length;i++)out[i]=(dry?source[i]:out[i])*gain
   for(let i=0;i<Math.min(out.length,Math.floor(.01*rate));i++){
     out[i]*=Math.min(1,i/(.001*rate));out[out.length-1-i]*=i/(.01*rate)

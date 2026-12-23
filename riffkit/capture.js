@@ -1,5 +1,5 @@
 import {AttackDetector} from './attacks.js?v=22'
-import {LiveAmp} from './amp.js?v=25'
+import {LiveAmp} from './amp.js?v=26'
 export const isSolo=name=>/focusrite|scarlett/i.test(name||'')
 const stop=s=>s?.getTracks().forEach(t=>t.stop())
 export function session(mode){try{if(navigator.audioSession)navigator.audioSession.type=mode}catch{}}
@@ -79,7 +79,7 @@ export class Capture {
     if(this.closed)return
     try {
       if(!this.ctx.audioWorklet)throw Error()
-      await this.ctx.audioWorklet.addModule('./tap.js?v=25')
+      await this.ctx.audioWorklet.addModule('./tap.js?v=26')
       if(this.closed)return
       this.node=new AudioWorkletNode(this.ctx,'input-tap',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCountMode:'max',channelInterpretation:'discrete'})
       this.node.port.onmessage=e=>this.receive(e.data)

@@ -110,6 +110,11 @@ export async function* unpackProjects(file){
     clean(project)
     valid(!project.raw&&!project.fullRiff&&!project.song?.source)
     const leadFrames=project.leadFrames??0
+    valid(!Object.hasOwn(project,'leadSource'))
+    if(project.leadFX!=null){
+      valid(leadFrames&&['printed','clean','chug','studio','industrial','razor'].includes(project.leadFX.amp))
+      valid(finite(project.leadFX.reverb,0,100))
+    }
     valid(!Object.hasOwn(project,'lead')&&int(leadFrames,0,project.rate*181)&&(!leadFrames||project.song))
     validate(project,frames-leadFrames)
     const audio=new Float32Array(await file.slice(at+len,end).arrayBuffer())

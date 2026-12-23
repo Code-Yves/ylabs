@@ -1,5 +1,5 @@
-import {preview,arrange,render} from './drums.js?v=25'
-import {guideEvents,scoreDrums} from './song.js?v=25'
+import {preview,arrange,render} from './drums.js?v=26'
+import {guideEvents,scoreDrums} from './song.js?v=26'
 
 // The same deterministic four bars feed practice, the record guide,
 // the mixer and previews. Keep the phrase independent of pick detection.
