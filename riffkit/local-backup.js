@@ -1,6 +1,6 @@
-import {folderQueue} from './folder.js?v=26'
-import * as store from './library.js?v=26'
-import {makeBackup,inspectBackup,restoreBackup} from './backup.js?v=26'
+import {folderQueue} from './folder.js?v=27'
+import * as store from './library.js?v=27'
+import {makeBackup,inspectBackup,restoreBackup} from './backup.js?v=27'
 const $=id=>document.getElementById(id)
 const showMessage=(id,msg='',error=false)=>{
   $(id).textContent=msg;$(id).hidden=!msg;$(id).dataset.error=String(error)

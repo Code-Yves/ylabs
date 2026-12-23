@@ -16,12 +16,12 @@
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="console.css?v=22">
 <link rel="stylesheet" href="amp-panel.css?v=24">
-<script type="module" src="./app.js?v=26"></script>
+<script type="module" src="./app.js?v=27"></script>
 <link rel="stylesheet" href="editors.css?v=22">
 <link rel="stylesheet" href="local-backup.css?v=20">
 <link rel="stylesheet" href="studio23.css?v=23">
 <link rel="stylesheet" href="studio24.css?v=25">
-<link rel="stylesheet" href="studio26.css?v=26">
+<link rel="stylesheet" href="studio26.css?v=27">
 </head>
 <body>
 <header><div class="wrap top">
@@ -224,6 +224,13 @@
   </section>
   <section id="songMap" hidden aria-label="Song arrangement">
     <div class="between mapHead"><h2>Arrangement</h2>
+      <label class="joinMode">Transitions
+        <span class="select"><select id="transitions" aria-label="Song transitions">
+          <option value="smooth">Smooth</option>
+          <option value="fills">Smooth + fills</option>
+          <option value="original">Original</option>
+        </select><i data-icon="ChevronDown"></i></span>
+      </label>
       <div class="actions">
         <button type="button" class="plain" id="undoSection" aria-label="Undo last arrangement edit" title="Undo" hidden><i data-icon="RotateCcw"></i>Undo</button>
         <button type="button" id="addRiff" class="plain addSection" aria-label="Add riff from library"><i data-icon="Plus"></i>Add riff</button>

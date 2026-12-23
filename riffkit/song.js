@@ -1,3 +1,4 @@
+import {blendJoin,joinFills} from './transitions.js?v=27'
 import {onsets,pitchSampler,clamp} from './pulse.js?v=22'
 import {arrange,render,preview} from './drums.js?v=26'
 
@@ -237,7 +238,7 @@ export function analyzeInWorker(track,rate,options){
     let worker
     const fallback=()=>{worker?.terminate();try{resolve(analyzeSession(track,rate,options))}catch(e){reject(e)}}
     try{
-      worker=new Worker(new URL('song-worker.js?v=26',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('song-worker.js?v=27',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{worker.terminate();data.error?reject(Error(data.error)):resolve(data.result)}
       worker.onerror=fallback
       worker.postMessage({track,rate,options})
@@ -351,7 +352,8 @@ export function compose(song,rate,alternate=false){
     throw Error('Choose an included riff for each section.')
   const median=q(includedRiffs(song).map(id=>groups[id].takes[groups[id].choice].rms),.55)
   const layout=[]
-  let pos=0,peak=0,energy=0
+  const transitions=song.transitions||'smooth'
+  let pos=0,peak=0,energy=0,previous
   for(let si=0;si<sections.length;si++){
     const section=sections[si],g=groups[section.riff]
     const r=(alternate&&partner(g))||g.takes[g.choice]
@@ -363,9 +365,8 @@ export function compose(song,rate,alternate=false){
       const left=Math.round(pos*bar*rate)
       pos+=section.width
       const right=Math.round(pos*bar*rate)
-      // Equal-position overlaps use the pre-attack audio. They do not
-      // shorten the cycle, change guitar pitch or accumulate timing drift.
-      const fade=Math.min(left,Math.round(rate*.011))
+      // Keep the previous edit available for comparison and older mixes.
+      const fade=transitions==='original'?Math.min(left,Math.round(rate*.011)):0
       for(let j=-fade;j<right-left;j++){
         const value=(source[src+j]||0)*gain
         if(j<0){
@@ -373,12 +374,15 @@ export function compose(song,rate,alternate=false){
           raw[left+j]=raw[left+j]*(1-weight)+value*weight
         }else raw[left+j]=value
       }
+      const current={src,end:src+right-left,frames:right-left,rms:r.rms*gain,gain}
+      if(previous&&transitions!=='original')blendJoin(raw,left,rate,previous,current)
+      previous=current
       for(let b=0;b<section.width;b++){
         for(const [time,w] of r.attacks[b])peaks.push([(rep*section.width+b)*bar+time,w])
         loudness.push(...r.levels[b])
       }
     }
-    layout.push({part:section.part,start:start*bar,len:(pos-start)*bar,peaks,loudness,width:section.width,rhythm:r.rhythm||g.rhythm})
+    layout.push({riff:section.riff,part:section.part,start:start*bar,len:(pos-start)*bar,peaks,loudness,width:section.width,rhythm:r.rhythm||g.rhythm})
   }
   const fadeOut=Math.round(rate*Math.min(.24,bar*.12))
   for(let j=0;j<raw.length;j++){
@@ -387,7 +391,7 @@ export function compose(song,rate,alternate=false){
     peak=Math.max(peak,Math.abs(raw[j]));energy+=raw[j]*raw[j]
   }
   const gain=Math.min(50,.9/(peak+.00001),.155/Math.sqrt(energy/frames+.0000001))
-  return {raw,analysis:{layout,len:raw.length/rate,bpm,gain}}
+  return {raw,analysis:{layout,transitions,len:raw.length/rate,bpm,gain}}
 }
 export function scoreDrums(analysis,settings,version){
   const beat=60/analysis.bpm,events=[]
@@ -461,5 +465,6 @@ export function scoreDrums(analysis,settings,version){
       if(time>-.04&&time<analysis.len-.02)events.push({...e,time:Math.max(0,time)})
     }
   })
+  if(analysis.transitions==='fills')joinFills(events,analysis.layout,beat)
   return events.sort((a,b)=>a.time-b.time)
 }

@@ -46,9 +46,41 @@ async function run(mode,fn,retry=true){
 let onEdit=()=>{}
 export function watchEdits(fn){onEdit=fn}
 function saved(info){try{onEdit(info)}catch{}}
+function riffNumber(name){
+  const n=Number(/^riff\s*(\d+)$/i.exec(name?.trim())?.[1])
+  return Number.isSafeInteger(n)&&n>0&&n<Number.MAX_SAFE_INTEGER?n:0
+}
+// Suggest one past the highest numbered riff. Only move a typed
+// number if a different riff already owns it.
+export function availableRiffName(items,name='',id){
+  const number=riffNumber(name)
+  if(name&&!number)return name
+  let high=0,used=false
+  for(const item of items){
+    if(item.song)continue
+    const n=riffNumber(item.name)
+    if(id!=null&&item.id===id){
+      if(number&&n===number)return name
+      continue
+    }
+    high=Math.max(high,n)
+    if(n===number)used=true
+  }
+  return number&&!used?name:'Riff '+(high+1)
+}
+// Check in the same write transaction as put. A second tab or a
+// save-as-copy can consume a number after the original suggestion.
+function withName(d,item,write){
+  if(item.song||!riffNumber(item.name))return write(item.name)
+  const req=d.getAll()
+  req.onsuccess=()=>write(availableRiffName(req.result,item.name,item.id))
+  return req
+}
 export async function saveTake(take){
   const timing=riffTiming(take)
-  await run('readwrite',(a,d)=>{
+  let chosen
+  await run('readwrite',(a,d)=>withName(d,take,name=>{
+    chosen=name
     // Save the full source and the edit list once. The arranged buffers
     // are rebuilt when opened, so edits never duplicate minutes of audio.
     if(take.song){
@@ -57,11 +89,12 @@ export async function saveTake(take){
       // from this source at preview/open time, exactly like the rhythm track.
       if(leadSource&&project.leadFX)project.lead=leadSource
       a.put(project)
-    }else a.put(packRiff(take))
-    const {name,rate,settings,id,date}=take
+    }else a.put(packRiff({...take,name}))
+    const {rate,settings,id,date}=take
     return d.put({tuning:take.tuning,manualTuning:!!take.manualTuning,timing,name,id,date,song:!!take.song,bars:take.barCut?.bars,len:take.raw.length/rate,style:settings.simpleBeat?'Simple beat':settings.style,bpm:settings.bpm||Math.round(take.analysis.bpm)})
-  })
+  }))
   saved({id:take.id})
+  return chosen
 }
 export const list=()=>run('readonly',(a,d)=>d.getAll())
 export async function remove(id){
@@ -77,17 +110,25 @@ export async function setTuning(id,tuning){
 async function editDetails(id,changes){
   const found=await run('readwrite',(_,d)=>{
     const req=d.get(id)
-    req.onsuccess=()=>{if(req.result)d.put({...req.result,...changes})}
+    req.onsuccess=()=>{
+      if(!req.result)return
+      const entry={...req.result,...changes}
+      if(!changes.name){d.put(entry);return}
+      withName(d,entry,name=>{
+        changes.name=name
+        d.put({...entry,name})
+      })
+    }
     return req
   })
   if(!found)throw Error('This recording is no longer on this device.')
   saved({id})
+  return changes
 }
 export async function renameTake(id,value){
   const name=value.trim()
   if(!name||name.length>70)throw Error('Enter a name of 1 to 70 characters.')
-  await editDetails(id,{name})
-  return name
+  return (await editDetails(id,{name})).name
 }
 // v21 and older only stored audio and clip boundaries. Calculate one
 // missing result at a time and cache just the summary, outside the audio

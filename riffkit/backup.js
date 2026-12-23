@@ -35,6 +35,7 @@ function validate({id,name,date,rate,song,settings,analysis,barCut,timeCut,tunin
   if(settings.kitTone!=null)valid(['metal','arena','industrial','doom','thrash','guide'].includes(settings.kitTone))
   if(song){
     valid(!barCut&&!timeCut&&tempo(song.bpm)&&array(song.groups,256)&&song.groups.length)
+    valid(song.transitions==null||['original','smooth','fills'].includes(song.transitions))
     valid(array(song.sections,512)&&song.sections.length)
     for(const g of song.groups){
       valid(int(g.bars,1,300)&&array(g.takes,512)&&int(g.choice,0,g.takes.length-1))

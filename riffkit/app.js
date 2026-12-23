@@ -1,8 +1,8 @@
-import {drawArrangement,editSections} from './arrangement.js?v=26'
+import {drawArrangement,editSections} from './arrangement.js?v=27'
 import {groupsFor,riffBpm,riffTuning} from './riff-groups.js?v=26'
 import {beatFavourites,bindBeatHold} from './beat-favourites.js?v=24'
-import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=26'
-import {guitarInput} from './preview-mix.js?v=26'
+import {Auditions,previewButton,renderInWorker} from './library-preview.js?v=27'
+import {guitarInput} from './preview-mix.js?v=27'
 import {barLabel,planBars,selectBars,matchCut,atTempo} from './bar-cut.js?v=22'
 import {clipEditor,clipMarkup} from './clip-editor.js?v=23'
 import {LoopRail,estimatedDelay,timingLight} from './meters.js?v=23'
@@ -14,23 +14,23 @@ import {ampDefault,upgradeCompression} from './compression.js'
 import {switchMix,strength,finishBass,linkBass} from './finish.js?v=25'
 import {masterTrim} from './master.js?v=25'
 import {Tuner} from './tuner.js?v=23'
-import {renderRiffs,stopRiff,tints} from './review.js?v=26'
+import {renderRiffs,stopRiff,tints} from './review.js?v=27'
 import {reamp,leadInput} from './reamp.js?v=26'
 import {timeMap,timedAnalysis,stats,beatError,TimingAverage} from './timing.js?v=23'
 import {bassEvents,bassTrack,loadBass} from './bass.js?v=25'
-import {PracticeLoop,drumLoop} from './practice.js?v=26'
+import {PracticeLoop,drumLoop} from './practice.js?v=27'
 import {defaultAmp,tones,toneById,cleanChannel,hasDrive,driveDefaults,spread} from './amp.js?v=26'
 import {outputChoices,route} from './output.js'
-import {rhythmTrack} from './rhythm-track.js?v=26'
+import {rhythmTrack} from './rhythm-track.js?v=27'
 import {roomDefault} from './drum-room.js?v=25'
 import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v=26'
 import {clamp} from './pulse.js?v=22'
 import {inspect,Transport,guitarTone,wav} from './sound.js?v=26'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=26'
-import {installBackup} from './local-backup.js?v=26'
-import {saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=26'
+import {installBackup} from './local-backup.js?v=27'
+import {availableRiffName,saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=27'
 
-import {MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=26'
+import {MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=27'
 const $=id=>document.getElementById(id)
 const icon=name=>'<svg class="icon '+(['Play','Pause','Square'].includes(name)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+name+'"/></svg>'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -752,14 +752,8 @@ async function loadTake(source,name,kind,rate){
 }
 // Retain the clean recording for WAV recovery if analysis fails.
 let pendingTake=null
-function riffNumber(name){
-  const value=Number(/^Riff\s+(\d+)$/i.exec(name?.trim())?.[1])
-  return Number.isSafeInteger(value)&&value>0&&value<1e9?value:0
-}
 async function nextRiffName(){
-  let high=readLocal('riff-number',0,0,1e9)
-  try{for(const item of await list())if(!item.song)high=Math.max(high,riffNumber(item.name))}catch{}
-  return 'Riff '+(high+1)
+  try{return availableRiffName(await list())}catch{return 'Riff 1'}
 }
 async function presentTake(source,name,kind,rate){
   pendingTake={source,name,kind,rate}
@@ -885,7 +879,7 @@ $('help').onclick=()=>{
     '<details><summary>Save a loop</summary><p>Tap the title to rename your riff. Drag the waveform handles or focus a handle and use the arrow keys. Snap to bars keeps whole 4/4 bars at the current tempo. Turn it off to trim by time. Playback loops by default. Tap Loop to play once, then tap Save. Full riff restores the original length. Export → Save a copy keeps another part of the same recording. Songs keep their arrangement.</p></details>'+
     '<details><summary>Combine saved riffs</summary><p>Open Riffs. Tap a play button to preview a saved mix. Tap it again to stop. Group riffs by BPM or tuning. Tap the pencil to rename a saved riff or song. Use Play along to monitor your guitar while a preview loops. If tuning is unknown, choose E or Drop D. Check the parts to include, then tap Build a song. The first selection sets the tempo, guitar tone and drum kit. Each riff keeps its beat. Riffs at similar tempos usually sound best. Tap the title to rename your song, then Save. Open it again in Songs beside the gear. The original riffs stay in Riffs.</p></details>'+
     '<p><b>Build a song.</b> Set your tempo and wear headphones. After the practice loop, play each idea twice or more. Switch riffs on the first beat of a bar. Tap Restart for a fresh count-in and a new recording. Tap Stop, then Save. Open Riffs and check the saved clip. For a longer take, turn on Find riffs in this clip before tapping Build a song. You can record up to two minutes.</p>'+
-    '<details><summary>Choosing and arranging takes</summary><p>RiffKit compares notes and picking patterns and scores each pass for timing, consistency, completeness and clipping. The highest score is an estimate. Build a song opens the arrangement at the first selected riff’s tempo. In Review riffs, listen to individual takes or change which ones are included. One riff starts as one section with four repeats, up to three minutes. Add riff brings in another saved part at the song tempo. Duplicate copies a section beside the original. Drag a section by its name to move it. Tap the name to play. Choose a riff or repeat count on the section. Use the X to remove a section, or Undo to bring it back. Review riffs also lets you re-cut a recording.</p></details>'+
+    '<details><summary>Choosing and arranging takes</summary><p>RiffKit compares notes and picking patterns and scores each pass for timing, consistency, completeness and clipping. The highest score is an estimate. Build a song opens the arrangement at the first selected riff’s tempo. In Review riffs, listen to individual takes or change which ones are included. One riff starts as one section with four repeats, up to three minutes. Add riff brings in another saved part at the song tempo. Smooth lets held notes ring briefly across a change. Smooth + fills can add a short tom pickup before a different riff. Choose Original for the previous joins. Duplicate copies a section beside the original. Drag a section by its name to move it. Tap the name to play. Choose a riff or repeat count on the section. Use the X to remove a section, or Undo to bring it back. Review riffs also lets you re-cut a recording.</p></details>'+
     '<details><summary>Record a lead</summary><p>Arrange the song first. Use Play along to set the live tone, then tap Record lead. After four clicks the song plays once from the start. Stop early or let it finish. Choose a lead tone and adjust reverb or volume independently. Mute or retake it, then save the song. Cancel keeps the previous lead. The lead stays at its recorded time if you move song sections. Export the mix or just the lead as a WAV.</p></details>'+
     '<details><summary>Double track</summary><p>Play the same riff twice in one recording. Save it, check it in Riffs and turn on Find riffs in this clip before you build the song. When a second take is close enough in timing and level, turn on Double track in the mix. You’ll hear two performances in stereo. A single take gets a stereo double. Enable Double track to choose the second guitar sound without changing your lead tone. The Original guitar export always gives you the selected take on its own.</p></details>'+
     '<details><summary>Drum sounds</summary><p>Modern metal gives you a tight attack for busy riffs. Arena rock uses a bigger, more open kick and snare. Dry thrash has short, fast hits. Deep doom has a lower tuning and longer decay. Industrial metal layers a sharp attack with a metallic snare. All five kits use recorded drums. Choose a Drum sound while the loop plays. In playback, Reverb adjusts the room around the snare and toms. Punch softens or sharpens kick, snare and tom attacks. Its neutral setting is 50%.</p></details>'+
@@ -1213,18 +1207,18 @@ async function saveProject(next,copy=false){
     if(inDialog){modal.setAttribute('aria-busy',on);$('content').inert=$('close').disabled=on}
   }
   lock(true)
-  try{await saveTake(data)}
+  try{data.name=await saveTake(data)}
   catch{
     const reason='Could not save on this device. Export a WAV to keep your recording.'
     if(inDialog&&$('saveError')){$('saveError').hidden=false;$('saveError').textContent=reason}
     else {if(inDialog)modal.setAttribute('aria-busy',false);closeDialog();message(reason)}
     return
   }finally{lock(false);saving=false}
-  if(!data.song&&riffNumber(name))store('riff-number',Math.max(readLocal('riff-number',0,0,1e9),riffNumber(name)))
+  titleInput.value=data.name
   take=data;dirty=false
   if(inDialog)closeDialog()
   applySettings();message()
-  toast(data.song?'Saved to Songs':data.barCut?'Saved to Riffs · '+barLabel(data.barCut.bars):'Saved to Riffs')
+  toast(data.song?'Saved to Songs':data.name!==name?'Saved as '+data.name:data.barCut?'Saved to Riffs · '+barLabel(data.barCut.bars):'Saved to Riffs')
   if(next)next()
 }
 $('save').onclick=()=>saveProject()
@@ -1354,6 +1348,7 @@ function editSavedName(item,row,refreshPreview){
     input.readOnly=save.disabled=cancel.disabled=true
     try{
       const name=await renameTake(item.id,input.value)
+      if(name!==input.value.trim())toast('Renamed to '+name)
       item.name=name
       row.querySelector('.openSaved strong').textContent=name
       row.querySelector('.pickSaved input')?.setAttribute('aria-label','Select '+name)
@@ -1791,10 +1786,19 @@ function highlightSection(t){
   $('parts').children[index]?.setAttribute('aria-current',true)
   highlighted=index
 }
+$('transitions').onchange=async e=>{
+  if(!take?.song||arranging||$('songMap').inert)return
+  const transitions=e.target.value
+  if((take.song.transitions||'smooth')===transitions)return
+  try{
+    await replaceSong({...take.song,transitions},sound.playing,true)
+  }catch(e){buildMap();toast(e.message)}
+}
 function buildMap(){
   highlighted=-1
   $('parts').replaceChildren()
   if(!take?.song)return
+  $('transitions').value=take.song.transitions||'smooth'
   drawArrangement($('parts'),take.song,{
     edit:changeSections,icon,tints,
     play:async index=>{
