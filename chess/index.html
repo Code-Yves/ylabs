@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f8f8f5">
   <title>Rook — Chess Coach</title>
   <link rel="icon" href="rook.svg">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=results">
   <link rel="preload" href="dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
@@ -24,6 +24,15 @@
       <span class="captures"></span>
       <span class="turn" hidden>Thinking…</span>
     </div>
+
+    <section id="outcome" aria-labelledby="outcomeTitle" hidden>
+      <div>
+        <h2 id="outcomeTitle"></h2>
+        <p id="outcomeReason"></p>
+        <strong id="eloChange"></strong>
+      </div>
+      <div id="outcomeArt" aria-hidden="true"></div>
+    </section>
 
     <div class="actions" role="group" aria-label="Game controls">
       <button id="fresh" class="primary" data-icon="plus" aria-label="New game" title="New game"><span>New game</span></button>
@@ -99,6 +108,6 @@
   <p id="gameNote"></p>
   <p id="replace" class="caution" hidden></p>
 </template>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=results"></script>
 </body>
 </html>

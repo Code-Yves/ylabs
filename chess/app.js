@@ -38,13 +38,38 @@ function player(id,color,rating){
   caps.sort((a,b)=>'pnbrq'.indexOf(a)-'pnbrq'.indexOf(b))
   row.querySelector('.captures').innerHTML=caps.map(t=>piece(other(color),t)).join('')
   const turn=row.querySelector('.turn')
-  turn.hidden=game.end?!human:human!==game.myTurn
+  turn.hidden=!!game.end||human!==game.myTurn
   const check=game.chess.inCheck()&&!game.end
   turn.classList.toggle('alert',human&&check)
-  turn.classList.toggle('result',!!game.end)
-  turn.textContent=game.end||(human?(check?'Check':'Your turn'):'Thinking…')
-  turn.title=game.detail
+  turn.textContent=human?(check?'In check':'Your turn'):'Thinking…'
   if(!turn.hidden) $('status').textContent=(game.moves.at(-1)?.san||'')+' '+turn.textContent
+}
+function renderOutcome(){
+  const finished=!!game.end
+  // A cached copy of the original page may still have only the turn label.
+  if(!$('outcome')){
+    if(finished){
+      const turn=$('human').querySelector('.turn')
+      turn.hidden=false
+      turn.textContent=game.end
+    }
+    return
+  }
+  $('outcome').hidden=!finished
+  for(const id of ['hint','undo','resign']) $(id).hidden=finished
+  if(!finished)return
+  // Saved games store the result and any rating change in a single label.
+  const [result,delta]=game.end.split(' · ')
+  const state=result==='You win'?'win':result==='Computer wins'?'loss':'draw'
+  const title={win:'You won',loss:'You lost',draw:'Draw'}[state]
+  const reason=game.detail==='Resignation'?'You resigned':game.detail
+  $('outcome').dataset.state=state
+  $('outcomeTitle').textContent=title
+  $('outcomeReason').textContent=reason
+  $('eloChange').hidden=!delta
+  $('eloChange').textContent=delta?.replace(/^-/,'−')||''
+  $('outcomeArt').innerHTML=state==='draw'?piece('w','k')+piece('b','k'):piece(game.side,'k')
+  $('status').textContent=[title,reason,delta].filter(Boolean).join('. ')
 }
 function repaint(played,dragged){
   clearTimeout(replyTimer)
@@ -59,6 +84,7 @@ function repaint(played,dragged){
   $('undo').disabled=!game.canUndo
   $('hint').disabled=!!game.end||!game.myTurn
   $('resign').disabled=!!game.end
+  renderOutcome()
   if(modal.open){
     if(view==='history') fillHistory()
     else if(game.end && view!=='settings') modal.close()

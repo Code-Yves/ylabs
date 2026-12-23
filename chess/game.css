@@ -10,9 +10,9 @@
   --red:#993b32;
   --light:#f1efdf;
   --dark:#759986;
-  --inset:clamp(10px,1.7dvh,24px);
+  --inset:clamp(20px,4dvh,56px);
   --rail:clamp(230px,calc(100vw - 100dvh - 40px),302px);
-  --gap:clamp(20px,calc((100vw - 100dvh)*.08),58px);
+  --gap:clamp(24px,calc((100vw - 100dvh)*.08),58px);
   --board:min(calc(100dvh - 2*var(--inset)),calc(100vw - var(--rail) - var(--gap) - 2*var(--inset)));
   --ours:#0872cf;
   --theirs:#c3491b;
@@ -72,9 +72,8 @@ h1{color:var(--accent);font-size:2.125rem;line-height:1;padding-top:6px;letter-s
 .turn{display:inline-flex;grid-column:2/-1;gap:7px;align-items:center;color:#245947;font-size:.91rem;font-weight:550}
 .turn::before{content:"";background:#398463;width:8px;height:8px;border-radius:100%}
 #opponent .turn::before{animation:pulse 1s ease-in-out infinite alternate}
-.turn.alert{color:var(--red)}
+.turn.alert{color:var(--red);font-weight:700;justify-self:start;background:#f8e6e1;padding:3px 9px;border-radius:5px;white-space:nowrap}
 .turn.alert::before{background:var(--red)}
-.turn.result::before{display:none}
 
 @keyframes pulse{to{opacity:.23}}
 .surface{
@@ -178,6 +177,34 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .scroll{max-height:55dvh;overflow-y:auto}
 #result{margin-bottom:14px}
 
+/* Keep the final position visible while giving the result the space used by play controls. */
+#outcome{
+  --art:calc(var(--rail)*.28);
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:clamp(18px,5dvh,56px);padding:clamp(20px,3.5dvh,40px) 4% clamp(18px,3dvh,34px) 7%;
+  border-radius:9px;color:#fffdf5;background:#153f33;
+  animation:appear .24s ease-out
+}
+#outcome[data-state=loss]{background:#753d33}
+#outcome[data-state=draw]{background:#384c55}
+#outcome::before{
+  position:absolute;inset:0;z-index:-1;content:"";
+  background:conic-gradient(#ffffff10 25%,transparent 0 50%,#ffffff10 0 75%,transparent 0) right center/72px 72px;
+  mask-image:linear-gradient(90deg,transparent 25%,black)
+}
+#outcomeTitle{font-size:clamp(2.25rem,calc(var(--rail)*.162),3.125rem);line-height:1;letter-spacing:-.055em}
+#outcomeReason{margin-top:5px;color:inherit;line-height:1.25;font-size:1rem}
+#eloChange{display:block;margin-top:14px;font-size:1.0625rem;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums}
+#outcomeArt{width:var(--art);flex:none;display:flex;justify-content:center;filter:drop-shadow(0 3px 2px #0003)}
+#outcomeArt .piece{width:100%;flex:none}
+#outcomeArt .piece.b{stroke:#fffdf5;stroke-width:1.7}
+#outcome[data-state=loss] .piece{transform:rotate(68deg) scale(.9)}
+#outcome[data-state=draw] .piece{width:65%;margin-inline:-5%}
+#outcome:not([hidden])+.actions{grid-template-columns:1fr;margin-top:14px;gap:4px}
+#outcome:not([hidden])+.actions #fresh{margin-bottom:0}
+#outcome:not([hidden])+.actions #history{justify-content:center;flex-direction:row}
+
 @media(max-height:825px),(max-width:1100px){
   .rail{padding-block:0}
   .brand{margin-bottom:16px}
@@ -203,8 +230,8 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
   #advice p{font-size:.9rem;line-height:1.35}
   #response{margin-top:10px}
 }
-@media(max-height:565px) and (min-width:520px) and (min-aspect-ratio:7/5){
-  :root{--inset:6px;--rail:clamp(204px,calc(100vw - 100dvh - 32px),332px)}
+@media(max-height:565px) and (min-width:520px) and (aspect-ratio > 7/5){
+  :root{--inset:clamp(10px,3.5dvh,18px);--rail:clamp(204px,calc(100vw - 100dvh - 32px),332px)}
   .brand{margin:0 0 6px}
   #mode{display:none}
   .player{grid-template-columns:23px minmax(0,1fr) auto;gap:2px 5px}
@@ -228,16 +255,25 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
   #advice p{font-size:.875rem;line-height:1.3}
   #advice h2{font-size:1.15rem}
   #response{margin-top:8px}
+  #outcome{--art:56px;margin-top:8px;padding:12px}
+  #outcomeTitle{font-size:2rem}
+  #outcomeReason,#eloChange{font-size:.875rem;margin-top:3px}
+  #outcome:not([hidden])+.actions{grid-template-columns:1fr 44px;margin:8px 0}
+  #outcome:not([hidden])+.actions #fresh span{display:inline}
 }
 @media(max-aspect-ratio:7/5) and (max-height:565px),(max-width:519px),(max-width:calc(100dvh + 205px)) and (min-height:566px),(max-width:649px) and (min-height:566px){
   :root{
     --rail:54px;
-    --gap:9px;
-    --inset:10px;
-    --board:min(calc(100dvh - 98px),calc(100vw - var(--rail) - var(--gap) - var(--inset)*2));
+    --gap:12px;
+    --inset:clamp(16px,2.5vmin,28px);
+    --board:min(calc(100dvh - 92px - 2*var(--inset)),calc(100vw - var(--rail) - var(--gap) - var(--inset)*2));
   }
   body{align-items:start}
-  .game{grid-template-areas:"brand opponent" "actions board" ". human" "advice advice" "warning warning";row-gap:0;grid-template-rows:46px var(--board) 46px auto auto;padding-top:clamp(3px,calc((100dvh - var(--board) - 112px)*.25),78px)}
+  .game{
+    --top:clamp(var(--inset),calc((100dvh - var(--board) - 112px)*.25),78px);
+    grid-template-areas:"brand opponent" "actions board" ". human" "outcome outcome" "advice advice" "warning warning";
+    row-gap:0;grid-template-rows:46px var(--board) 46px auto auto auto;padding-top:var(--top)
+  }
   .surface{grid-area:board}
   .rail{display:contents}
   .brand{grid-area:brand;justify-content:center;margin:0;display:contents}
@@ -246,9 +282,9 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
   .actions span{display:none}
   #mode{grid-area:opponent;justify-self:end;font-size:.84rem;border:0;margin:0;padding:0}
   .rail:has(#opponent .turn:not([hidden])) #mode,.rail:has(#opponent .captures:not(:empty)) #mode{display:none}
-  .actions{grid-area:actions;display:flex;align-self:stretch;flex-direction:column;justify-content:center;align-items:center;gap:clamp(1px,calc((var(--board) - 264px)/7),20px);margin:0}
+  .actions{grid-area:actions;display:flex;align-self:stretch;flex-direction:column;justify-content:center;align-items:center;gap:clamp(0px,calc((var(--board) - 264px)/7),20px);margin:0}
   .actions button:not(#fresh),#fresh{flex:none;min-height:min(44px,calc(var(--board)/6));width:min(44px,calc(var(--board)/6));margin:0;justify-content:center;padding:0}
-  #settings{position:relative;z-index:1;grid-area:actions;align-self:end;justify-self:center;margin:0}
+  #settings{position:relative;z-index:1;grid-area:actions;align-self:end;justify-self:center;margin:0;width:min(42px,calc(var(--board)/6));min-height:0}
   .actions{padding-bottom:min(44px,calc(var(--board)/6))}
   #settings .glyph{width:22px;height:22px}
   #opponent{grid-area:opponent}
@@ -265,6 +301,18 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
   #advice>div:not(:has(#response:not([hidden]))){display:block}
   #response{margin:0}
   #warning{grid-area:warning}
+  .game:has(#outcome:not([hidden])){
+    --board:min(max(180px,calc(100dvh - 204px - 2*var(--inset))),calc(100vw - var(--rail) - var(--gap) - var(--inset)*2));
+    padding-top:clamp(var(--inset),var(--top),calc(100dvh - var(--board) - 204px - var(--inset)))
+  }
+  #outcome{grid-area:outcome;--art:68px;min-height:98px;padding:12px 6%;margin-top:12px}
+  #outcomeTitle{font-size:2.25rem}
+  #outcomeReason,#eloChange{display:inline-block;font-size:.9375rem;margin-top:4px}
+  #eloChange{margin-left:10px}
+  #outcome:not([hidden])+.actions{margin:0;justify-content:flex-start;gap:12px}
+  @media(max-width:600px){
+    :root{--rail:44px;--gap:9px;--inset:clamp(9px,3vmin,14px)}
+  }
   /* Reserve space for both explanations on nearly square screens. */
   @media(min-width:601px) and (min-height:650px){
     .game:has(#advice:not([hidden])){--board:min(calc(100dvh - 260px),calc(100vw - var(--rail) - var(--gap) - var(--inset)*2));padding-top:4px}
@@ -274,12 +322,10 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px;margin:0}
   }
 }
 @media(max-width:600px){
-  :root{--rail:42px;--gap:6px;--inset:5px}
   .player b{font-size:.93rem}
   .rating,.turn{font-size:.81rem}
   .colour{width:21px}
   .turn::before{width:6px;height:6px}
-  .turn.result{max-width:50%}
   #mode{font-size:.72rem}
   #advice>div{display:block}
   #advice{padding:16px 8px}
