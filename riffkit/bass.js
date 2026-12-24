@@ -69,23 +69,25 @@ export function rootNote(source,rate,at,until){
 // Measure the envelope on the clean performance before timing correction.
 // A falling palm mute and a new pick need different string releases.
 export function bassEvents(source,rate,plan){
-  const notes=[],picks=plan.data,step=Math.round(.01*rate)
+  // A weak string scrape is not a note-off. Filter it before measuring
+  // the previous string's duration and before choosing a pitch window.
+  const notes=[],picks=plan.data.filter(p=>p.weight>=.34),step=Math.round(.01*rate)
   const stop=source.length/rate
   for(let i=0;i<picks.length;i++){
     const p=picks[i],next=picks[i+1],until=next?.time??stop
-    if(p.weight<.34)continue
     const note=rootNote(source,rate,p.time,until)
     if(!note)continue
     let key=note-12
     while(key<19)key+=12
     while(key>42)key-=12
-    let peak=0,quiet=0,end=until,body=0
+    let peak=0,quiet=0,end=until,body=0,tail=0
     const start=Math.round(p.time*rate),last=Math.min(source.length,Math.round(until*rate))
     for(let j=start;j+step<=last;j+=step){
       let e=0
       for(let k=j;k<j+step;k+=3)e+=source[k]**2
       if(j-start<step*9)peak=Math.max(peak,e)
       else if(j-start<step*15)body=Math.max(body,e)
+      tail+=.46*(e-tail)
       quiet=e<peak*.014?quiet+1:0
       if(quiet>=3){end=j/rate-.01;break}
     }
@@ -94,8 +96,11 @@ export function bassEvents(source,rate,plan){
     if(gap<.012||time>=stop)continue
     const connected=!!next&&end>=until-.012
     const duration=Math.min(stop-time,gap+(connected?.005:0),Math.max(.04,end-p.time+(connected?.007:0)))
-    const muted=!connected&&duration<.22||duration<.17&&body<peak*.09
-    notes.push({time,key,note,duration,muted,connected,peak:Math.sqrt(peak),weight:p.weight})
+    // Follow the energy left at the end of the DI. A quick, ringing run
+    // should retain its pluck even when it has fewer than nine windows.
+    const decay=peak>0?Math.min(1,tail/peak):0
+    const muted=(!connected&&duration<.22)||(duration<.17&&body<peak*.09&&decay<.24)
+    notes.push({time,key,note,duration,muted,connected,decay,peak:Math.sqrt(peak),weight:p.weight})
   }
   // Base the dynamic range on a typical strong pick, not one clipped hit.
   const sorted=notes.map(n=>n.peak).sort((a,b)=>a-b)
@@ -131,7 +136,7 @@ function takeIndex(key,n){
 }
 export function bassTrack(frames,rate,notes,samples){
   const row=new Float32Array(frames),strikes=new Map()
-  for(const {key,time,duration,velocity,muted,connected} of notes){
+  for(const {key,time,duration,velocity,muted,connected,decay=.45} of notes){
     const a=Math.max(0,Math.round(time*rate)),len=Math.min(frames-a,Math.round(duration*rate))
     if(len<2)continue
     const turn=strikes.get(key)||0
@@ -139,18 +144,20 @@ export function bassTrack(frames,rate,notes,samples){
     const index=takeIndex(key,turn),x=samples.subarray(index*48000,(index+1)*48000)
     const speed=24000/rate*2**((100*(key-index-28)-cents[index])/1200)
     const width=end-joins[index],drop=Math.min(.9,ratios[index])
-    const attack=Math.max(1,rate*(.0008+.002*Math.max(0,1-velocity)))
-    const release=Math.min(len*(connected?.15:.29),rate*(connected?.014:muted?.024:.062))
-    // Keep the real pluck and the low register. Parallel midrange drive
-    // carries string detail to smaller speakers.
+    const attack=Math.max(1,rate*(.00065+.0019*Math.max(0,1-velocity)))
+    const release=Math.min(len*(connected?.14:.26),rate*(connected?.012:muted?.022:.066))
+    // The recorded RBX already has a driven mid band. Emphasize the real
+    // fundamental of the low strings rather than distorting the lows again.
     const brightness=Math.min(1,Math.max(0,(velocity-.48)*1.9))
-    const air=new Filter(rate,'lp',(muted?1950:3100)+brightness*2800)
-    const rumble=new Filter(rate,'hp',20),body=new Filter(rate,'lp',165)
-    const pick=new Filter(rate,'peak',1020,.92,1.2+brightness*1.7)
-    const presence=new Filter(rate,'hp',180),cab=new Filter(rate,'lp',3200)
-    const gain=.636*velocity*(turn%2?.977:1)
-    const roll=Math.exp(-1/(rate*(muted?.046:.085)))
-    const damp=muted?Math.exp(-1/(rate*.32)):1
+    const air=new Filter(rate,'lp',(muted?2050:3350)+brightness*2900)
+    const rumble=new Filter(rate,'hp',Math.min(20,.54*hz(key)),.72)
+    const root=new Filter(rate,'peak',hz(key),1.28,Math.max(.1,Math.min(3.5,(39-key)*.26)))
+    const hollow=new Filter(rate,'peak',790,1.07,-1.55)
+    const pick=new Filter(rate,'peak',1520,.92,.6+brightness*.93)
+    const presence=new Filter(rate,'hp',340),cab=new Filter(rate,'lp',3450)
+    const gain=.656*velocity*(turn%2?.983:1)
+    const roll=Math.exp(-1/(rate*(muted?.021:.039)))
+    const damp=muted?Math.exp(-1/(rate*(.19+.31*decay))):1
     let transient=1,level=1,cursor=0,sustain=1
     for(let j=0;j<len;j++,cursor+=speed){
       if(cursor>=end){cursor-=width;sustain*=drop}
@@ -160,11 +167,12 @@ export function bassTrack(frames,rate,notes,samples){
         y+=w*(drop*sample(x,cursor-width)-y)
       }
       y=rumble.tick(y*sustain)
-      const low=body.tick(y),high=air.tick(pick.tick(y-low))
-      const touch=.84+.13*brightness+transient*(.13+.21*brightness)
-      const natural=low+touch*high
-      const edge=cab.tick(presence.tick(Math.tanh(2.3*natural)))
-      const signal=.94*natural+.073*edge
+      const natural=air.tick(pick.tick(hollow.tick(root.tick(y))))
+      // The attack path is filtered before the soft knee. Keep the body
+      // at unity and let the wood and pick recede as the string settles.
+      const detail=presence.tick(natural)
+      const bite=cab.tick(Math.tanh(2.6*detail))
+      const signal=natural+(.017+.063*brightness*transient)*bite
       const point=Math.min(1,j/attack,(len-1-j)/release)
       row[a+j]+=signal*gain*level*point*point*(3-2*point)
       transient*=roll

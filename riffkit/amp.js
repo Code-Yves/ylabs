@@ -103,7 +103,7 @@ class Studio {
     this.dc=new Filter(rate,'hp',64,.72)
     this.low=new Filter(rate,'peak',r.hz,1.12,2.95)
     this.mud=new Filter(rate,'peak',316,1.28,tight?-2.6:-1.45)
-    this.mid=new Filter(rate,'peak',r.mid,.84,-1.8)
+    this.mid=new Filter(rate,'peak',r.mid,.88,tight?-1.65:-1.12)
     this.attack=new Filter(rate,'peak',tight?1840:1590,.93,tight?3.05:1.25)
     this.edge=new Filter(rate,'peak',3030,1.23,r.bright)
     this.smooth=new Filter(rate,'peak',4210,3.19,-2.78)
@@ -115,7 +115,9 @@ class Studio {
     this.fizz=new Resonance(rate,tight?5230:4860,2.15,.00021,.44,.005,.070)
     this.bodyControl=new Resonance(rate,166,1.48,.005,.42,.009,.065)
     this.edgeControl=new Resonance(rate,3240,1.84,.0038,.31,.003,.048)
-    this.throat=new Filter(rate,'peak',858,.97,1.05)
+    // Keep the cabinet's low mids while rounding the narrow upper-mid
+    // ridge that otherwise builds up when the guitars are stacked.
+    this.throat=new Filter(rate,'peak',id==='industrial'?1060:1180,1.82,tight?-.58:-1.13)
     this.k=1-Math.exp(-2*Math.PI*440/rate)
     this.up=coef(.00025,rate);this.down=coef(.014,rate)
     this.follow=coef(.0027,rate);this.release=coef(.112,rate)
@@ -291,12 +293,12 @@ class CleanElectric {
     this.cut=new Filter(rate,'hp',48,.75)
     this.low=new Filter(rate,'band',145,.85)
     this.wood=new Filter(rate,'peak',202,1.16,1.32)
-    this.mid=new Filter(rate,'peak',565,.83,-2.75)
+    this.mid=new Filter(rate,'peak',523,.92,-2.18)
     this.box=new Filter(rate,'peak',988,1.9,-1.05)
-    this.bell=new Filter(rate,'peak',1780,1.03,1.48)
+    this.bell=new Filter(rate,'peak',1920,1.03,1.16)
     this.presence=new Filter(rate,'band',3070,.86)
     this.glass=new Filter(rate,'peak',3910,2.43,-2.48)
-    this.cone=new Filter(rate,'lp',5890,.78)
+    this.cone=new Filter(rate,'lp',6410,.74)
     this.top=new Filter(rate,'lp',10200,.7)
     this.rear=new Filter(rate,'band',241,.69)
     this.delay=new Float32Array(Math.max(1,Math.round(.00136*rate)));this.i=0
@@ -319,7 +321,7 @@ class CleanElectric {
     const back=this.delay[this.i]
     this.delay[this.i]=this.rear.tick(x)
     if(++this.i===this.delay.length)this.i=0
-    const y=this.top.tick(.84*this.cone.tick(this.glass.tick(voice))+.16*di-.135*back)
+    const y=this.top.tick(.82*this.cone.tick(this.glass.tick(voice))+.18*di-.109*back)
     this.lows+=this.sense*(y-this.lows)
     const p=(y-.38*this.lows)**2
     this.power+=(p-this.power)*(p>this.power?this.rise:this.release)

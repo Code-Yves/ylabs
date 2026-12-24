@@ -1,7 +1,7 @@
 import {Reverb} from './effects.js?v=25'
 import {ampDefault} from './compression.js'
-import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=26'
-import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=25'
+import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=28'
+import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=28'
 
 // New leads are saved dry. Older projects have a printed amp tone, which
 // remains available as the original source when effects are changed.
@@ -111,7 +111,7 @@ function background(input,progress){
       try{resolve(processGuitars(input))}catch(error){reject(error)}
     }
     try{
-      worker=new Worker(new URL('tone-worker.js?v=26',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('tone-worker.js?v=28',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(typeof data==='number'){progress?.(data);return}
         worker.terminate();resolve(data)

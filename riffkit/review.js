@@ -1,5 +1,5 @@
-import {letter,includedRiffs,toggleRiff} from './song.js?v=27'
-import {reamp} from './reamp.js?v=26'
+import {letter,includedRiffs,toggleRiff} from './song.js?v=28'
+import {reamp} from './reamp.js?v=28'
 
 export const tints=['#ff774e','#ebc75e','#86d4af','#d2a3eb','#ed8e9c','#9ebdfb']
 let player=null,revision=0,resetButton=null

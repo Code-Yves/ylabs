@@ -1,6 +1,6 @@
 import {Filter} from './filters.js'
 
-// A short, damped stereo room. Feed only snare and tom samples into it.
+// A short, damped stereo room. Feed snare, toms and the mounted bell into it.
 // Separate delay lengths diffuse the reflections without smearing hats or feet.
 class Reflection {
   constructor(rate,ms,decay=490){
@@ -75,7 +75,7 @@ export class ShellEQ {
   constructor(rate,kick,tom,tone,soft){
     const arena=tone==='arena',thrash=tone==='thrash',doom=tone==='doom'
     if(kick){
-      this.body=new Filter(rate,'peak',arena?49:63,.82,arena||doom?-1.6:-.85)
+      this.body=new Filter(rate,'peak',arena?49:63,.82,arena||doom?-1.35:-.45)
       this.box=new Filter(rate,'peak',265,1.15,-2.7)
       this.attack=new Filter(rate,'peak',3340,1.04,(arena?1.3:doom?2.3:3.35)+(soft?.8:0))
     }else{

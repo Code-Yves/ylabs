@@ -21,8 +21,8 @@ export function studioDouble(left,rate,voice,clean=false){
   const low=new Filter(rate,'lp',139),back=new Filter(rate,'lp',139)
   for(let i=0;i<left.length;i++)right[i]=low.tick(left[i])
   for(let i=right.length-1;i>=0;i--)right[i]=back.tick(right[i])
-  const mid=new Filter(rate,'peak',930,.9,1.45),top=new Filter(rate,'lp',6900)
-  const presence=new Filter(rate,'peak',2670,1.22,-1.25)
+  const mid=new Filter(rate,'peak',clean?1780:675,1.05,clean?.68:1.06),top=new Filter(rate,'lp',clean?8650:7460)
+  const presence=new Filter(rate,'peak',clean?4140:2670,1.22,clean?-.75:-1.25)
   const delay=rate*(voice==='tight'?.0075:voice==='wide'?.017:.0132),phase=2*Math.PI/rate
   let pos=0,inc=0
   const history=new Float32Array(Math.ceil(rate*.022)+3)
@@ -34,7 +34,14 @@ export function studioDouble(left,rate,voice,clean=false){
     }
     history[i%history.length]=left[i]-right[i]
     const index=i-(pos+=inc),j=Math.floor(index),frac=index-j
-    const high=j<0?0:history[j%history.length]*(1-frac)+history[(j+1)%history.length]*frac
+    // Cubic interpolation avoids a moving treble dip as the fractional
+    // delay drifts. It only reads past samples on the second channel.
+    let high=0
+    if(j>=0){
+      const n=history.length,a=j?history[(j-1)%n]:0,b=history[j%n]
+      const c=history[(j+1)%n],d=history[(j+2)%n]
+      high=b+.5*frac*(c-a+frac*(2*a-5*b+4*c-d+frac*(3*(b-c)+d-a)))
+    }
     const x=top.tick(mid.tick(presence.tick(high)))
     right[i]=clip(right[i]+(clean?x:Math.tanh(1.12*x))*Math.min(1,(left.length-i)/(.009*rate)),-.94,.94)
   }
@@ -90,7 +97,10 @@ export function shapeGuitar(row,rate,right,amount=1){
   const edge=new Filter(rate,'peak',right?2180:2120,right?1.27:1.30,right?-1.85:-1.65)
   const mid=new Filter(rate,'peak',670,.84,1.24)
   const mud=new Filter(rate,'peak',252,1.09,right?-1.75:-1.25)
-  const bite=new Filter(rate,'band',3250,1.48)
+  const bite=new Filter(rate,'band',3390,1.48)
+  const resonance=new Filter(rate,'band',right?1090:1190,2.4)
+  const settle=coef(rate,.019),relax=coef(rate,.093)
+  let ring=0,bodyPower=0
   const up=coef(rate,.006),down=coef(rate,.065)
   let input=0,output=0,peak=0,power=0
   for(let i=0;i<row.length;i++){
@@ -99,7 +109,13 @@ export function shapeGuitar(row,rate,right,amount=1){
     const bodyTone=mid.tick(mud.tick(v)),band=bite.tick(bodyTone),p=band*band
     power+=(p-power)*(p>power?up:down)
     const excess=Math.max(0,power-.0028)
-    const y=bodyTone-.26*band*excess/(excess+.0028)
+    // A narrow sustained vowel-like cabinet resonance can cover the
+    // second guitar. Leave broadband chords and initial picks alone.
+    const centre=resonance.tick(bodyTone)
+    ring+=(centre*centre-ring)*(centre*centre>ring?settle:relax)
+    bodyPower+=(bodyTone*bodyTone-bodyPower)*(bodyTone*bodyTone>bodyPower?up:relax)
+    const mask=Math.max(0,ring-.235*bodyPower-.00038)
+    const y=bodyTone-.27*band*excess/(excess+.0028)-.27*centre*mask/(ring+.0009)
     input+=x*x;output+=y*y
     peak=Math.max(peak,Math.abs(y))
     row[i]=y
@@ -113,25 +129,36 @@ export function shapeGuitar(row,rate,right,amount=1){
 // Use a forward/backward crossover so the lows recombine without a delay.
 export function finishBass(raw,rate,clean=false){
   const full=new Float32Array(raw.length),low=new Float32Array(raw.length)
-  const removeDC=new Filter(rate,'hp',27)
+  const removeDC=new Filter(rate,'hp',22,.71)
   const cross=new Filter(rate,'lp',142)
-  const preHP=new Filter(rate,'hp',146),preLP=new Filter(rate,'lp',2250)
+  const preHP=new Filter(rate,'hp',195),preLP=new Filter(rate,'lp',2450)
   const postHP=new Filter(rate,'hp',285),postLP=new Filter(rate,'lp',3900)
-  const grit=new Filter(rate,'peak',890,.88,3.1)
+  const grit=new Filter(rate,'peak',1280,.91,1.3)
   for(let i=0;i<raw.length;i++){
     full[i]=removeDC.tick(raw[i])
     low[i]=cross.tick(full[i])
   }
   const back=new Filter(rate,'lp',142)
   for(let i=low.length-1;i>=0;i--)low[i]=back.tick(low[i])
-  const attack=coef(rate,.010),release=coef(rate,.082)
-  const drive=clean?6.5:15
-  let env=0,energy=0,reduced=0,top=0,wet=0,last=0
+  // An RMS detector over the fundamental ignores the pick. Smooth the
+  // gain separately to avoid modulating every cycle of a low D.
+  const follow=coef(rate,.018),open=coef(rate,.011),relax=coef(rate,.115)
+  const drive=clean?4.8:9.5
+  let env=0,energy=0,reduced=0,top=0,wet=0,last=0,gain=1
+  // Store the low gain separately at 1 ms resolution. The unchanged
+  // source band is needed to subtract it precisely from the dry DI.
+  const step=Math.max(1,Math.round(rate*.001))
+  const gains=new Float32Array(Math.ceil(raw.length/step))
   for(let i=0;i<raw.length;i++){
-    const x=low[i],a=Math.abs(x)
-    env+=(a-env)*(a>env?attack:release)
-    const compressed=env>.147?x*(.147/env)**(2/3):x
-    energy+=x*x;reduced+=compressed*compressed
+    const x=low[i]
+    env+=(x*x-env)*follow
+    if(i%step===0){
+      const target=env>.015?Math.max(.61,(.015/env)**.31):1
+      gains[i/step]=target
+    }
+    const target=gains[Math.floor(i/step)]
+    gain+=(target-gain)*(target<gain?open:relax)
+    energy+=x*x;reduced+=x*x*gain*gain
     const h=full[i]-x
     const v=drive*preLP.tick(preHP.tick(h))
     const over=.5*(Math.tanh(.5*(last+v))+Math.tanh(v))
@@ -140,21 +167,20 @@ export function finishBass(raw,rate,clean=false){
     top+=h*h;wet+=y*y
     full[i]=y
   }
-  const makeup=Math.min(1.6,Math.sqrt(energy/(reduced+1e-12)))
-  const mix=Math.min(.20,(clean?.29:.68)*Math.sqrt(top/(wet+1e-12)))
-  // A quiet, filtered second harmonic of the bass fundamental helps the
-  // pitch carry on small speakers. Keep the original deep band centred.
+  const makeup=Math.min(1.42,Math.sqrt(energy/(reduced+1e-12)))
+  const mix=Math.min(.17,(clean?.20:.44)*Math.sqrt(top/(wet+1e-12)))
+  // A quiet, filtered second harmonic carries the bass on smaller speakers.
   const harmonicHP=new Filter(rate,'hp',67),harmonicLP=new Filter(rate,'lp',234)
-  const gloss=clean?.19:.29
-  const second=new Filter(rate,'hp',27),mud=new Filter(rate,'peak',235,1.4,-1.2)
+  const gloss=clean?.29:.52
+  const second=new Filter(rate,'hp',22,.71),mud=new Filter(rate,'peak',265,1.1,-1.25)
   // Reuse the measured gain for the full performance.
-  env=0
+  gain=1
   for(let i=0;i<raw.length;i++){
-    const x=second.tick(raw[i]),original=low[i],a=Math.abs(original)
-    env+=(a-env)*(a>env?attack:release)
-    low[i]=makeup*(env>.147?original*(.147/env)**(2/3):original)
+    const x=second.tick(raw[i]),original=low[i],target=gains[Math.floor(i/step)]
+    gain+=(target-gain)*(target<gain?open:relax)
+    low[i]=original*gain*makeup
     const octave=harmonicLP.tick(harmonicHP.tick(low[i]*low[i]))
-    full[i]=mud.tick(low[i]+gloss*octave+(clean?.98:.91)*(x-original)+mix*full[i])
+    full[i]=mud.tick(low[i]+gloss*octave+(clean?.98:.94)*(x-original)+mix*full[i])
   }
   return {full,low}
 }

@@ -1,6 +1,6 @@
 import {clamp,analyze} from './pulse.js?v=22'
-import {headroom} from './master.js?v=25'
-import {session,latencyTarget} from './capture.js?v=26'
+import {headroom} from './master.js?v=28'
+import {session,latencyTarget} from './capture.js?v=28'
 export function inspect(track,rate){
   return new Promise((resolve,reject)=>{
     let worker
@@ -13,7 +13,7 @@ export function inspect(track,rate){
     } catch {fallback()}
   })
 }
-export {guitarTone} from './amp.js?v=26'
+export {guitarTone} from './amp.js?v=28'
 export function mono(buffer) {
   const l=buffer.getChannelData(0)
   if(buffer.numberOfChannels===1)return l.slice()

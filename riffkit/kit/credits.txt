@@ -73,3 +73,7 @@ Soldano SLO100/AMP-SLO1-3.nam
 Neural Amp Modeler technology by Steven Atkinson and contributors (MIT).
 https://github.com/sdatkinson/NeuralAmpModelerCore
 See amp-license.txt in this directory for license notices.
+
+Mounted cowbell
+Five isolated strikes generated with Sound for RiffKit. The samples
+are trimmed, equalized and level matched at 32 kHz in bell-samples.js.

@@ -1,5 +1,6 @@
+import {strikes} from './bell-samples.js?v=28'
 import {Filter} from './filters.js'
-import {drumRoom,ShellEQ} from './drum-room.js?v=25'
+import {drumRoom,ShellEQ} from './drum-room.js?v=28'
 import {clamp} from './pulse.js?v=22'
 export const styles=['Heavy metal','Thrash','Groove','Metalcore','Doom','Death metal']
 // k is a family of kick motifs, in sixteenths. Double is the extra foot
@@ -260,16 +261,15 @@ function voice(ev,seq,arena,extra){
 
 // A linked parallel compressor adds some of the decay back under the
 // dry hits, while the original room mics preserve placement.
-function bus(L,R,rate,arena,extra,studio){
+function bus(L,R,rate,arena,extra,studio,pre){
   // High-pass only the detector. A run of low kicks should not make
   // the cymbals and stereo room audibly pump.
   let env=0,low=0
   const blend=clamp(Number(studio)||0,0,1)
   const centre=blend?new Filter(rate,'peak',328,.87,-1.55*blend):null
-  const snap=blend?new Filter(rate,'peak',3470,1.05,1.21*blend):null
+  const snap=blend?new Filter(rate,'peak',3260,1.05,.78*blend):null
   const sideBass=blend?new Filter(rate,'hp',145,.71):null
   const sense=1-Math.exp(-2*Math.PI*98/rate)
-  const peakGuard=x=>Math.abs(x)<.72?x:Math.sign(x)*(.72+.21*Math.tanh((Math.abs(x)-.72)/.21))
   const attack=1-Math.exp(-1/(rate*(.0046+.0021*blend))),release=1-Math.exp(-1/(rate*(arena?.118:.077)))
   const width=extra?.room??(arena?1.13:1.02)
   // Only turn the brass down when repeated strikes build up. One slow
@@ -294,11 +294,46 @@ function bus(L,R,rate,arena,extra,studio){
     glare+=(heat-glare)*(heat>glare?rise:fall)
     const excess=Math.max(0,glare-.00145)
     const soften=(.29+.065*blend)*excess/(excess+.002)
-    const outL=gain*(a-soften*hi),outR=gain*(b-soften*hj)
-    const crest=Math.max(Math.abs(outL),Math.abs(outR))
-    const linked=crest>.72?peakGuard(crest)/crest:1
-    L[i]=linked*outL
-    R[i]=linked*outR
+    L[i]=gain*(a-soften*hi)
+    R[i]=gain*(b-soften*hj)
+  }
+  drumCrests(L,R,rate,pre)
+}
+// Look ahead in the rendered samples, without delaying the beat. A short
+// common gain ramp protects the kick and snare before the safety knee.
+// Keeping the detector at half-millisecond resolution is inexpensive even
+// for a three-minute phone render. Overlapping hits share one envelope.
+function drumCrests(left,right,rate,loopStart){
+  const step=Math.max(1,Math.round(.0005*rate))
+  const n=Math.ceil(left.length/step),limit=new Float32Array(n)
+  const recover=1-Math.exp(-step/(rate*.016))
+  let gain=1
+  for(let j=0;j<n;j++){
+    let peak=0
+    const end=Math.min(left.length,(j+1)*step)
+    for(let i=j*step;i<end;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]))
+    // Leave normal hits at unity. Keep some soft rounding on heavy accents.
+    const target=peak<=.81?1:Math.max(.53,(.81/peak)**.72)
+    gain=target<gain?target:gain+recover*(target-gain)
+    limit[j]=gain
+  }
+  // Let the final room samples of a looping phrase see the first kick.
+  let ahead=loopStart?limit[Math.floor(loopStart/step)]:1
+  for(let j=n-1;j>=0;j--){
+    ahead=limit[j]=Math.min(limit[j],ahead+.086)
+  }
+  let prev=limit[0]
+  for(let j=0;j<n;j++){
+    const end=Math.min(left.length,(j+1)*step)
+    const next=Math.min(limit[j],limit[j+1]??1),delta=(next-prev)/step
+    for(let i=j*step;i<end;i++){
+      const l=left[i]*prev,r=right[i]*prev
+      const crest=Math.max(Math.abs(l),Math.abs(r))
+      const safety=crest<=.75?1:(.75+.18*Math.tanh((crest-.75)/.18))/crest
+      left[i]=l*safety;right[i]=r*safety
+      prev+=delta
+    }
+    prev=next
   }
 }
 function interpolate(data,q,u){
@@ -312,53 +347,42 @@ function nextGap(events,i,match,period){
   if(period)for(let n=0;n<=i;n++)if(match.test(events[n].name))return period+events[n].time-events[i].time
   return Infinity
 }
-// A struck cowbell has two strong mouth resonances, quieter beating
-// side walls, and a much shorter woody contact at the stick. Precompute
-// alternating strikes. The shell pitch stays the same across drum kits.
-let bells
-function bellStrike(rate,variant){
-  const wave=new Float32Array(Math.ceil(rate*.53))
-  const mouth=[1,.91,1.03,.96][variant],hit=[.92,1.12,1.04,.86][variant]
-  const shift=[1,1.002,.999,.997][variant]
-  const modes=[
-    [538,.52*mouth,.098],[545,.11,.066],[799,.45,.084],[811,.15*hit,.063],
-    [1061,.115,.047],[1436,.105*mouth,.051],[1748,.16,.035],[2131,.116*hit,.027],
-    [2766,.105,.019],[3328,.094*hit,.014],[4180,.071,.011],[5733,.05,.009]
-  ]
-  const tau=2*Math.PI
-  // The steel relaxes after the initial flex. Higher modes lose energy first.
-  for(const [hz,amp,decay] of modes){
-    if(hz>rate*.45)continue
-    const step=tau*hz*shift/rate,loss=Math.exp(-1/(decay*rate))
-    let phase=.11*variant*hz/1000,level=amp,bend=.023*hit
-    const relax=Math.exp(-1/(rate*.004))
-    for(let i=0;i<wave.length&&level>1e-5;i++){
-      wave[i]+=level*Math.sin(phase)
-      phase+=step*(1+bend);bend*=relax;level*=loss
-    }
-  }
-  let seed=3217+variant*473,low=0,high=0,body=0
-  for(let i=0;i<wave.length;i++){
-    const t=i/rate
-    const noise=(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1
-    high+=(1-Math.exp(-tau*7200/rate))*(noise-high)
-    low+=(1-Math.exp(-tau*1600/rate))*(high-low)
-    const stick=hit*((high-low)*.55*Math.exp(-t*303)+.22*Math.sin(tau*1080*t)*Math.exp(-t*430))
-    const hitBody=(wave[i]+stick)*Math.min(1,t*4500)
-    body+=.18*(hitBody-body)
-    wave[i]=(.82*hitBody+.18*body)/(1+.29*Math.abs(hitBody))*Math.min(1,(wave.length-i)/(.027*rate))
-  }
-  return wave
+// Keep the bell centred near the snare, with the same overhead return.
+// Decode only on first use, including in the independent preview workers.
+let bellData
+function unpackBell(){
+  const bytes=atob(strikes)
+  const data=new Int16Array(bytes.length/2)
+  for(let i=0;i<data.length;i++)data[i]=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8)
+  return data
 }
-function strikeBell(L,R,room,start,rate,event,wrap,index){
-  if(bells?.rate!==rate)bells={rate,rows:[]}
-  const n=index%4,wave=bells.rows[n]??=bellStrike(rate,n)
-  const level=event.level*.264
-  for(let j=0,k=start;j<wave.length;j++,k++){
+const accents=[0,2,4,1,3],taps=[1,3,2,0,4]
+function strikeBell(L,R,room,start,rate,event,wrap,seq,gap){
+  const bank=bellData??=unpackBell()
+  const soft=event.level<.715,list=soft?taps:accents
+  const lane=soft?'top':'lip'
+  let variant=list[seq[lane]++%5]
+  if(variant===seq.last)variant=list[seq[lane]++%5]
+  seq.last=variant
+  const base=variant*12000
+  // One mounted shell. The five attacks provide the variation, with
+  // only a few cents of pitch drift. Quieter touches ring less brightly.
+  const speed=32000/rate*.91*(1+clamp((event.pitch??1)-1,-.02,.02)*.19)
+  const level=.46*event.level/32768
+  const edge=1-Math.exp(-2*Math.PI*(soft?4250:8100)/rate)
+  const decay=Math.exp(-1/((soft?.40:1.10)*rate))
+  const next=Math.round(gap*rate),choke=Math.exp(-1/(.021*rate))
+  let smooth=0,gain=level
+  for(let j=0,k=start;j*speed<11998;j++,k++){
     if(k>=L.length){if(wrap<0)break;k=wrap}
-    const v=wave[j]*level
-    L[k]+=v*.88;R[k]+=v
-    if(room)room[k]+=v*.48
+    const pos=j*speed,i=Math.floor(pos),u=pos-i,q=base+i
+    const a=bank[i?q-1:q],b=bank[q],c=bank[q+1],d=bank[q+2]
+    const tap=b+.5*u*(c-a+u*(2*a-5*b+4*c-d+u*(3*(b-c)+d-a)))
+    smooth+=edge*(tap-smooth)
+    const v=smooth*gain
+    L[k]+=.89*v;R[k]+=v
+    if(room)room[k]+=.56*v
+    gain*=j>=next?choke:decay
   }
 }
 export function render(events,length,sampleRate,[layout,data],tone='metal',studioMix=false,loop=false,controls={}){
@@ -372,12 +396,13 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
   // 50 is neutral. A short transient envelope changes attack relative to
   // sustain on the shells, preserving all the cymbal and hit timings.
   const punch=clamp(((controls.drumPunch??50)-50)/50,-1,1)
-  let lastCymbal=-Infinity,bellIndex=0
+  const bell={top:0,lip:0,last:-1}
+  let lastCymbal=-Infinity
   for(let i=0;i<events.length;i++){
     const ev=events[i],start=Math.round(ev.time*sampleRate)
     if(start>=frames)break
     if(ev.name==='cowbell'){
-      strikeBell(L,R,room,start+pre,sampleRate,ev,loop?pre:-1,bellIndex++)
+      strikeBell(L,R,room,start+pre,sampleRate,ev,loop?pre:-1,bell,nextGap(events,i,/^cowbell$/,period))
       continue
     }
     const {name,pitch,level}=voice(ev,seq,arena,extra)
@@ -439,8 +464,8 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
         bass+=hp*(mid-bass)
         body+=lp*(mid-body)
         top+=air*(mid-top)
-        const weight=kick?(arena?.86:.81)+.19*snap:snare?.95+.12*snap:.97+.08*snap
-        const crack=kick?.32+.52*snap:snare?.15+.42*snap:.12+.19*snap
+        const weight=kick?(arena?.88:.84)+.16*snap:snare?.96+.09*snap:.97+.08*snap
+        const crack=kick?.24+.38*snap:snare?.13+.34*snap:.12+.19*snap
         add=(weight-1)*mid-weight*bass+crack*(top-body)
         add=mic.tick(mid+add)-mid
         if(kick){
@@ -462,7 +487,7 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
   // lead-in from the previous bar. Nothing sums above the bus ceiling.
   if(loop)for(const row of [L,R,room])row?.copyWithin(0,frames,frames+pre)
   if(room)drumRoom(L,R,room,sampleRate,tone,studioMix,controls.drumReverb)
-  if(music)bus(L,R,sampleRate,arena,extra,studioMix)
+  if(music)bus(L,R,sampleRate,arena,extra,studioMix,pre)
   if(loop)return [L.subarray(pre),R.subarray(pre)]
   const fade=Math.round(sampleRate*.025)
   for(let i=0;i<fade&&i<frames;i++){L[frames-1-i]*=i/fade;R[frames-1-i]*=i/fade}

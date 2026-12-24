@@ -1,4 +1,4 @@
-import {drumLoop} from './practice.js?v=27'
+import {drumLoop} from './practice.js?v=28'
 
 let kit
 self.onmessage=({data})=>{
