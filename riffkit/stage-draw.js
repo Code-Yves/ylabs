@@ -1,0 +1,203 @@
+import {pitchName,mod} from './stage-chart.js?v=29'
+const C=['#ff8158','#ffcb62','#79e1b5','#76c8ff','#ba9cfa','#fa96b9']
+const orange='#ff6a32',cream='#fff2d3'
+
+// Each view is a different projection of exactly the same beat coordinate.
+// Cache the stationary strings and rails at display resolution.
+export class Board{
+  constructor(canvas){
+    this.canvas=canvas;this.base=document.createElement('canvas')
+    this.ctx=canvas.getContext('2d');this.static=this.base.getContext('2d')
+  }
+  resize(tab,tuning){
+    const box=this.canvas.getBoundingClientRect()
+    this.w=box.width;this.h=box.height;this.tab=tab
+    this.focus=document.body.classList.contains("focusMode")
+    if(!this.w||!this.h)return
+    const w=this.w,h=this.h
+    this.scale=Math.min(1.68,w/1440,h/508)
+    this.pixel=Math.min(devicePixelRatio||1,2,Math.sqrt(4900000/(w*h)))
+    this.labels=tuning.map(pitchName)
+    if(this.labels[5]===this.labels[0]||this.labels[5]==='E')this.labels[5]=this.labels[5].toLowerCase()
+    for(const ctx of [this.ctx,this.static]){
+      ctx.canvas.width=Math.round(w*this.pixel)
+      ctx.canvas.height=Math.round(h*this.pixel)
+      ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
+      ctx.textAlign='center';ctx.textBaseline='middle'
+    }
+    this.g=this.static
+    if(tab)this.table();else this.stage()
+    this.g=this.ctx
+  }
+  line(x,y,u,v,col,weight=1){
+    const g=this.g
+    g.strokeStyle=col;g.lineWidth=weight;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
+  }
+  rect(x,y,w,h,r,c,b,l=1){
+    const g=this.g
+    g.beginPath()
+    if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)
+    if(c){g.fillStyle=c;g.fill()}
+    if(b){g.strokeStyle=b;g.lineWidth=l;g.stroke()}
+  }
+  fill(points,c){
+    const g=this.g;g.fillStyle=c;g.beginPath()
+    for(const [x,y] of points)g.lineTo(x,y)
+    g.closePath();g.fill()
+  }
+  text(s,x,y,size,c){
+    const g=this.g
+    g.font='700 '+size+'px Space, DM, sans-serif'
+    g.fillStyle=c;g.fillText(s,x,y)
+  }
+  glow(x,y,w,h,c){
+    const g=this.g;g.save();g.translate(x,y);g.scale(w,h)
+    const r=g.createRadialGradient(0,0,0,0,0,1)
+    r.addColorStop(0,c);r.addColorStop(1,c.slice(0,7)+'00')
+    g.fillStyle=r;g.fillRect(-1,-1,2,2);g.restore()
+  }
+  // A fixed vanishing point keeps the active note over its string at
+  // every aspect ratio, including tall MacBook and ultrawide displays.
+  lane(s,y){return this.w*(.5+(s-2.5)*(.042+.080*y/this.h))}
+  level(offset){return this.h*(.785-.51*offset/(1+.30*offset))}
+  stage(){
+    const {w,h,g,scale:k}=this
+    this.hit=this.level(0)
+    const lane=(s,y)=>this.lane(s,y)
+    const path=(a,b,y=0,end=h)=>[[lane(a,y),y],[lane(b,y),y],[lane(b,end),end],[lane(a,end),end]]
+    const ramp=g.createLinearGradient(0,0,0,h)
+    ramp.addColorStop(0,'#100e0d');ramp.addColorStop(.69,'#211c1a');ramp.addColorStop(1,'#0b0a0a')
+    this.fill(path(-.5,5.5),ramp)
+    for(let s=0;s<6;s++){
+      this.fill(path(s-.5,s+.5),s%2?'#ffffff05':'#0000001c')
+      if(s<5)this.line(lane(s+.5,0),0,lane(s+.5,h),h,'#84736246',1.4*k)
+    }
+    this.fill(path(-.5,5.5,this.hit),'#0a0909ed')
+    for(const n of [-.5,5.5]){
+      const sign=n<0?-1:1
+      for(const [offset,c,b] of [[5,'#0c0b0a',13],[5,'#9d897c',2.4],[2,'#231c17',3],[0,orange,2]]){
+        this.line(lane(n,0)+sign*offset*k,0,lane(n,h)+sign*offset*k,h,c,b*k)
+      }
+    }
+    for(let s=0;s<6;s++){
+      const thickness=3.5-s*.48,x=lane(s,this.hit)
+      for(const [col,weight] of [['#050504',thickness+3],['#afa89a99',thickness],['#ece4dcb0',.7]])
+        this.line(lane(s,0),0,x,this.hit,col,weight*k)
+      this.line(lane(s,this.hit-53*k),this.hit-53*k,x,this.hit,C[s],1.8*k)
+      this.text(this.labels[s],x,this.hit+(h-this.hit)*(this.focus?.34:.64),31*k,C[s])
+    }
+    this.glow(w*.5,this.hit,w*.36,h*.071,'#ff692772')
+    const a=lane(-.5,this.hit),b=lane(5.5,this.hit)
+    this.line(a,this.hit,b,this.hit,'#ff540abe',9*k)
+    this.line(a,this.hit,b,this.hit,cream,3.2*k)
+    for(let i=0;i<6;i++){
+      const x=lane(i,this.hit)
+      this.rect(x-37*k,this.hit-13*k,74*k,26*k,13*k,'#161413',C[i],2*k)
+      this.rect(x-25*k,this.hit-2*k,50*k,4*k,2*k,C[i])
+    }
+  }
+  table(){
+    const {w,h,scale:k}=this
+    const x=.137*w,y=.077*h
+    this.hit=.323*w
+    this.dx=.145*w
+    this.rect(x-8*k,y-8*k,w-x*2+16*k,h-2*y+16*k,24*k,'#0c0b0b','#55483f',1.4)
+    this.rect(x,y,w-2*x,h-2*y,18*k,'#171514','#343231',1.4)
+    for(let i=0;i<6;i++){
+      const row=this.row(i),weight=(3.6-i*.49)*k
+      this.rect(x+.05*w,row-h*.045,.666*w,h*.09,0,C[i]+'08')
+      this.line(x+.05*w,row+1.5,w-x-12*k,row+1.5,'#060605',weight+2)
+      this.line(x+.05*w,row,w-x-12*k,row,'#a09994',weight)
+      this.text(this.labels[i],x+w*.024,row,k*30,C[i])
+    }
+    this.rect(.187*w,y+30*k,this.hit-.187*w,h-2*y-60*k,0,'#08080760')
+    this.line(.182*w,y+25*k,.182*w,h-y-25*k,'#595452',1.6)
+    const grad=this.g.createLinearGradient(this.hit-70*k,0,this.hit+70*k,0)
+    grad.addColorStop(0,'#ff6a2f00');grad.addColorStop(.5,'#ff6a2f4d');grad.addColorStop(1,'#ff6a2f00')
+    this.rect(this.hit-k*70,y,140*k,h-2*y,0,grad)
+    const t=y+.078*h
+    for(const sign of [1,-1]){
+      const top=sign===1?t:h-t
+      this.fill([[this.hit-11*k,top],[this.hit+11*k,top],[this.hit,top+sign*14*k]],orange)
+    }
+    this.line(this.hit,t+5*k,this.hit,h-t-5*k,'#ff642daa',8*k)
+    this.line(this.hit,t+5*k,this.hit,h-t-5*k,cream,3*k)
+  }
+  row(s){return this.h*(.805-.116*s)}
+  grid(beat){
+    const {h,w,tab,scale:k,dx,hit}=this
+    for(let i=Math.floor(beat*2)-2;i<=beat*2+9;i++){
+      const diff=i/2-beat
+      if(tab){
+        const x=hit+diff*dx
+        if(x<=.187*w||x>=w*.852)continue
+        this.line(x,h*.155,x,h*.845,i%2?'#fff4de1a':'#fff4de42',i%8?1.25*k:2.4*k)
+        if(!(i%2))this.text(mod(i/2,4)+1,x,.115*h,19*k,Math.abs(diff)<.18?'#ffa875':'#c3b9ae')
+      }else if(diff>0&&diff<3.1){
+        const y=this.level(diff)
+        const left=this.lane(-.5,y),right=w-left
+        this.line(left,y,right,y,i%2?'#fff6dd23':'#fff6dd49',(i%2?1.3:2.7)*k)
+        if(!(i%2))for(const x of [left,right])this.rect(x-5*k,y-5*k,10*k,10*k,5*k,'#eddfc9','#111',k)
+      }
+    }
+  }
+  tile(s,f,delta,len,muted){
+    const {g,tab,hit,scale:k}=this,c=C[s]
+    const y=tab?this.row(s):this.level(delta),x=tab?hit+this.dx*delta:this.lane(s,y)
+    const factor=tab?1:.553+.59*(y/hit)
+    const a=k*factor,active=Math.abs(delta)<.107
+    const w=(tab?51:84)*a,h=(tab?43:52)*a,r=(tab?10:13)*a
+    if(tab&&(x<=.19*this.w||x>=.85*this.w))return
+    g.save()
+    g.globalAlpha=tab?(delta<-.10?.32:1):Math.min(1,Math.max(0,y/(29*k)),Math.max(0,1+(delta+.09)*6.7))
+    if(len>.57){
+      if(tab){
+        const to=Math.min(x+(len-.11)*this.dx,this.w*.847)
+        this.rect(x,y-6*k,to-x,12*k,5*k,c+'55')
+        this.line(x,y,to,y,c,2*k)
+      }else{
+        const top=Math.max(0,this.level(delta+len-.08)),tx=this.lane(s,top)
+        this.fill([[x-a*11,y],[x+a*11,y],[tx+7*a,top],[tx-7*a,top]],c+'43')
+        this.line(x,y,tx,top,c+'bd',2*a)
+      }
+    }
+    if(active)this.glow(x,y,w*1.41,h*1.52,c+'ad')
+    this.rect(x-w/2-2*a,y-h/2,w+4*a,h+5*a,r+2*a,'#040403')
+    this.rect(x-w/2,y-h/2,w,h,r,c,active?'#fffdf3':'#100e0e',a*1.9)
+    this.rect(x-w/2+2*a,y-h/2+2*a,w-4*a,h-5*a,r-2*a,null,'#ffffff78',a)
+    if(active)this.rect(x-w/2-5*a,y-h/2-5*a,w+10*a,h+10*a,r+5*a,null,c,2.3*a)
+    this.text(f,x,y+1.4*a,a*(tab?(f>9?27:30):36),'#120e0b')
+    if(muted){
+      const mx=tab?x:x+w/2+16*a,my=tab?y-h/2-9*a:y
+      this.rect(mx-19*a,my-11*a,38*a,22*a,5*a,'#181614',c,1.3*a)
+      this.text('PM',mx,my+.45*a,15*a,c)
+    }
+    g.restore()
+  }
+  draw(segment,beat,flash){
+    const {g,w,h,tab,scale:k}=this
+    if(!g||!w||!h)return
+    g.drawImage(this.base,0,0,w,h)
+    this.grid(beat)
+    const loop=segment.beats,first=Math.max(0,Math.floor((beat-(tab?1.1:.26))/loop)),last=Math.floor((beat+(tab?4.2:3))/loop)
+    for(let cycle=last;cycle>=first;cycle--){
+      const rel=beat-loop*cycle
+      for(let i=segment.events.length-1;i>=0;i--){
+        const e=segment.events[i],delta=e.at-rel
+        if(delta<(tab?-1.05:-.255))break
+        if(delta>(tab?4.15:3))continue
+        for(const n of e.notes)this.tile(n.s,n.f,delta,e.len,e.muted)
+      }
+    }
+    if(flash){
+      const t=(performance.now()-flash.time)/525
+      if(t<1){
+        g.globalAlpha=Math.max(0,1-t*t)
+        const x=tab?this.hit:w*.5,y=h*(tab?(this.focus?.135:.045):(this.focus?.85:.926))-8*t*k
+        this.rect(x-k*78,y-18*k,156*k,36*k,12*k,'#0a0909d9')
+        this.text(flash.word,x,y+1*k,23*k,flash.ok?'#8af4ba':'#ff805a')
+        g.globalAlpha=1
+      }
+    }
+  }
+}

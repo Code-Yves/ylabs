@@ -2811,3 +2811,11 @@ window.addEventListener('pageshow',()=>requestAnimationFrame(()=>{
   applySettings()
 }))
 loadKit().then(data=>kit=data).catch(()=>{})
+
+// Hand off only the rig for this tab. No song, audio or library keys travel.
+$('openStage').addEventListener('click',()=>{
+  if(mode!=='home')return
+  const {amp,drive,depth,compression,reverb,style,beat,kitTone,drumReverb,drumPunch,double}=settings
+  try{sessionStorage.setItem('riffkit-to-stage',JSON.stringify({amp,drive,depth,compression,reverb,style,beat,kitTone,drumReverb,drumPunch,double,device:preferredDevice,input:quick?channel:null,sink:sound.ctx?.sinkId}))}catch{}
+  stopJam();closeQuick()
+})

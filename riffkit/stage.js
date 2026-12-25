@@ -1,0 +1,569 @@
+import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
+import {tones,defaultAmp} from './amp.js?v=28'
+import {styles,profiles,beatCount} from './drums.js?v=28'
+import {roomDefault} from './drum-room.js?v=28'
+import {knob} from './knobs.js?v=25'
+import {estimatedDelay} from './meters.js?v=23'
+import {outputChoices,route} from './output.js'
+import {clickBar} from './song.js?v=28'
+import {region,exercise,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
+import {Score,calibration,PickReader} from './stage-score.js?v=29'
+import {Board} from './stage-draw.js?v=29'
+import {Player} from './stage-player.js?v=29'
+
+const $=s=>document.getElementById(s)
+const icon=n=>'<svg class="icon '+(['Play','Pause','Square'].includes(n)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+n+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
+const set=(id,t)=>{if($(id).textContent!==String(t))$(id).textContent=t}
+function load(key,v,lo=0,hi=100){
+  try{const s=localStorage.getItem('riffkit-'+key);if(s!==null&&Number.isFinite(+s))return clamp(+s,lo,hi)}catch{}
+  return v
+}
+const save=(key,val)=>{try{localStorage.setItem('riffkit-'+key,String(val))}catch{}}
+let incoming={}
+try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
+const values={
+  amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
+  drums:load('rhythm-volume',66),bass:load('stage-bass',52),example:load('stage-example',53),guitar:load('guitar-volume',35),
+  ...incoming
+}
+if(!styles.includes(values.style))values.style=styles[0]
+values.drumReverb??=roomDefault(values.kitTone)
+let part=exercise(),segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
+let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=false
+let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
+let score,flash,speedWins=0,roundNo=0,painted=-1,lastControl=performance.now(),lastPos=0
+const board=new Board($('board'))
+function message(t,ms=0){
+  clearTimeout(noticeTimer)
+  $('notice').hidden=!t;set('notice',t)
+  if(ms)noticeTimer=setTimeout(()=>message(''),ms)
+}
+function warn(t,where='audioError'){
+  $(where).hidden=!t;set(where,t)
+}
+const band=new Player(text=>{message(text);transport()},error=>message(error,6000))
+const sound=band.sound
+const vol=knob('volSlot','volume','Volume',load('output-level',100),{reset:100})
+vol.oninput=()=>{sound.setOutputLevel(vol.value);save('output-level',vol.value)}
+sound.setOutputLevel(vol.value)
+function transport(){
+  const on=band.playing||band.starting
+  const label=on?'Pause':'Play'
+  if($('play').getAttribute('aria-label')!==label){
+    $('play').innerHTML=icon(label);$('play').setAttribute('aria-label',label)
+  }
+  if(!on)document.body.classList.remove('idle')
+}
+function resize(){
+  board.resize(tab,segment.tuning)
+  paint()
+}
+new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(resize)}).observe($('board'))
+document.fonts.ready.then(resize)
+function switchView(useTab){
+  tab=useTab
+  document.body.classList.toggle('inTab',tab)
+  $('stage').setAttribute('aria-pressed',!tab);$('tab').setAttribute('aria-pressed',tab)
+  resize()
+}
+$('tab').onclick=()=>switchView(true)
+$('stage').onclick=()=>switchView(false)
+function systemFull(){return document.fullscreenElement||document.webkitFullscreenElement}
+function focusMode(on){
+  document.body.classList.toggle('focusMode',on)
+  displayFull()
+  message(on?'Focus view · Use Control + Command + F for Mac full screen.':'',3500)
+}
+async function fullscreen(){
+  if(document.body.classList.contains('focusMode'))return focusMode(false)
+  try{
+    if(systemFull())await (document.exitFullscreen||document.webkitExitFullscreen).call(document)
+    else{
+      const root=document.documentElement
+      await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+    }
+  }catch{focusMode(true)}
+}
+$('full').onclick=fullscreen
+for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,displayFull)
+function displayFull(){
+  const on=systemFull()||document.body.classList.contains('focusMode')
+  $('full').title=on?'Exit full screen (F)':'Full screen (F)'
+  $('full').setAttribute('aria-label',on?'Exit full screen':'Full screen')
+  $('full').querySelector('path').setAttribute('d',on?'M9 3V9H3M15 3V9H21M3 15H9V21M15 21V15H21':'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15')
+  resize()
+}
+
+function openDialog(el,pause=true){
+  if(pause&&(band.starting||band.playing))pauseBand()
+  awake();el.showModal()
+}
+function awake(){lastControl=performance.now();document.body.classList.remove('idle')}
+document.addEventListener('pointermove',awake,{passive:true})
+document.addEventListener('pointerdown',awake,{passive:true})
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.querySelector('.close').onclick=()=>dialog.close()
+  dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return
+    const r=dialog.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()
+  })
+  dialog.addEventListener('close',()=>{awake();if(dialog.id==='settings')stopCalibration()})
+}
+
+function formatLabel(){
+  const pct=percent+'%',bpm=+((part.bpm*percent/100).toFixed(1))
+  $('speed').title=pct+' · '+bpm+' BPM'
+  set('title',part.title)
+  const tune=part.tuning[0]===38?'Drop D':'E standard'
+  set('subtitle',part.part+' · '+tune+' · '+bpm+' BPM')
+  $('part').title=part.title+' · '+part.part+' · Open a guitar part'
+}
+function speeds(){
+  $('speed').replaceChildren()
+  for(let n=50;n<=125;n+=5)if(n*part.bpm<=18000&&n*part.bpm>=4000)$('speed').add(new Option(n+'%',n))
+  percent=clamp(percent,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
+  $('speed').value=percent;formatLabel()
+}
+let renderTimer
+function prepare(){
+  clearTimeout(renderTimer)
+  const {amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}=values
+  band.prepare({segment,bpm:part.bpm*percent/100,settings:{amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}})
+}
+function adjustSpeed(goal){
+  const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
+  if(v===percent)return
+  percent=v;$('speed').value=v;formatLabel();speedWins=0;prepare()
+}
+$('speed').onchange=()=>adjustSpeed(+$('speed').value)
+function levels(){
+  band.volume('drums',values.drums/100);band.volume('bass',values.bass/100)
+  band.volume('guide',$('guide').checked?values.example/100:0)
+}
+$('guide').onchange=levels
+function monitor(){
+  if(!connected)return
+  const {amp,drive,depth,compression,reverb}=values
+  cap.listen({on:$('monitor').checked,channel,amp,volume:values.guitar/100,drive,depth,compression,reverb})
+}
+function control(group,id,label,opts={}){
+  const slot=document.createElement('div')
+  slot.id=id+'Pot';$(group).append(slot)
+  const input=knob(slot.id,id,label,values[id],opts)
+  input.oninput=()=>{
+    values[id]=+input.value
+    if(group==='levels'){
+      levels()
+      if(id==='bass'||id==='example')save('stage-'+id,values[id])
+    }
+    if(group==='tone'||id==='guitar')monitor()
+  }
+  if(group!=='levels')input.onchange=()=>{
+    clearTimeout(renderTimer);renderTimer=setTimeout(prepare,110)
+  }
+}
+for(const [name,label] of Object.entries({guitar:'Live guitar',example:'Guide',drums:'Drums',bass:'Bass'}))control('levels',name,label)
+for(const [name,label] of Object.entries({drive:'Drive',depth:'Depth',compression:'Comp',reverb:'Reverb'}))control('tone',name,label,{off:true})
+control('shell','double','Double kick',{step:5,snap:5,off:true})
+control('shell','drumPunch','Punch')
+control('shell','drumReverb','Reverb',{off:true})
+function clean(){
+  for(const id of ['drive','depth'])$(id).disabled=values.amp==='clean'
+}
+for(const t of tones)$('amp').add(new Option(t.title,t.id))
+$('amp').add(new Option('Clean electric','clean'))
+$('amp').value=values.amp
+if(!$('amp').value)$('amp').value=values.amp=defaultAmp
+$('amp').onchange=()=>{values.amp=$('amp').value;clean();monitor();prepare()}
+clean()
+$('kit').value=values.kitTone
+$('kit').onchange=()=>{values.kitTone=$('kit').value;prepare()}
+$('mix').onclick=()=>openDialog($('mixer'),false)
+for(const s of styles)$('groove').add(new Option(s,s))
+$('groove').value=values.style
+$('groove').onchange=()=>{
+  values.style=$('groove').value
+  values.double=profiles[values.style].double
+  $('double').value=values.double;$('double').repaint()
+  $('beat').value=values.beat=0
+  prepare()
+}
+for(let b=0;b<beatCount;b++)$('beat').add(new Option('Beat '+(b+1)+(b===4?' · Cowbell':''),b))
+$('beat').value=values.beat
+$('beat').onchange=()=>{values.beat=+$('beat').value;prepare()}
+
+function stats(){
+  const evaluated=connected&&score?.tries
+  $('accuracy').innerHTML=evaluated?score.accuracy+'<small>%</small>':'–'
+  set('streak',connected?score?.run||0:'–')
+  Array.from($('lamps').children).forEach((node,i)=>node.classList.toggle('on',!!evaluated&&score.accuracy>i*20))
+  Array.from($('chain').children).forEach((node,i)=>node.classList.toggle('on',!!evaluated&&score.run>i))
+}
+function clearScore(beat=0){
+  score=new Score(segment,Math.max(0,beat));roundNo=Math.floor(Math.max(0,beat)/segment.beats)
+  flash=null;speedWins=0;reader?.clear();stats();$('summary').hidden=true
+}
+function resetRail(){
+  $('barRail').replaceChildren()
+  for(let i=0;i<segment.bars;i++){
+    const b=document.createElement('button')
+    b.setAttribute('aria-label','Jump to bar '+(segment.start+i+1))
+    b.title='Bar '+(segment.start+i+1)
+    b.innerHTML='<i></i>'.repeat(4)
+    b.onclick=()=>jump(i)
+    $('barRail').append(b)
+  }
+  painted=-1
+  set('length',segment.bars+(segment.bars===1?' bar':' bars'))
+}
+function jump(i){
+  const next=mod(i,segment.bars)*4
+  clearScore(next);band.seek(next);paint()
+}
+function choose(next,start=0,bars=4){
+  band.pause()
+  part=next;segment=region(part,start,bars);band.frozen=0
+  clearScore();speeds();resetRail();resize();prepare()
+}
+function paint(){
+  const beat=band.position(),pos=mod(Math.max(0,beat),segment.beats)
+  lastPos=pos
+  const isCount=beat<0&&band.playing
+  $('count').hidden=!isCount
+  if(isCount)set('count',Math.min(4,Math.ceil(-beat)))
+  const cell=isCount?-1:Math.floor(pos)
+  if(painted!==cell){
+    painted=cell
+    $('barRail').querySelectorAll('i').forEach((n,i)=>{n.classList.toggle('on',i<cell);n.classList.toggle('current',i===cell)})
+    $('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
+  }
+  board.draw(segment,beat,flash)
+}
+function pauseBand(){
+  band.pause();reader?.clear();flash=null;paint()
+  if(connected&&score.tries){
+    set('summary',score.hits+' / '+score.tries+' hits   ·   Best streak '+score.best)
+    $('summary').hidden=false
+  }
+}
+function toggle(){
+  if(band.playing||band.starting)return pauseBand()
+  $('summary').hidden=true
+  band.play(!band.frozen&&$('countIn').checked)
+  if(!previewed&&!connected){
+    previewed=true
+    set('summary','Listen along · Connect guitar for scoring')
+    $('summary').hidden=false
+    setTimeout(()=>{if(!connected)$('summary').hidden=true},3600)
+  }
+}
+function restart(){
+  band.pause();clearScore();band.frozen=0;paint();band.play($('countIn').checked)
+}
+$('play').onclick=toggle
+$('restart').onclick=restart
+let feedbackTimer,keyboardFocus=false
+document.addEventListener('pointerdown',()=>keyboardFocus=false,true)
+function tick(){
+  if(band.playing){
+    if(connected){
+      const pos=band.position(band.ctx.currentTime-inputDelay-offset/1000)
+      reader.read((beat,samples,rate)=>score.pick(beat,band.period,samples,rate))
+      const result=score.advance(pos,band.period)
+      if(result){flash={...result,time:performance.now()};stats()}
+      const lap=score.history.at(-1)
+      if(lap&&lap.lap>roundNo&&pos>=lap.lap*segment.beats){
+        roundNo=lap.lap
+        speedWins=lap.percent>=90?speedWins+1:0
+        const boost=$('auto').checked&&percent<100&&speedWins>=2
+        if(boost)adjustSpeed(percent+5)
+        set('summary','Loop '+lap.lap+' · '+lap.percent+'%'+(boost?' · Speed up to '+percent+'%':''))
+        $('summary').hidden=false
+        clearTimeout(feedbackTimer)
+        feedbackTimer=setTimeout(()=>{if(band.playing)$('summary').hidden=true},1500)
+      }
+    }
+    paint()
+    if(performance.now()-lastControl>2800&&!document.querySelector('dialog[open]'))document.body.classList.add('idle')
+  }
+  requestAnimationFrame(tick)
+}
+function newLoop(){
+  const first=+$('start').value
+  const n=+$('bars').value||segment.bars
+  $('bars').replaceChildren()
+  for(let i=1;i<=Math.min(4,part.bars-first);i++)$('bars').add(new Option(i+(i===1?' bar':' bars'),i))
+  $('bars').value=Math.min(n,part.bars-first)
+  loopInfo()
+}
+function loopInfo(){
+  const loop=region(part,+$('start').value,+$('bars').value)
+  const n=loop.events.length
+  set('loopInfo',n?'Bars '+(loop.start+1)+'–'+(loop.start+loop.bars)+' · '+n+' strums':'No guitar notes in these bars. Pick another range.')
+  $('applyLoop').disabled=!n
+}
+$('cycle').onclick=()=>{
+  $('start').replaceChildren();$('bars').replaceChildren()
+  for(let i=0;i<part.bars;i++)$('start').add(new Option('Bar '+(i+1),i))
+  $('start').value=segment.start;newLoop();openDialog($('loops'))
+}
+$('start').onchange=newLoop
+$('bars').onchange=loopInfo
+$('applyLoop').onclick=()=>{choose(part,+$('start').value,+$('bars').value);$('loops').close()}
+$('auto').onchange=()=>speedWins=0
+
+
+let pending,partName,converted
+$('part').onclick=()=>openDialog($('parts'))
+$('builtIn').onclick=()=>{percent=75;choose(exercise());$('parts').close()}
+$('openFile').onclick=()=>$('file').click()
+function convert(){
+  $('usePart').disabled=true
+  warn('','fileError');set('partInfo','')
+  try{
+    const tempo=+$('tempo').value
+    if(tempo<40||tempo>180||!Number.isInteger(tempo))throw Error('Set a whole-number tempo between 40 and 180 BPM.')
+    const track=pending.tracks[+$('track').value]
+    converted=mapTrack(track,$('strings').selectedIndex?dropD:standard,partName,tempo)
+    set('partInfo',converted.bars+' bars · '+converted.events.length+' strums. Fixed practice tempo.'+(converted.unmapped?' Skipped '+converted.unmapped+' unplayable shapes.':''))
+    $('usePart').disabled=false
+  }catch(e){warn(e.message,'fileError')}
+}
+$('file').onchange=async()=>{
+  const file=$('file').files[0]
+  $('file').value=''
+  if(!file)return
+  $('fileOptions').hidden=true;warn('','fileError')
+  try{
+    if(file.size>4*1024*1024)throw Error('Export a shorter guitar part under 4 MB.')
+    pending=/\.midi?$/i.test(file.name)?parseMidi(await file.arrayBuffer()):parseXML(await file.text())
+    partName=file.name.replace(/\.[^.]+$/,'').slice(0,90)
+    $('track').replaceChildren(...pending.tracks.map((t,i)=>new Option(t.name,i)))
+    $('track').selectedIndex=Math.max(0,pending.tracks.findIndex(t=>/rhythm|guitar|gtr/i.test(t.name)))
+    inferTuning()
+    $('tempo').value=pending.bpm
+    $('fileOptions').hidden=false;convert()
+  }catch(e){warn(e.message,'fileError')}
+}
+function inferTuning(){
+  const track=pending.tracks[+$('track').value]
+  $('strings').selectedIndex=track.groups.some(g=>g.some(n=>n.key===38||n.key===39||(n.string===0&&n.key-n.fret===38)))?1:0
+}
+$('track').onchange=()=>{inferTuning();convert()}
+$('strings').onchange=$('tempo').oninput=convert
+$('usePart').onclick=()=>{
+  percent=75
+  choose(converted,Math.floor(converted.events[0].at/4))
+  $('parts').close()
+}
+
+function lagLabel(){
+  set('lag','Device estimate '+Math.round(inputDelay*1000)+' ms · Total '+Math.round(inputDelay*1000+offset)+' ms. A positive offset compensates for late input. This affects scoring only.')
+}
+function changeDelay(val){
+  offset=clamp(Math.round(val)||0,-150,150)
+  $('delay').value=offset;save('stage-offset',offset);lagLabel()
+}
+$('delay').value=offset
+$('delay').onchange=()=>changeDelay(+$('delay').value)
+async function updateRoute(){
+  const {options,canRoute}=await outputChoices(band.ctx)
+  $('output').replaceChildren(...options.map(d=>new Option(d.label,d.id)))
+  $('output').disabled=!canRoute
+  $('output').value=band.ctx?.sinkId||''
+  $('routeTip').hidden=canRoute
+}
+async function latency(){
+  const id=cap,ctx=band.ctx
+  if(!ctx)return
+  const delays=[]
+  for(let i=0;i<5;i++){
+    if(i)await new Promise(r=>setTimeout(r,18))
+    if(id!==cap)return
+    delays.push(estimatedDelay(ctx,cap?.stream?.getAudioTracks()[0]))
+  }
+  inputDelay=delays.sort((a,b)=>a-b)[2]
+  band.delay=estimatedDelay(ctx);lagLabel()
+}
+$('output').onchange=async()=>{
+  stopCalibration()
+  try{await route(band.ctx,$('output').value);warn('');await latency()}
+  catch(e){warn(e.message);await updateRoute()}
+}
+function detect(time,c){
+  if(!connected||c!==channel)return
+  if(measure){
+    const t=time-inputDelay-measure.zero
+    const step=Math.round(t/.6)
+    if(step>=0&&step<8&&Math.abs(t-step*.6)<.225&&!measure.picks.has(step)){
+      measure.picks.set(step,(t-step*.6)*1000)
+    }
+  }else if(band.playing)reader.watch(time,c,band.position(time-inputDelay-offset/1000))
+}
+const instructions=$('guideCal').textContent
+function stopCalibration(){
+  if(!measure)return
+  clearInterval(measure.timer)
+  try{measure.src.stop()}catch{}
+  measure=null
+  set('calibrate','Calibrate with muted strums')
+  set('guideCal',instructions)
+  monitor()
+}
+$('calibrate').onclick=async()=>{
+  if(measure)return stopCalibration()
+  if(!connected)return
+  const ctx=await band.wake()
+  if(!connected||!$('settings').open||measure)return
+  const at=ctx.currentTime+.25
+  const src=ctx.createBufferSource()
+  src.buffer=sound.buffer([clickBar(ctx.sampleRate,100)],ctx.sampleRate)
+  const gain=ctx.createGain();gain.gain.value=.63
+  src.connect(gain);gain.connect(sound.out);src.loop=true
+  src.onended=()=>{src.disconnect();gain.disconnect()}
+  src.start(at);src.stop(at+.6*12)
+  cap.listen({on:false})
+  set('calibrate','Cancel calibration')
+  const run=measure={zero:at+2.4,src,picks:new Map()}
+  run.timer=setInterval(()=>{
+    const relative=(ctx.currentTime-band.delay-run.zero)/.6,beat=Math.floor(relative)
+    set('guideCal',beat<0?'Count in · '+Math.min(4,-beat):'Strum · '+Math.min(8,beat+1)+' / 8   ·   '+run.picks.size+' detected')
+    if(relative>8.2){
+      const v=calibration([...run.picks.values()])
+      stopCalibration()
+      if(v===null)set('guideCal','Too few consistent strums. Check the input meter and try again with headphones.')
+      else{changeDelay(v);set('guideCal','Timing adjusted from '+run.picks.size+' strums. The offset is saved on this Mac.')}
+    }
+  },40)
+}
+function inputUI(){
+  $('inputPanel').hidden=!connected
+  $('plug').classList.toggle('live',connected)
+  if(!connected)$('plug').classList.remove('signal')
+  set('connectedName',connected?cap.label:'Guitar input')
+  $('connectedName').title=cap?.label||''
+  set('deviceName',connected?isSolo(cap.label)?'Scarlett Solo':cap.label:'Connect guitar')
+  $('plug').title=connected?cap.label+' · Audio settings':'Connect your guitar for pitch and timing scores'
+  set('connect',connected?'Disconnect':'Connect guitar')
+  $('calibrate').disabled=!connected
+  if(connected)$('channelRow').hidden=cap.channels<2
+  $('monitor').disabled=!connected
+  set('tip',connected&&!isSolo(cap.label)?'Use wired headphones before turning on live guitar. A microphone can pick up the backing track and affect your score.':'Connect your Scarlett Solo and wired headphones. Turn Direct Monitor off to hear RiffKit’s amp. Stage scores the dry signal without saving audio.')
+}
+function disconnect(){
+  stopCalibration()
+  connected=false
+  reader?.close();reader=null
+  cap?.close();cap=null;band.session=false
+  $('guide').checked=true
+  $('monitor').checked=false
+  levels();inputUI();clearScore(band.position())
+}
+let inputRequest=0
+function preferredChannel(device,count,id){
+  if(count>1&&id===incoming.device&&(incoming.input===0||incoming.input===1))return incoming.input
+  return chooseChannel(device.label,count)
+}
+async function connect(id){
+  const request=++inputRequest
+  const playing=band.playing
+  if(playing||band.starting)pauseBand()
+  disconnect()
+  warn('');message('Connecting guitar…')
+  set('connect','Connecting…');$('connect').disabled=$('plug').disabled=true
+  try{
+    band.session=true
+    const ctx=await band.wake()
+    if(request!==inputRequest)return
+    let previousCount
+    const candidate=cap=new Capture(ctx,{limit:1,output:sound.out,attack:detect,
+      meter:(peaks,n)=>{
+        if(!connected||cap!==candidate)return
+        // A browser can initially report mono, then begin sending both USB channels.
+        if(previousCount!==n){
+          previousCount=n
+          channel=preferredChannel(candidate,n,id)
+          $('channel').value=channel
+          if(channel===0&&n>1&&isSolo(candidate.label))$('monitor').checked=false
+          monitor();clearScore(band.position())
+        }
+        $('channelRow').hidden=n<2
+        if($('settings').open)$('signal').value=Math.min(1,Math.sqrt(peaks[channel]||0)*1.4)
+        $('plug').classList.toggle('signal',(peaks[channel]||0)>.012)
+      },
+      ended:()=>{
+        if(cap!==candidate)return
+        disconnect();message('Guitar disconnected. Reconnect to resume scoring.',4400)
+      }})
+    try{await candidate.open(id)}
+    catch(e){
+      if(id&&['OverconstrainedError','NotFoundError'].includes(e.name)&&!candidate.closed&&!candidate.stream){
+        id=undefined
+        await candidate.open()
+      }else throw e
+    }
+    if(cap!==candidate||candidate.closed||request!==inputRequest)return
+    previousCount=candidate.channels
+    channel=preferredChannel(candidate,previousCount,id)
+    $('source').replaceChildren(...candidate.devices.map((d,i)=>new Option(d.label||'Input '+(i+1),d.deviceId)))
+    if(!$('source').options.length)$('source').add(new Option(candidate.label,candidate.id))
+    $('source').value=candidate.id;$('channel').value=channel
+    reader=new PickReader(candidate);connected=true
+    $('monitor').checked=isSolo(candidate.label)&&(candidate.channels===1||channel===1)&&load('auto-monitor',1,0,1)===1
+    $('guide').checked=false;levels()
+    inputUI();monitor();clearScore(band.position())
+    if(incoming.sink&&ctx.setSinkId&&!ctx.sinkId)try{await route(ctx,incoming.sink)}catch{warn('Previous output unavailable. Using system output.')}
+    await Promise.all([updateRoute(),latency()])
+    if(!connected)return
+    message($('monitor').checked?'Guitar connected · Live amp on':'Guitar connected · Monitoring off',2300)
+    if(!isSolo(candidate.label)&&!$('settings').open)openDialog($('settings'))
+    if(playing&&!$('settings').open)toggle()
+  }catch(e){
+    if(request!==inputRequest)return
+    disconnect();message('')
+    warn(captureError(e))
+    if(!$('settings').open)openDialog($('settings'))
+  }finally{
+    $('connect').disabled=$('plug').disabled=false
+    inputUI()
+  }
+}
+$('source').onchange=()=>connect($('source').value)
+$('channel').onchange=()=>{
+  stopCalibration();channel=+$('channel').value
+  if(channel===0&&isSolo(cap.label))$('monitor').checked=false
+  monitor();clearScore(band.position())
+}
+$('monitor').onchange=()=>{if(!measure)monitor()}
+$('connect').onclick=()=>connected?disconnect():connect(incoming.device)
+$('plug').onclick=()=>connected?settings():connect(incoming.device)
+async function settings(routeOnly=false){
+  openDialog($('settings'))
+  try{await band.wake();await Promise.all([updateRoute(),latency()])}catch(e){warn(e.message)}
+  if(routeOnly&&$('settings').open)$('output').focus()
+}
+$('setup').onclick=()=>settings()
+$('speaker').onclick=()=>settings(true)
+document.addEventListener('keydown',e=>{
+  if(e.key==='Tab')keyboardFocus=true
+  if(e.metaKey||e.ctrlKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches('input:not([type=range])'))return
+  const key=e.key.toLowerCase()
+  if(e.target.matches('select')&&(['arrowleft','arrowright','arrowdown','arrowup'].includes(key)||keyboardFocus&&key===' '))return
+  if(keyboardFocus&&e.target.matches('button,a')&&key===' ')return
+  if(key==='escape'&&document.body.classList.contains('focusMode'))return focusMode(false)
+  if(e.target.matches('[type=range]')&&key.startsWith('arrow'))return
+  const actions={' ':toggle,r:restart,t:()=>switchView(!tab),f:fullscreen,m:()=>$('mix').click(),
+    arrowleft:()=>jump(Math.floor(lastPos/4)-1),arrowright:()=>jump(Math.floor(lastPos/4)+1),
+    '+':()=>adjustSpeed(percent+5),'=':()=>adjustSpeed(percent+5),'-':()=>adjustSpeed(percent-5)}
+  if(!Object.hasOwn(actions,key))return
+  e.preventDefault();awake()
+  if(!e.repeat)actions[key]()
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(band.playing||band.starting)pauseBand();stopCalibration()}
+})
+window.addEventListener('pagehide',()=>{inputRequest++;band.pause();disconnect()})
+levels();inputUI();choose(part);tick()
+

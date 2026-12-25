@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101010">
+<title>RiffKit Stage · Rhythm guitar</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" as="image" href="assets/stage.webp">
+<link rel="stylesheet" href="studio11.css?v=21">
+<link rel="stylesheet" href="stage.css?v=29">
+<script type="module" src="stage.js?v=29"></script>
+</head>
+<body>
+<header>
+  <div class="song">
+    <a href="./" class="home" title="Back to Guitar Studio" aria-label="Back to Guitar Studio">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
+      <svg class="mark" viewBox="0 0 46 42"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span>
+    </a>
+    <button id="part" aria-label="Choose a guitar part" title="Choose a part or open your own file">
+      <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
+    </button>
+  </div>
+  <div class="switch" role="group" aria-label="Note view">
+    <button id="stage" aria-pressed="true" title="Stage view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</button>
+    <button id="tab" aria-pressed="false" title="Tab view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 5H22M2 12H22M2 19H22M10 3V7M17 10V14M7 17V21" stroke-width="2.5"/></svg>Tab</button>
+  </div>
+  <div class="devices">
+    <button id="plug" title="Connect a guitar input"><i class="led"></i><span id="deviceName">Connect guitar</span></button>
+    <button id="speaker" aria-label="Audio output" title="Audio output"><i data-icon="Volume2"></i></button>
+    <div id="volSlot"></div>
+    <button id="setup" aria-label="Settings" title="Audio, latency and shortcuts"><svg class="icon" viewBox="0 0 26 26"><path d="M11 2h4l.6 2.4 1.9.8 2.1-1.3 2.8 2.9-1.3 2.1.7 1.8 2.2.6v3.6l-2.3.6-.8 1.8 1.2 2.1-2.8 2.8-2-1.3-1.9.7-.6 2.4H11l-.6-2.4-1.9-.8-2.1 1.3-2.8-2.8L5 17.1l-.8-1.8-2.2-.6v-3.6l2.3-.6.8-1.8-1.3-2.2 2.8-2.8L8.7 5l1.8-.7Z"/><circle cx="13" cy="13" r="3.7"/></svg></button>
+    <button id="full" aria-label="Full screen" title="Full screen (F)"><svg class="icon" viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button>
+  </div>
+</header>
+<main>
+  <canvas id="board" aria-label="Six guitar strings with moving fret numbers. Play the numbers as they reach the lit line."></canvas>
+  <div class="stat left"><span>Accuracy</span><b id="accuracy">–</b><div id="lamps"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div class="stat right"><span>Streak</span><b id="streak">–</b><div id="chain"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="count" role="status" hidden></div>
+  <div id="notice" role="status" hidden></div>
+  <div id="summary" hidden></div>
+</main>
+<footer>
+  <div id="barRail" aria-label="Jump to a bar"></div>
+  <div class="controls">
+    <button id="play" class="primary circle" aria-label="Play" title="Play or pause (Space)"><i data-icon="Play"></i></button>
+    <button id="restart" title="Restart with count-in (R)" aria-label="Restart"><i data-icon="RotateCcw"></i></button>
+    <button id="cycle" class="key lit" title="Choose the loop"><i data-icon="Repeat"></i><span id="length">4 bars</span><i data-icon="ChevronDown"></i></button>
+    <label class="key speed"><select id="speed" aria-label="Practice speed"></select><i data-icon="ChevronDown"></i></label>
+    <div id="bar">Bar 1 <span>/ 4</span></div>
+    <div class="space"></div>
+    <label class="rack"><i data-icon="Guitar"></i><select id="amp" aria-label="Guitar tone"></select><i data-icon="ChevronDown"></i></label>
+    <label class="rack drums"><i data-icon="Drum"></i><select id="kit" aria-label="Drum sound">
+      <option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option>
+    </select><i data-icon="ChevronDown"></i></label>
+    <button id="mix" title="Amp and backing mix (M)" aria-label="Mix"><i data-icon="SlidersHorizontal"></i></button>
+  </div>
+</footer>
+<dialog id="parts" aria-labelledby="partsTitle">
+  <div class="heading"><h2 id="partsTitle">Guitar part</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <button class="file" id="builtIn"><i data-icon="Guitar"></i><span><b>Iron Pulse</b><small>Original exercise · 4 bars · E standard</small></span><i data-icon="Play"></i></button>
+  <button class="key wide" id="openFile"><i data-icon="Upload"></i>Open a guitar part</button>
+  <input id="file" type="file" accept=".mid,.midi,.xml,.musicxml" hidden>
+  <p>Use a 4/4 MIDI file or uncompressed MusicXML. Guitar Pro can export MusicXML with string and fret positions. Files stay on this device.</p>
+  <div id="fileOptions" hidden>
+    <label class="row">Track<select id="track"></select></label>
+    <label class="row">Tuning<select id="strings"><option>E standard</option><option>Drop D</option></select></label>
+    <label class="row">Tempo · BPM<input id="tempo" type="number" min="40" max="180" step="1" value="120"></label>
+    <p id="partInfo"></p><button class="primary wide" id="usePart">Load part</button>
+  </div><p class="error" id="fileError" role="alert" hidden></p>
+</dialog>
+<dialog id="loops" aria-labelledby="loopsTitle">
+  <div class="heading"><h2 id="loopsTitle">Practice loop</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <label class="row">Starting bar<select id="start"></select></label>
+  <label class="row">Length<select id="bars"></select></label>
+  <label class="row">Four-click count-in<input id="countIn" type="checkbox" checked></label>
+  <label class="row">Auto speed<input id="auto" type="checkbox" checked></label>
+  <p id="pace">After two loops at 90% or better, speed increases by 5% up to full speed.</p>
+  <p id="loopInfo"></p>
+  <button class="primary wide" id="applyLoop">Apply loop</button>
+</dialog>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="heading"><h2 id="settingsTitle">Audio settings</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div class="row"><b id="connectedName">Guitar input</b><button id="connect" class="key">Connect guitar</button></div>
+  <div id="inputPanel" hidden>
+    <label class="row">Input<select id="source"></select></label>
+    <label id="channelRow" class="row">Channel<select id="channel"><option value="0">Input 1 · Left</option><option value="1">Input 2 · Right</option></select></label>
+    <div class="row">Signal<meter id="signal" min="0" max="1" value="0"></meter></div>
+    <label class="row">Hear live guitar<input type="checkbox" id="monitor"></label>
+  </div>
+  <p id="tip">Connect your Scarlett Solo and wired headphones. Turn Direct Monitor off to hear RiffKit’s amp. Stage scores the dry signal without saving audio.</p>
+  <p class="error" id="audioError" role="alert" hidden></p>
+  <label class="row">Audio output<select id="output"><option value="">System default</option></select></label>
+  <p id="routeTip" hidden>Choose an output in your Mac’s Sound settings.</p>
+  <details id="delayPanel"><summary>Timing &amp; calibration</summary>
+    <label class="row">Offset · ms<input id="delay" type="number" value="0" min="-150" max="150" step="1"></label>
+    <p id="lag"></p>
+    <button id="calibrate" class="key wide">Calibrate with muted strums</button>
+    <p id="guideCal" role="status">Play one muted strum per click. The first four clicks are a count-in, then play eight times.</p>
+  </details>
+  <details><summary>How to play</summary>
+    <p>Press Play to hear the example. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line.</p>
+    <p>Accuracy counts strums matching both timing and pitch. Chords are estimated from the root and a defining interval. With one pickup, identical pitches on different strings sound alike. The streak resets on a missed target.</p>
+    <p>Space plays or pauses. R restarts. T switches views. F toggles full screen. M opens the mixer. Use + and − for speed, and the left and right keys to jump between bars.</p>
+  </details>
+</dialog>
+<dialog id="mixer" aria-labelledby="mixTitle">
+  <div class="heading"><h2 id="mixTitle">Stage mix</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div class="knobs" id="levels"></div>
+  <label class="row">Guide guitar<input type="checkbox" id="guide" checked></label>
+  <h3>Guitar amp</h3><div class="knobs" id="tone"></div>
+  <h3>Drums</h3>
+  <div class="row choice"><select id="groove" aria-label="Drum style"></select><select id="beat" aria-label="Drum beat"></select></div>
+  <div class="knobs" id="shell"></div>
+</dialog>
+</body>
+</html>
