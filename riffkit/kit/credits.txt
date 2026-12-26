@@ -36,7 +36,7 @@ https://www.jester-dyne-productions.com/brutal-ir-pack/
 https://github.com/dashersw/coyopedal/tree/main/assets/cabinets
 
 Stage guide and demo guitars
-Stage uses 27 isolated notes from the 2022-09-11 FSBS direct bank.
+Stage uses 42 isolated notes from the 2022-09-11 FSBS direct bank.
 RiffKit trims, filters, level matches, pitch corrects and loops those
 CC0 recordings, then plays each phrase through its own guitar amps.
 The demos are original arrangements using the bridge-pickup samples from

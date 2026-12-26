@@ -4,13 +4,46 @@ import {clamp,mod} from './stage-chart.js?v=29'
 const hz=n=>440*2**((n-69)/12)
 const dist=(f,n)=>Math.abs(12*Math.log2(f/hz(n)))
 
+// High notes on a bright pickup can have more energy in the fifth
+// harmonic than in the fundamental. At 8 kHz, a one-sample error can
+// favour a period two or three times too long. Use the original rate
+// and interpolate the first strong peak with sub-sample resolution.
+export function treblePitch(samples,rate){
+  const stride=Math.max(1,Math.floor(rate/39000)),n=Math.floor(samples.length/stride)
+  const sr=rate/stride
+  const lo=Math.floor(sr/2180),hi=Math.min(Math.ceil(sr/198),Math.floor(n*.34))
+  if(hi<=lo)return null
+  const x=new Float32Array(n),ac=new Float64Array(hi+2)
+  let dc=0
+  for(let i=0;i<n;i++){
+    for(let j=0;j<stride;j++)x[i]+=samples[i*stride+j]/stride
+    dc+=x[i]/n
+  }
+  for(let i=0;i<n;i++)x[i]-=dc
+  let best=0
+  for(let lag=lo-1;lag<=hi+1;lag++){
+    let dot=0,power=0
+    for(let i=lag;i<n;i++){
+      const a=x[i],b=x[i-lag]
+      dot+=a*b;power+=a*a+b*b
+    }
+    ac[lag]=2*dot/(power+1e-15)
+    if(lag>lo&&ac[lag-1]>ac[lag]&&ac[lag-1]>=ac[lag-2])best=Math.max(best,ac[lag-1])
+  }
+  for(let k=lo;k<=hi;k++){
+    const a=ac[k-1],b=ac[k],c=ac[k+1]
+    if(b>.74&&b>=best*.962&&b>a&&b>=c)return sr/(k+.5*(a-c)/(a-2*b+c))
+  }
+  return null
+}
+
 // A DI pickup delivers one waveform. Test the sounding pitches, never
 // claim to tell which string was used to produce the same pitch.
 export function judge(samples,rate,pitches){
   let power=0
   for(const v of samples)power+=v*v
   if(!samples.length||power/samples.length<1.2e-6)return false
-  const pitch=detectPitch(samples,rate)
+  const pitch=pitches.length===1&&pitches[0]>=60?treblePitch(samples,rate):detectPitch(samples,rate)
   if(pitches.length===1)return !!pitch&&dist(pitch,pitches[0])<=.68
   // A fifth can fool a single-pitch tracker into reading one octave
   // low. Resolve the strongest components from a window after the pick.
@@ -68,6 +101,27 @@ export class Score{
     this.picks.set(closest,pick)
     return pick
   }
+  // A hammer-on can change pitch without tripping the attack detector.
+  // Accept it only if two different notes are actually measured on
+  // opposite sides of this target. Never award repeated held notes.
+  transition(beat,period,rate,read){
+    const i=this.cursor
+    if(!this.n||this.checked===i||i<=this.first||this.picks.has(i))return
+    const age=(beat-this.at(i))*period
+    if(age<.119||age>.235)return
+    this.checked=i
+    const prev=this.region.events[(i-1)%this.n],next=this.region.events[i%this.n]
+    if(prev.pitches.length!==1||next.pitches.length!==1||prev.pitches[0]===next.pitches[0])return
+    const gap=this.at(i)-this.at(i-1)
+    if(gap-prev.len>.05||gap*period<.135)return
+    const buffer=read()
+    if(!buffer)return
+    const at=buffer.length-Math.round(age*rate)
+    const slice=(a,b)=>buffer.subarray(at+Math.round(a*rate),at+Math.round(b*rate))
+    if(at<.103*rate||!judge(slice(-.103,-.037),rate,prev.pitches))return
+    if(!judge(slice(.022,.089),rate,next.pitches))return
+    this.picks.set(i,{ok:true,word:'Hit'})
+  }
   advance(beat,period){
     if(!this.n)return
     let changed=null
@@ -107,7 +161,7 @@ export class PickReader{
     cap.src.connect(this.split)
     this.scopes=[0,1].map(c=>{
       const s=this.ctx.createAnalyser()
-      s.fftSize=Math.min(32768,2**Math.ceil(Math.log2(.24*this.ctx.sampleRate)))
+      s.fftSize=Math.min(32768,2**Math.ceil(Math.log2(.34*this.ctx.sampleRate)))
       this.split.connect(s,c)
       return s
     })
@@ -124,6 +178,11 @@ export class PickReader{
       this.scopes[ch].getFloatTimeDomainData(this.block)
       cb(beat,this.block.subarray(start,end),rate)
     }
+  }
+  recent(ch){
+    if(!this.scopes[ch])return null
+    this.scopes[ch].getFloatTimeDomainData(this.block)
+    return this.block
   }
   clear(){this.pending.length=0}
   close(){this.clear();this.split.disconnect();this.scopes.forEach(n=>n.disconnect())}

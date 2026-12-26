@@ -7,7 +7,7 @@ export class Player{
   constructor(status,error){
     this.sound=new Transport(()=>{})
     this.status=status;this.error=error
-    this.levels={drums:.66,bass:.53,guide:.54}
+    this.levels={drums:.64,bass:.49,guide:.53,lead:.48}
     this.frozen=0;this.playing=false;this.ready=false
     this.job=0;this.request=0;this.session=false
   }
@@ -22,7 +22,18 @@ export class Player{
   }
   volume(name,v){
     this.levels[name]=v
-    if(this.nodes?.[name])this.nodes[name].level.gain.setTargetAtTime(v,this.ctx.currentTime,.016)
+    const node=this.nodes?.[name]
+    if(!node)return
+    const {gain}=node.level,now=this.ctx.currentTime
+    // Changes during the count-in must replace the scheduled fade-in.
+    if(node.at>now){
+      gain.cancelScheduledValues(node.at)
+      gain.setValueAtTime(0,node.at)
+      gain.linearRampToValueAtTime(v,node.at+.004)
+    }else{
+      gain.cancelScheduledValues(now)
+      gain.setTargetAtTime(v,now,.016)
+    }
   }
   prepare(data){
     this.data=data;this.ready=false
@@ -37,7 +48,7 @@ export class Player{
       if(!this.starting)this.status('')
     }
     if(!this.worker&&!this.local)try{
-      this.worker=new Worker(new URL('stage-worker.js?v=31',import.meta.url),{type:'module'})
+      this.worker=new Worker(new URL('stage-worker.js?v=32',import.meta.url),{type:'module'})
       this.worker.onmessage=({data})=>finish(data)
       this.worker.onerror=e=>{
         e.preventDefault()
@@ -52,7 +63,7 @@ export class Player{
   }
   async fallback(id,finish){
     try{
-      const [{band,loadGuitar},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=31'),import('./drums.js?v=28'),import('./bass.js?v=28')])
+      const [{band,loadGuitar},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=32'),import('./drums.js?v=28'),import('./bass.js?v=28')])
       const [kit,bank,pickups]=await Promise.all([loadKit(),loadBass(),loadGuitar()])
       if(id===this.job)finish({id,result:band(this.data,kit,bank,pickups,this.cache??={})})
     }catch(e){if(id===this.job)this.fail(e.message)}
@@ -82,9 +93,10 @@ export class Player{
     this.status('')
   }
   makeBuffers(){
-    const {drums,bass,guide,guideR,click,rate}=this.render
+    const {drums,bass,guide,guideR,lead,leadR,click,rate}=this.render
     this.buffers={drums:this.sound.buffer(drums,rate),bass:this.sound.buffer([bass],rate),
       guide:this.sound.buffer([guide,guideR],rate),click:this.sound.buffer([click],rate)}
+    if(lead)this.buffers.lead=this.sound.buffer([lead,leadR],rate)
   }
   node(buffer,at,offset,amount,loop){
     const src=this.ctx.createBufferSource(),level=this.ctx.createGain()
@@ -94,7 +106,7 @@ export class Player{
     level.gain.linearRampToValueAtTime(amount,at+.004)
     src.onended=()=>{src.disconnect();level.disconnect()}
     src.start(at,offset)
-    return {src,level}
+    return {src,level,at}
   }
   silence(t){
     for(const {src,level} of Object.values(this.nodes||{})){
@@ -117,7 +129,7 @@ export class Player{
       this.nodes.click=this.node(buffers.click,at,skip,.7,false)
     }
     const base=at+remain*period,offset=(Math.max(0,p)%beats)*period
-    for(const name of ['drums','bass','guide'])this.nodes[name]=this.node(buffers[name],base,offset,this.levels[name],true)
+    for(const name of ['drums','bass','guide','lead'])if(name!=='lead'||buffers.lead)this.nodes[name]=this.node(buffers[name],base,offset,this.levels[name],true)
     this.zero=base-Math.max(0,p)*period
     this.period=period;this.playing=true
   }

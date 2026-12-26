@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101010">
-<title>RiffKit Stage · Rhythm guitar</title>
+<title>RiffKit Stage · Guitar practice</title>
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
-<link rel="stylesheet" href="stage.css?v=30">
-<script type="module" src="stage.js?v=31"></script>
+<link rel="stylesheet" href="stage.css?v=32">
+<script type="module" src="stage.js?v=32"></script>
 </head>
 <body>
 <header>
@@ -52,6 +52,11 @@
     <label class="key speed"><select id="speed" aria-label="Practice speed"></select><i data-icon="ChevronDown"></i></label>
     <div id="bar">Bar 1 <span>/ 4</span></div>
     <div class="space"></div>
+    <div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
+      <button id="rhythm" aria-pressed="true">Rhythm</button>
+      <button id="lead" aria-pressed="false">Lead</button>
+    </div>
+    <div class="space"></div>
     <label class="rack"><i data-icon="Guitar"></i><select id="amp" aria-label="Guitar tone"></select><i data-icon="ChevronDown"></i></label>
     <label class="rack drums"><i data-icon="Drum"></i><select id="kit" aria-label="Drum sound">
       <option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option>
@@ -62,8 +67,9 @@
 <dialog id="parts" aria-labelledby="partsTitle">
   <div class="heading"><h2 id="partsTitle">Stage songs</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <div id="songPicker">
+    <div class="listGuide"><span><i data-icon="Headphones"></i>Preview</span><span>Choose your part</span></div>
     <div id="songList" role="group" aria-label="Four-bar practice loops"></div>
-    <label class="useRig"><input type="checkbox" id="songSounds" checked>Use the song’s amp and drums</label>
+    <label class="useRig"><input type="checkbox" id="songSounds" checked>Use the song’s amps and drums</label>
   </div>
   <button class="key wide" id="openFile"><i data-icon="Upload"></i>Open a guitar part</button>
   <input id="file" type="file" accept=".mid,.midi,.xml,.musicxml" hidden>
@@ -106,17 +112,17 @@
     <p id="guideCal" role="status">Play one muted strum per click. The first four clicks are a count-in, then play eight times.</p>
   </details>
   <details><summary>How to play</summary>
-    <p>Choose a song from the title at the top. Press Play to hear the guide guitar. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line.</p>
+    <p>Open the song list from the title. Play a preview or choose Rhythm or Lead to practise. Switch parts at the bottom of the stage. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line.</p>
     <p>Accuracy counts strums matching both timing and pitch. Chords are estimated from the root and a defining interval. With one pickup, identical pitches on different strings sound alike. The streak resets on a missed target.</p>
-    <p>Song groove follows the selected song. In the mixer, choose any drum style to play a different beat. Turn on Guide guitar to hear the example with your live guitar.</p>
+    <p>Song groove follows the selected song. In the mixer, choose any drum style to play a different beat. Your part goes quiet when you connect a guitar. Turn on Guide guitar to hear it again. Adjust the other guitar separately in the mix.</p>
     <p>Space plays or pauses. R restarts. T switches views. F toggles full screen. M opens the mixer. Use + and − for speed, and the left and right keys to jump between bars.</p>
   </details>
 </dialog>
 <dialog id="mixer" aria-labelledby="mixTitle">
   <div class="heading"><h2 id="mixTitle">Stage mix</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <div class="knobs" id="levels"></div>
-  <label class="row">Guide guitar<input type="checkbox" id="guide" checked></label>
-  <h3>Guitar amp</h3><div class="knobs" id="tone"></div>
+  <label class="row"><span id="guideLabel">Guide guitar</span><input type="checkbox" id="guide" checked></label>
+  <h3 id="ampHeading">Guitar amp</h3><div class="knobs" id="tone"></div>
   <h3>Drums</h3>
   <div class="row choice"><select id="groove" aria-label="Drum style"></select><select id="beat" aria-label="Drum beat"></select></div>
   <div class="knobs" id="shell"></div>

@@ -6,11 +6,13 @@ import {knob} from './knobs.js?v=25'
 import {estimatedDelay} from './meters.js?v=23'
 import {outputChoices,route} from './output.js'
 import {clickBar} from './song.js?v=28'
-import {songs} from './stage-songs.js?v=31'
+import {Audition} from './stage-audition.js?v=32'
+import {defaultMix} from './stage-production.js?v=32'
+import {songs,phrase} from './stage-songs.js?v=32'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
-import {Score,calibration,PickReader} from './stage-score.js?v=29'
+import {Score,calibration,PickReader} from './stage-score.js?v=32'
 import {Board} from './stage-draw.js?v=29'
-import {Player} from './stage-player.js?v=31'
+import {Player} from './stage-player.js?v=32'
 
 const $=s=>document.getElementById(s)
 const icon=n=>'<svg class="icon '+(['Play','Pause','Square'].includes(n)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+n+'"/></svg>'
@@ -27,13 +29,19 @@ let incoming={}
 try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
 const values={
   amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
-  drums:load('rhythm-volume',66),bass:load('stage-bass',52),example:load('stage-example',53),guitar:load('guitar-volume',35),
+  drums:load('rhythm-volume',defaultMix.drums),bass:load('stage-bass',defaultMix.bass),
+  example:load('stage-example',defaultMix.rhythm),partner:load('stage-partner',defaultMix.lead),guitar:load('guitar-volume',35),
+  ...songs[0].rig,
   ...incoming,...linkedSong?.rig
 }
 let songBeat=!!linkedSong||!incoming.style||(values.style===styles[0]&&values.beat===0)
 if(!styles.includes(values.style))values.style=styles[0]
 values.drumReverb??=roomDefault(values.kitTone)
-let part=linkedSong||songs[0],segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
+function voice({amp,drive,depth,compression,reverb}){return {amp,drive,depth,compression,reverb}}
+const initialSong=linkedSong||songs[0]
+const voices={rhythm:voice(values),lead:initialSong.lead.voice}
+let part=phrase(initialSong,initialUrl.searchParams.get('part')),segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
+if(part.role==='lead')Object.assign(values,voices.lead)
 let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=false
 let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
 let score,flash,speedWins=0,roundNo=0,painted=-1,lastControl=performance.now(),lastPos=0
@@ -122,6 +130,7 @@ function formatLabel(){
   set('title',part.shortTitle||part.title)
   const tune=part.tuning[0]===38?'Drop D':'E standard'
   set('subtitle',(part.id?'':part.part+' · ')+tune+' · '+bpm+' BPM')
+  document.title=(part.shortTitle||part.title)+' · '+(part.role==='lead'?'Lead':'Rhythm')+' guitar · RiffKit Stage'
   $('part').title=part.title+' · Choose song'
   $('part').setAttribute('aria-label','Choose song · '+part.title)
 }
@@ -133,9 +142,13 @@ function speeds(){
 }
 let renderTimer
 function prepare(){
-  clearTimeout(renderTimer)
-  const {amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}=values
-  band.prepare({segment:{...segment,songId:part.id},bpm:part.bpm*percent/100,settings:{songBeat,amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}})
+  clearTimeout(renderTimer);renderTimer=null
+  const {style,beat,kitTone,drumPunch,drumReverb,double}=values
+  voices[part.role||'rhythm']=voice(values)
+  const base=songs.find(song=>song.id===part.id)
+  const cut=role=>({...region(phrase(base,role),segment.start,segment.bars),songId:base.id})
+  band.prepare({segment:base?cut('rhythm'):segment,lead:base?cut('lead'):null,leadVoice:voices.lead,
+    bpm:part.bpm*percent/100,settings:{songBeat,style,beat,kitTone,drumPunch,drumReverb,double,...voices.rhythm}})
 }
 function adjustSpeed(goal){
   const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
@@ -145,7 +158,9 @@ function adjustSpeed(goal){
 $('speed').onchange=()=>adjustSpeed(+$('speed').value)
 function levels(){
   band.volume('drums',values.drums/100);band.volume('bass',values.bass/100)
-  band.volume('guide',$('guide').checked?values.example/100:0)
+  const solo=part.role==='lead'
+  band.volume(solo?'lead':'guide',$('guide').checked?values.example/100:0)
+  band.volume(solo?'guide':'lead',part.lead?values.partner/100:0)
 }
 $('guide').onchange=levels
 function monitor(){
@@ -161,7 +176,7 @@ function control(group,id,label,opts={}){
     values[id]=+input.value
     if(group==='levels'){
       levels()
-      if(id==='bass'||id==='example')save('stage-'+id,values[id])
+      if(id==='bass'||id==='example'||id==='partner')save('stage-'+id,values[id])
     }
     if(group==='tone'||id==='guitar')monitor()
   }
@@ -169,7 +184,7 @@ function control(group,id,label,opts={}){
     clearTimeout(renderTimer);renderTimer=setTimeout(prepare,110)
   }
 }
-for(const [name,label] of Object.entries({guitar:'Live guitar',example:'Guide',drums:'Drums',bass:'Bass'}))control('levels',name,label)
+for(const [name,label] of Object.entries({guitar:'Live guitar',example:'Guide',partner:'Lead',drums:'Drums',bass:'Bass'}))control('levels',name,label)
 for(const [name,label] of Object.entries({drive:'Drive',depth:'Depth',compression:'Comp',reverb:'Reverb'}))control('tone',name,label,{off:true})
 control('shell','double','Double kick',{step:5,snap:5,off:true})
 control('shell','drumPunch','Punch')
@@ -243,7 +258,7 @@ function jump(i){
 function choose(next,start=0,bars=4,defer=false){
   band.pause()
   part=next;segment=region(part,start,bars);band.frozen=0
-  drumChoices();clearScore();speeds();resetRail();resize()
+  partControls();drumChoices();clearScore();speeds();resetRail();resize()
   if(!defer)prepare()
 }
 function paint(){
@@ -290,6 +305,7 @@ function tick(){
     if(connected){
       const pos=band.position(band.ctx.currentTime-inputDelay-offset/1000)
       reader.read((beat,samples,rate)=>score.pick(beat,band.period,samples,rate))
+      score.transition(pos,band.period,band.ctx.sampleRate,()=>reader.recent(channel))
       const result=score.advance(pos,band.period)
       if(result){flash={...result,time:performance.now()};stats()}
       const lap=score.history.at(-1)
@@ -320,7 +336,9 @@ function newLoop(){
 function loopInfo(){
   const loop=region(part,+$('start').value,+$('bars').value)
   const n=loop.events.length
-  set('loopInfo',n?'Bars '+(loop.start+1)+'–'+(loop.start+loop.bars)+' · '+n+' strums':'No guitar notes in these bars. Pick another range.')
+  const range=loop.bars===1?'Bar '+(loop.start+1):'Bars '+(loop.start+1)+'–'+(loop.start+loop.bars)
+  const unit=part.role==='lead'?'note':'strum'
+  set('loopInfo',n?range+' · '+n+' '+unit+(n===1?'':'s'):'No guitar notes in these bars. Pick another range.')
   $('applyLoop').disabled=!n
 }
 $('cycle').onclick=()=>{
@@ -340,52 +358,123 @@ function setSongUrl(song){
   const url=new URL(location.href)
   if(song?.id)url.searchParams.set('song',song.id)
   else url.searchParams.delete('song')
+  if(song?.role==='lead')url.searchParams.set('part','lead')
+  else url.searchParams.delete('part')
   if(url.hash==='#songs')url.hash=''
   try{history.replaceState(history.state,'',url)}catch{}
 }
-function loadRig(rig){
-  Object.assign(values,rig)
-  $('amp').value=rig.amp
-  $('kit').value=rig.kitTone
-  songBeat=true
-  for(const id of ['drive','depth','compression','reverb','double','drumPunch','drumReverb']){
-    $(id).value=rig[id]
+function applyVoice(name){
+  Object.assign(values,voices[name])
+  $('amp').value=values.amp
+  for(const id of ['drive','depth','compression','reverb']){
+    $(id).value=values[id]
     $(id).repaint()
   }
   clean();monitor()
 }
-function selectSong(song){
-  if($('songSounds').checked)loadRig(song.rig)
+function partControls(){
+  const solo=part.role==='lead'
+  $('roleSwitch').hidden=$('partnerPot').hidden=!part.lead
+  $('rhythm').setAttribute('aria-pressed',!solo);$('lead').setAttribute('aria-pressed',solo)
+  $('partnerPot').querySelector('.rk-key').textContent=solo?'Rhythm':'Lead'
+  $('partner').setAttribute('aria-label',solo?'Rhythm guitar':'Lead guitar')
+  set('ampHeading',part.lead?(solo?'Lead amp':'Rhythm amp'):'Guitar amp')
+  set('guideLabel',part.lead?'Guide guitar · '+(solo?'Lead':'Rhythm'):'Guide guitar')
+  levels()
+}
+function switchPart(name){
+  if(!part.lead||(part.role||'rhythm')===name)return
+  const song=songs.find(song=>song.id===part.id)
+  // Both guitar tracks are already playing on the same clock. A change
+  // of part only remaps the guide and starts scoring the new chart.
+  if(renderTimer){clearTimeout(renderTimer);prepare()}
+  voices[part.role||'rhythm']=voice(values)
+  part=phrase(song,name)
+  segment=region(part,segment.start,segment.bars)
+  applyVoice(name);partControls();formatLabel();setSongUrl(part)
+  clearScore(band.position());resize()
+}
+$('rhythm').onclick=()=>switchPart('rhythm')
+$('lead').onclick=()=>switchPart('lead')
+function selectSong(song,name){
+  audition.stop()
+  voices[part.role||'rhythm']=voice(values)
+  if($('songSounds').checked){
+    const rig=song.rig
+    voices.rhythm=voice(rig);voices.lead=song.lead.voice
+    Object.assign(values,rig)
+    $('kit').value=rig.kitTone
+    songBeat=true
+    for(const id of ['double','drumPunch','drumReverb']){
+      $(id).value=rig[id]
+      $(id).repaint()
+    }
+  }
   percent=75
-  choose(song)
-  setSongUrl(song)
+  applyVoice(name)
+  choose(phrase(song,name))
+  setSongUrl(part)
   $('parts').close()
 }
-for(const song of songs){
-  const button=document.createElement('button')
-  button.type='button'
-  button.className='songChoice'
-  button.dataset.song=song.id
-  button.style.setProperty('--vinyl',song.colour)
-  button.innerHTML='<i class="recordDisc" aria-hidden="true"></i><span><b></b><small></small></span><span class="songTempo"></span>'+icon('Check')
-  button.querySelector('b').textContent=song.shortTitle||song.title
-  button.querySelector('small').textContent=(song.genre||song.part)+' · '+(song.tuning===dropD?'Drop D':'E standard')
-  button.querySelector('.songTempo').textContent=song.bpm+' BPM'
-  button.title=song.title+' · '+song.bars+' bars'
-  button.onclick=()=>selectSong(song)
-  $('songList').append(button)
+const rows=new Map()
+const audition=new Audition(band,(id,state,duration)=>{
+  const {row,button,title}=rows.get(id)
+  const active=state!=='stopped'
+  const label=active?'Stop preview':'Preview'
+  button.dataset.state=state
+  button.title=label+' · '+title
+  button.setAttribute('aria-label',label+' '+title)
+  button.setAttribute('aria-pressed',active)
+  row.classList.toggle('audible',active)
+  button.style.setProperty('--duration',(duration||0)+'s')
+  button.innerHTML=icon(state==='loading'?'LoaderCircle':active?'Square':'Play')+
+    '<svg class="ring" aria-hidden="true" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" pathLength="100"/></svg>'
+},error=>warn(error,'fileError'))
+function markSongs(){
+  for(const [id,{row}] of rows){
+    const current=id===part.id
+    row.classList.toggle('current',current)
+    for(const btn of row.querySelectorAll('[data-role]'))
+      btn.setAttribute('aria-pressed',current&&btn.dataset.role===(part.role||'rhythm'))
+  }
 }
+for(const song of songs){
+  const row=document.createElement('div')
+  row.className='songChoice'
+  row.dataset.song=song.id
+  row.style.setProperty('--vinyl',song.colour)
+  row.innerHTML='<button class="preview" aria-pressed="false">'+icon('Play')+'</button>'+
+    '<button class="songTitle"><b></b><small></small></button>'+
+    '<div class="roleKeys"><button data-role="rhythm">Rhythm</button><button data-role="lead">Lead</button></div>'
+  const button=row.querySelector('.preview')
+  const title=song.shortTitle||song.title
+  rows.set(song.id,{button,row,title})
+  button.title='Preview · '+title
+  button.setAttribute('aria-label','Preview '+title)
+  button.onclick=()=>{warn('','fileError');audition.toggle(song.id)}
+  row.querySelector('b').textContent=title
+  row.querySelector('small').textContent=(song.genre||song.part)+' · '+(song.tuning===dropD?'Drop D':'E standard')+' · '+song.bpm+' BPM'
+  const open=row.querySelector('.songTitle')
+  open.title='Open '+song.title
+  open.onclick=()=>selectSong(song,part.role||'rhythm')
+  for(const btn of row.querySelectorAll('[data-role]')){
+    btn.setAttribute('aria-label',btn.textContent+' · '+title)
+    btn.onclick=()=>selectSong(song,btn.dataset.role)
+  }
+  $('songList').append(row)
+}
+$('parts').addEventListener('close',()=>audition.stop())
 function showSongs(){
   $('songPicker').hidden=false
   $('fileOptions').hidden=true
   warn('','fileError')
-  for(const button of $('songList').children)button.setAttribute('aria-pressed',button.dataset.song===part.id)
+  markSongs()
   if(!$('parts').open)openDialog($('parts'))
   $('parts').scrollTop=0
 }
 $('part').onclick=showSongs
 $('backSongs').onclick=showSongs
-$('openFile').onclick=()=>$('file').click()
+$('openFile').onclick=()=>{audition.stop();$('file').click()}
 function convert(){
   $('usePart').disabled=true
   warn('','fileError');set('partInfo','')
@@ -425,6 +514,7 @@ $('track').onchange=()=>{inferTuning();convert()}
 $('strings').onchange=$('tempo').oninput=convert
 $('usePart').onclick=()=>{
   percent=75
+  voices.rhythm=voice(values)
   choose(converted,Math.floor(converted.events[0].at/4))
   setSongUrl(null)
   $('parts').close()
@@ -633,9 +723,9 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat)actions[key]()
 })
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){if(band.playing||band.starting)pauseBand();stopCalibration()}
+  if(document.hidden){audition.stop();if(band.playing||band.starting)pauseBand();stopCalibration()}
 })
-window.addEventListener('pagehide',()=>{inputRequest++;band.pause();disconnect()})
+window.addEventListener('pagehide',()=>{inputRequest++;audition.stop();band.pause();disconnect()})
 const picking=initialUrl.hash==='#songs'
 levels();inputUI();choose(part,0,4,picking);tick()
 if(picking){
