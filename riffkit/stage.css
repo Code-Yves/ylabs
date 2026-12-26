@@ -23,10 +23,13 @@ header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1
 .home span{display:inline-block;font:700 1.93em/1 Space,DM,sans-serif;letter-spacing:-.077em;transform:skew(-9deg)}
 #part{padding-inline:1.45vw .4vw;text-align:left;gap:.7em}
 #part span,.song{min-width:0}
-#part b,#part small,.file small,#deviceName,#connectedName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#part b,#part small,#deviceName,#connectedName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #part b{font:700 1.37em/1.25 Space,DM,sans-serif;letter-spacing:-.044em}
 small{display:block;color:#c1bdb7;font-size:max(.875rem,.83em);font-weight:400}
 #part .icon{width:.9em;color:#bbb6b1}
+#part .icon:first-child{width:1.27em;color:#ff8956}
+#part:hover .icon{color:var(--orange)}
+@media(max-width:1260px){#part .icon:first-child{display:none}}
 .switch{padding:4px;border-radius:14px;background:#070707;border:1px solid #3f3b38;box-shadow:0 1px #ffffff11}
 .switch button{color:#bcb8b2;padding:0 1.17em;min-height:clamp(37px,5.25vh,54px);border:1px solid transparent}
 .switch button .icon{width:1.18em}
@@ -128,10 +131,35 @@ input[type=checkbox]{accent-color:var(--orange);width:23px;height:23px;margin-ri
 dialog p{margin:8px 0 16px;color:#ccc7c2;line-height:1.55}
 dialog .error{color:#ffae86;margin:12px 0 0}
 .wide{width:100%;height:48px;border-radius:10px}
-.file{width:100%;text-align:left;gap:18px;background:#282626;border:1px solid #47423f;border-radius:12px;padding:14px;margin:6px 0 18px}
-.file>.icon{color:#ff864f}
-.file span{flex:1;min-width:0}
-.file small{margin-top:3px}
+#parts{width:min(510px,94vw);padding:clamp(16px,3.1vh,26px)}
+#songList{display:grid;gap:7px}
+.songChoice{width:100%;padding:10px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto 19px;gap:13px;text-align:left;background:linear-gradient(110deg,#2d2b2b,#232222);border:1px solid #413e3d;border-radius:11px;box-shadow:inset 0 1px #ffffff06}
+.songChoice:hover{color:#fff;border-color:#a48370;background:#332d29}
+.songChoice[aria-pressed=true]{border-color:var(--orange);background:linear-gradient(100deg,#442b21,#30251f)}
+.songChoice>.icon{color:#ff8750;visibility:hidden;stroke-width:3;width:19px}
+.songChoice[aria-pressed=true]>.icon{visibility:visible}
+.songChoice b{display:block;font:700 1.09rem/1.27 Space,DM,sans-serif;letter-spacing:-.025em}
+.songChoice small{margin-top:2px}
+.songTempo{color:#dfdad5;font-size:.9rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.recordDisc{width:42px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#0c0c0c 5%,var(--vinyl) 7% 30%,#1c1817 32% 35%,transparent 36%),conic-gradient(from 12deg,#fff0,#fff3 11%,#fff0 23% 49%,#fff2 61%,#fff0 74%),repeating-radial-gradient(#0b0a0a 0 1px,#262424 1.5px 2px);box-shadow:0 0 0 1px #555,0 2px 4px #0009}
+.useRig{display:flex;align-items:center;gap:10px;min-height:54px;cursor:pointer;font-size:.95rem;color:#e1dbd6}
+.useRig input{width:18px;height:18px;margin:0}
+#openFile .icon,#backSongs{color:#ff9362}
+#parts .format{text-align:center;margin-top:9px}
+#importName{max-width:63%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fileOptions{margin-top:15px}
+@media(max-height:710px),(max-width:510px){
+  #parts{padding:16px}
+  #parts .heading{margin-bottom:9px}
+  #songList{gap:5px}
+  .songChoice{padding:7px 10px;gap:9px}
+  .recordDisc{width:35px}
+  .useRig{min-height:46px}
+}
+@media(max-width:405px){
+  .songChoice{grid-template-columns:minmax(0,1fr) auto 16px}
+  .recordDisc{display:none}
+}
 details{border-top:1px solid #393636}
 summary{cursor:pointer;padding:14px 0;font-weight:bold}
 .knobs{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:.35rem;padding:0 0 12px}

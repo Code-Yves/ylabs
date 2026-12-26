@@ -6,7 +6,8 @@ import {knob} from './knobs.js?v=25'
 import {estimatedDelay} from './meters.js?v=23'
 import {outputChoices,route} from './output.js'
 import {clickBar} from './song.js?v=28'
-import {region,exercise,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
+import {songs} from './stage-songs.js?v=30'
+import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=29'
 import {Board} from './stage-draw.js?v=29'
 import {Player} from './stage-player.js?v=29'
@@ -20,16 +21,18 @@ function load(key,v,lo=0,hi=100){
   return v
 }
 const save=(key,val)=>{try{localStorage.setItem('riffkit-'+key,String(val))}catch{}}
+const initialUrl=new URL(location.href)
+const linkedSong=songs.find(song=>song.id===initialUrl.searchParams.get('song'))
 let incoming={}
 try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
 const values={
   amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
   drums:load('rhythm-volume',66),bass:load('stage-bass',52),example:load('stage-example',53),guitar:load('guitar-volume',35),
-  ...incoming
+  ...incoming,...linkedSong?.rig
 }
 if(!styles.includes(values.style))values.style=styles[0]
 values.drumReverb??=roomDefault(values.kitTone)
-let part=exercise(),segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
+let part=linkedSong||songs[0],segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
 let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=false
 let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
 let score,flash,speedWins=0,roundNo=0,painted=-1,lastControl=performance.now(),lastPos=0
@@ -115,10 +118,11 @@ for(const dialog of document.querySelectorAll('dialog')){
 function formatLabel(){
   const pct=percent+'%',bpm=+((part.bpm*percent/100).toFixed(1))
   $('speed').title=pct+' · '+bpm+' BPM'
-  set('title',part.title)
+  set('title',part.shortTitle||part.title)
   const tune=part.tuning[0]===38?'Drop D':'E standard'
-  set('subtitle',part.part+' · '+tune+' · '+bpm+' BPM')
-  $('part').title=part.title+' · '+part.part+' · Open a guitar part'
+  set('subtitle',(part.id?'':part.part+' · ')+tune+' · '+bpm+' BPM')
+  $('part').title=part.title+' · Choose song'
+  $('part').setAttribute('aria-label','Choose song · '+part.title)
 }
 function speeds(){
   $('speed').replaceChildren()
@@ -316,8 +320,57 @@ $('auto').onchange=()=>speedWins=0
 
 
 let pending,partName,converted
-$('part').onclick=()=>openDialog($('parts'))
-$('builtIn').onclick=()=>{percent=75;choose(exercise());$('parts').close()}
+function setSongUrl(song){
+  // Put only built-in IDs in the URL. Uploaded files stay in this tab.
+  const url=new URL(location.href)
+  if(song?.id)url.searchParams.set('song',song.id)
+  else url.searchParams.delete('song')
+  if(url.hash==='#songs')url.hash=''
+  try{history.replaceState(history.state,'',url)}catch{}
+}
+function loadRig(rig){
+  Object.assign(values,rig)
+  $('amp').value=rig.amp
+  $('kit').value=rig.kitTone
+  $('groove').value=rig.style
+  $('beat').value=rig.beat
+  for(const id of ['drive','depth','compression','reverb','double','drumPunch','drumReverb']){
+    $(id).value=rig[id]
+    $(id).repaint()
+  }
+  clean();monitor()
+}
+function selectSong(song){
+  if($('songSounds').checked)loadRig(song.rig)
+  percent=75
+  choose(song)
+  setSongUrl(song)
+  $('parts').close()
+}
+for(const song of songs){
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='songChoice'
+  button.dataset.song=song.id
+  button.style.setProperty('--vinyl',song.colour)
+  button.innerHTML='<i class="recordDisc" aria-hidden="true"></i><span><b></b><small></small></span><span class="songTempo"></span>'+icon('Check')
+  button.querySelector('b').textContent=song.shortTitle||song.title
+  button.querySelector('small').textContent=(song.genre||song.part)+' · '+(song.tuning===dropD?'Drop D':'E standard')
+  button.querySelector('.songTempo').textContent=song.bpm+' BPM'
+  button.title=song.title+' · '+song.bars+' bars'
+  button.onclick=()=>selectSong(song)
+  $('songList').append(button)
+}
+function showSongs(){
+  $('songPicker').hidden=false
+  $('fileOptions').hidden=true
+  warn('','fileError')
+  for(const button of $('songList').children)button.setAttribute('aria-pressed',button.dataset.song===part.id)
+  if(!$('parts').open)openDialog($('parts'))
+  $('parts').scrollTop=0
+}
+$('part').onclick=showSongs
+$('backSongs').onclick=showSongs
 $('openFile').onclick=()=>$('file').click()
 function convert(){
   $('usePart').disabled=true
@@ -335,7 +388,7 @@ $('file').onchange=async()=>{
   const file=$('file').files[0]
   $('file').value=''
   if(!file)return
-  $('fileOptions').hidden=true;warn('','fileError')
+  $('songPicker').hidden=false;$('fileOptions').hidden=true;warn('','fileError')
   try{
     if(file.size>4*1024*1024)throw Error('Export a shorter guitar part under 4 MB.')
     pending=/\.midi?$/i.test(file.name)?parseMidi(await file.arrayBuffer()):parseXML(await file.text())
@@ -344,7 +397,10 @@ $('file').onchange=async()=>{
     $('track').selectedIndex=Math.max(0,pending.tracks.findIndex(t=>/rhythm|guitar|gtr/i.test(t.name)))
     inferTuning()
     $('tempo').value=pending.bpm
+    set('importName',partName)
+    $('songPicker').hidden=true
     $('fileOptions').hidden=false;convert()
+    $('parts').scrollTop=0
   }catch(e){warn(e.message,'fileError')}
 }
 function inferTuning(){
@@ -356,6 +412,7 @@ $('strings').onchange=$('tempo').oninput=convert
 $('usePart').onclick=()=>{
   percent=75
   choose(converted,Math.floor(converted.events[0].at/4))
+  setSongUrl(null)
   $('parts').close()
 }
 
@@ -566,4 +623,5 @@ document.addEventListener('visibilitychange',()=>{
 })
 window.addEventListener('pagehide',()=>{inputRequest++;band.pause();disconnect()})
 levels();inputUI();choose(part);tick()
+if(initialUrl.hash==='#songs')showSongs()
 

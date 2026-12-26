@@ -8,8 +8,8 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
-<link rel="stylesheet" href="stage.css?v=29">
-<script type="module" src="stage.js?v=29"></script>
+<link rel="stylesheet" href="stage.css?v=30">
+<script type="module" src="stage.js?v=30"></script>
 </head>
 <body>
 <header>
@@ -18,7 +18,8 @@
       <svg class="icon" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
       <svg class="mark" viewBox="0 0 46 42"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span>
     </a>
-    <button id="part" aria-label="Choose a guitar part" title="Choose a part or open your own file">
+    <button id="part" aria-label="Choose song" aria-haspopup="dialog" aria-controls="parts" title="Choose song">
+      <i data-icon="ListMusic"></i>
       <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
     </button>
   </div>
@@ -59,12 +60,16 @@
   </div>
 </footer>
 <dialog id="parts" aria-labelledby="partsTitle">
-  <div class="heading"><h2 id="partsTitle">Guitar part</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
-  <button class="file" id="builtIn"><i data-icon="Guitar"></i><span><b>Iron Pulse</b><small>Original exercise · 4 bars · E standard</small></span><i data-icon="Play"></i></button>
+  <div class="heading"><h2 id="partsTitle">Stage songs</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div id="songPicker">
+    <div id="songList" role="group" aria-label="Four-bar practice loops"></div>
+    <label class="useRig"><input type="checkbox" id="songSounds" checked>Use the song’s amp and drums</label>
+  </div>
   <button class="key wide" id="openFile"><i data-icon="Upload"></i>Open a guitar part</button>
   <input id="file" type="file" accept=".mid,.midi,.xml,.musicxml" hidden>
-  <p>Use a 4/4 MIDI file or uncompressed MusicXML. Guitar Pro can export MusicXML with string and fret positions. Files stay on this device.</p>
+  <small class="format">4/4 MIDI or uncompressed MusicXML · Opens locally</small>
   <div id="fileOptions" hidden>
+    <div class="row"><b id="importName"></b><button id="backSongs">Back to songs</button></div>
     <label class="row">Track<select id="track"></select></label>
     <label class="row">Tuning<select id="strings"><option>E standard</option><option>Drop D</option></select></label>
     <label class="row">Tempo · BPM<input id="tempo" type="number" min="40" max="180" step="1" value="120"></label>
@@ -101,7 +106,7 @@
     <p id="guideCal" role="status">Play one muted strum per click. The first four clicks are a count-in, then play eight times.</p>
   </details>
   <details><summary>How to play</summary>
-    <p>Press Play to hear the example. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line.</p>
+    <p>Choose a song from the title at the top. Press Play to hear the guide guitar. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line.</p>
     <p>Accuracy counts strums matching both timing and pitch. Chords are estimated from the root and a defining interval. With one pickup, identical pitches on different strings sound alike. The streak resets on a missed target.</p>
     <p>Space plays or pauses. R restarts. T switches views. F toggles full screen. M opens the mixer. Use + and − for speed, and the left and right keys to jump between bars.</p>
   </details>
