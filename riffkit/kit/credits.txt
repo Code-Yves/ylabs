@@ -35,8 +35,11 @@ the two responses and converts them to the playback sample rate.
 https://www.jester-dyne-productions.com/brutal-ir-pack/
 https://github.com/dashersw/coyopedal/tree/main/assets/cabinets
 
-Demo guitars
-Original arrangements using the bridge-pickup samples from
+Stage guide and demo guitars
+Stage uses 27 isolated notes from the 2022-09-11 FSBS direct bank.
+RiffKit trims, filters, level matches, pitch corrects and loops those
+CC0 recordings, then plays each phrase through its own guitar amps.
+The demos are original arrangements using the bridge-pickup samples from
 FreePats Electric Guitar FSBS (direct), version 2022-09-11. CC0 1.0.
 Notes are resampled, articulated and sequenced in RiffKit.
 https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html

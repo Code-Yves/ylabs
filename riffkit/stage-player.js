@@ -37,7 +37,7 @@ export class Player{
       if(!this.starting)this.status('')
     }
     if(!this.worker&&!this.local)try{
-      this.worker=new Worker(new URL('stage-worker.js?v=29',import.meta.url),{type:'module'})
+      this.worker=new Worker(new URL('stage-worker.js?v=31',import.meta.url),{type:'module'})
       this.worker.onmessage=({data})=>finish(data)
       this.worker.onerror=e=>{
         e.preventDefault()
@@ -52,9 +52,9 @@ export class Player{
   }
   async fallback(id,finish){
     try{
-      const [{band},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=29'),import('./drums.js?v=28'),import('./bass.js?v=28')])
-      const [kit,bank]=await Promise.all([loadKit(),loadBass()])
-      if(id===this.job)finish({id,result:band(this.data,kit,bank)})
+      const [{band,loadGuitar},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=31'),import('./drums.js?v=28'),import('./bass.js?v=28')])
+      const [kit,bank,pickups]=await Promise.all([loadKit(),loadBass(),loadGuitar()])
+      if(id===this.job)finish({id,result:band(this.data,kit,bank,pickups,this.cache??={})})
     }catch(e){if(id===this.job)this.fail(e.message)}
   }
   fail(reason){
@@ -82,9 +82,9 @@ export class Player{
     this.status('')
   }
   makeBuffers(){
-    const {drums,bass,guide,click,rate}=this.render
+    const {drums,bass,guide,guideR,click,rate}=this.render
     this.buffers={drums:this.sound.buffer(drums,rate),bass:this.sound.buffer([bass],rate),
-      guide:this.sound.buffer([guide],rate),click:this.sound.buffer([click],rate)}
+      guide:this.sound.buffer([guide,guideR],rate),click:this.sound.buffer([click],rate)}
   }
   node(buffer,at,offset,amount,loop){
     const src=this.ctx.createBufferSource(),level=this.ctx.createGain()

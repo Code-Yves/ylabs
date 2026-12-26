@@ -6,11 +6,11 @@ import {knob} from './knobs.js?v=25'
 import {estimatedDelay} from './meters.js?v=23'
 import {outputChoices,route} from './output.js'
 import {clickBar} from './song.js?v=28'
-import {songs} from './stage-songs.js?v=30'
+import {songs} from './stage-songs.js?v=31'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=29'
 import {Board} from './stage-draw.js?v=29'
-import {Player} from './stage-player.js?v=29'
+import {Player} from './stage-player.js?v=31'
 
 const $=s=>document.getElementById(s)
 const icon=n=>'<svg class="icon '+(['Play','Pause','Square'].includes(n)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+n+'"/></svg>'
@@ -30,6 +30,7 @@ const values={
   drums:load('rhythm-volume',66),bass:load('stage-bass',52),example:load('stage-example',53),guitar:load('guitar-volume',35),
   ...incoming,...linkedSong?.rig
 }
+let songBeat=!!linkedSong||!incoming.style||(values.style===styles[0]&&values.beat===0)
 if(!styles.includes(values.style))values.style=styles[0]
 values.drumReverb??=roomDefault(values.kitTone)
 let part=linkedSong||songs[0],segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
@@ -134,7 +135,7 @@ let renderTimer
 function prepare(){
   clearTimeout(renderTimer)
   const {amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}=values
-  band.prepare({segment,bpm:part.bpm*percent/100,settings:{amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}})
+  band.prepare({segment:{...segment,songId:part.id},bpm:part.bpm*percent/100,settings:{songBeat,amp,style,beat,kitTone,drive,depth,compression,reverb,drumPunch,drumReverb,double}})
 }
 function adjustSpeed(goal){
   const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
@@ -185,17 +186,30 @@ clean()
 $('kit').value=values.kitTone
 $('kit').onchange=()=>{values.kitTone=$('kit').value;prepare()}
 $('mix').onclick=()=>openDialog($('mixer'),false)
+const originalGroove=new Option('Song groove','song')
+$('groove').add(originalGroove)
 for(const s of styles)$('groove').add(new Option(s,s))
-$('groove').value=values.style
+function drumChoices(){
+  originalGroove.disabled=originalGroove.hidden=!part.id
+  if(!part.id)songBeat=false
+  $('groove').value=songBeat?'song':values.style
+  $('beat').hidden=songBeat
+  $('beat').value=values.beat
+}
 $('groove').onchange=()=>{
-  values.style=$('groove').value
-  values.double=profiles[values.style].double
+  songBeat=$('groove').value==='song'&&!!part.id
+  if(songBeat){
+    values.double=part.rig.double
+  }else{
+    values.style=$('groove').value
+    values.double=profiles[values.style].double
+    values.beat=0
+  }
   $('double').value=values.double;$('double').repaint()
-  $('beat').value=values.beat=0
-  prepare()
+  drumChoices();prepare()
 }
 for(let b=0;b<beatCount;b++)$('beat').add(new Option('Beat '+(b+1)+(b===4?' · Cowbell':''),b))
-$('beat').value=values.beat
+drumChoices()
 $('beat').onchange=()=>{values.beat=+$('beat').value;prepare()}
 
 function stats(){
@@ -226,10 +240,11 @@ function jump(i){
   const next=mod(i,segment.bars)*4
   clearScore(next);band.seek(next);paint()
 }
-function choose(next,start=0,bars=4){
+function choose(next,start=0,bars=4,defer=false){
   band.pause()
   part=next;segment=region(part,start,bars);band.frozen=0
-  clearScore();speeds();resetRail();resize();prepare()
+  drumChoices();clearScore();speeds();resetRail();resize()
+  if(!defer)prepare()
 }
 function paint(){
   const beat=band.position(),pos=mod(Math.max(0,beat),segment.beats)
@@ -332,8 +347,7 @@ function loadRig(rig){
   Object.assign(values,rig)
   $('amp').value=rig.amp
   $('kit').value=rig.kitTone
-  $('groove').value=rig.style
-  $('beat').value=rig.beat
+  songBeat=true
   for(const id of ['drive','depth','compression','reverb','double','drumPunch','drumReverb']){
     $(id).value=rig[id]
     $(id).repaint()
@@ -622,6 +636,11 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(band.playing||band.starting)pauseBand();stopCalibration()}
 })
 window.addEventListener('pagehide',()=>{inputRequest++;band.pause();disconnect()})
-levels();inputUI();choose(part);tick()
-if(initialUrl.hash==='#songs')showSongs()
+const picking=initialUrl.hash==='#songs'
+levels();inputUI();choose(part,0,4,picking);tick()
+if(picking){
+  // Avoid rendering an unused four-bar metal performance behind the menu.
+  $('parts').addEventListener('close',()=>{if(!band.data)prepare()},{once:true})
+  showSongs()
+}
 
