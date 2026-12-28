@@ -106,7 +106,7 @@ dialog strong{color:white}dialog #closeHelp{margin:20px 0 0 auto;display:flex}
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
 </defs></svg>
 <main><button id="returnStage">Back to Stage songs</button>
-<section class="plate" aria-label="Stereo audio recorder">
+<div id="chooser43" hidden style="padding:28px;background:#242424;border-radius:16px"><h2>Import a song</h2><p>Choose an MP3 or WAV to review and trim.</p><input id="audio43" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" style="font-size:16px"></div><section class="plate" aria-label="Stereo audio recorder">
 <i class="screw a"></i><i class="screw b"></i><i class="screw c"></i><i class="screw d"></i>
 <header>
 <div class="brand"><svg viewBox="0 0 52 42" aria-hidden="true"><rect x="1" y="3" width="50" height="36" rx="7" fill="#ff7340"/><path d="M10 39l3-6h26l3 6" fill="#242628"/><rect x="7" y="9" width="38" height="18" rx="9" fill="#232426"/><g fill="none" stroke="#ff7846" stroke-width="4"><circle cx="16.5" cy="18" r="4.5"/><circle cx="35.5" cy="18" r="4.5"/></g></svg><h1>Tapeout</h1><span class="model">RIFFKIT STAGE</span></div>
@@ -152,7 +152,7 @@ dialog strong{color:white}dialog #closeHelp{margin:20px 0 0 auto;display:flex}
 <canvas id="waveView" width="1200" height="120" aria-label="Selected audio in orange. Click to move the nearest edge."></canvas>
 <label>Start <input type="range" id="fromRange" min="0" step="0.001"><input aria-label="Start in seconds" type="number" min="0" step=".001" id="fromTime">s</label>
 <label>End <input type="range" id="toRange" min="0" step="0.001"><input aria-label="End in seconds" type="number" min="0" step=".001" id="toTime">s</label>
-<footer><button id="hear">Play cut</button><button id="resetCut">Reset cut</button><button id="approve">Save edits &amp; open Stage</button></footer>
+<footer><button id="hear">Play cut</button><button id="resetCut">Reset cut</button><button id="approve">Add to Stage</button></footer>
 <p id="cutInfo" role="status"></p>
 </section>
 </main>
@@ -514,7 +514,8 @@ function tapes(action,key,value){
 const panel=byId('review'),canvas=byId('waveView'),info=byId('cutInfo'),save=byId('approve')
 let activeTake,autoWrite;let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
 const stageParams=new URLSearchParams(location.search)
-stageParams.set('v','42')
+stageParams.set('v','43')
+const importing43=stageParams.has('import');stageParams.delete('import')
 const stageURL='./stage.html?'+stageParams.toString()+'#songs'
 byId('returnStage').onclick=()=>location.assign(stageURL)
 byId('tapeName').oninput=()=>{unsaved=true}
@@ -544,7 +545,7 @@ function paintCut(){
   const el=byId(key+kind)
   el.max=(frames/RATE).toFixed(3);el.value=(v/RATE).toFixed(3)
  }
- info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Save edits to keep this selection.'
+ info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Add to Stage to keep this selection.'
 }
 async function review(blob,n){
  full=blob;frames=n;peaks=[];left=0;right=n
@@ -552,6 +553,7 @@ async function review(blob,n){
  activeTake={id:crypto.randomUUID(),created:Date.now(),title:byId('tapeName').value,wav:blob,duration:n/RATE}
  const identity=activeTake
  rec.disabled=save.disabled=byId('returnStage').disabled=true
+ if(importing43){panel.hidden=false;paintCut();save.disabled=false;byId('returnStage').disabled=false;say('Review the cut and name your song.')}else{
  say('Saving to Stage…')
  autoWrite=tapes('put',null,identity).then(()=>{
   if(activeTake!==identity)return
@@ -559,6 +561,7 @@ async function review(blob,n){
  },()=>say('Could not auto-save. Check storage or download the WAV.',true)).finally(()=>{
   if(activeTake===identity)rec.disabled=save.disabled=byId('returnStage').disabled=false
  })
+ }
  panel.hidden=false;paintCut();panel.scrollIntoView({block:'nearest'})
  for(let i=0;i<n;i+=RATE*10){
   const data=new Uint8Array(await blob.slice(44+i*6,44+Math.min(n,i+RATE*10)*6).arrayBuffer())
@@ -609,6 +612,42 @@ save.onclick=async()=>{
  }catch{
   saving=save.disabled=rec.disabled=false
   info.textContent='Save failed. Check browser storage or download the original WAV above.'
+ }
+}
+const file43=byId('audio43')
+if(importing43){
+ stageParams.delete('import')
+ document.querySelector('.plate').hidden=true
+ document.querySelector('.plate').style.display='none'
+ byId('chooser43').hidden=false
+ file43.onchange=async()=>{
+  const file=file43.files[0]
+  if(!file)return
+  file43.disabled=true
+  try{
+   say('Opening audio…')
+   const ctx=new OfflineAudioContext(2,1,RATE)
+   const audio=await ctx.decodeAudioData(await file.arrayBuffer())
+   if(audio.duration>1800||audio.duration<.01)throw Error('Choose a song between 0.01 seconds and 30 minutes.')
+   const l=audio.getChannelData(0),r=audio.numberOfChannels===1?l:audio.getChannelData(1)
+   const chunks=[]
+   for(let i=0;i<audio.length;i+=RATE*5){
+    const block=new Uint8Array(Math.min(RATE*5,audio.length-i)*6)
+    let p=0
+    for(let j=i;j<i+block.length/6;j++){
+     for(let c=0;c<2;c++){
+      const v=Math.round(Math.max(-1,Math.min(1,c?r[j]:l[j]))*8388607)
+      block[p++]=v;block[p++]=v>>8;block[p++]=v>>16
+     }
+    }
+    chunks.push(new Blob([block]))
+   }
+   const blob=buildWave(chunks,audio.length)
+   objectURL=URL.createObjectURL(blob);player.src=objectURL
+   deck.done(file.name.replace(/\.(wav|mp3)$/i,'')+'.wav',audio.length)
+   byId('chooser43').hidden=true
+   await review(blob,audio.length)
+  }catch(e){say('Could not import this audio. '+e.message,true);file43.disabled=false;file43.value=''}
  }
 }
 </script></body></html>
