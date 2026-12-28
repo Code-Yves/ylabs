@@ -36,7 +36,7 @@ async function refresh(){
    const audio=row.querySelector('audio')
    row.ontoggle=()=>{
     if(!row.open){if(playing===audio)quiet();return}
-    for(const other of list.children)if(other!==row)other.open=false
+    for(const other of list.querySelectorAll("details"))if(other!==row)other.open=false
     quiet();playing=audio;source=URL.createObjectURL(song.wav);audio.src=source
    }
    audio.onplay=()=>parts.dispatchEvent(new Event('tapeplay'))
@@ -47,7 +47,12 @@ async function refresh(){
     if(!confirm('Delete “'+song.title+'” from this browser?'))return
     try{await tapes('delete',song.id);await refresh()}catch{alert('Could not delete the recording.')}
    }
-   list.append(row)
+   const entry=document.createElement('article')
+   entry.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start'
+   remove.style.cssText='color:#ffac94;margin-top:8px'
+   remove.setAttribute('aria-label','Delete '+song.title)
+   entry.append(row,remove)
+   list.append(entry)
   }
  }catch{list.textContent='Browser storage unavailable. You can still record and download WAV files.'}
 }
