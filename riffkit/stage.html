@@ -9,7 +9,7 @@
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=42"></script>
+<script type="module" src="stage.js?v=43"></script>
 <style>
 #parts .heading{display:flex;align-items:center;gap:10px}
 #parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
@@ -49,6 +49,36 @@ body.tape #chapters button{min-width:64px}
  #songList .songChoice{grid-template-columns:auto minmax(0,1fr) auto}
  .songTools{grid-column:2/-1;justify-content:flex-end}
 }
+#parts{width:min(670px,95vw);padding:22px}
+#parts .heading{margin-bottom:18px}
+#parts #partsTitle{font:700 23px/1.2 Space,DM,sans-serif;letter-spacing:-.03em}
+#parts #recordTape,#parts .runTape,#parts .more,#adding a,#parts #reconnect,#parts .songTools button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;height:36px;padding:0 14px;border-radius:8px;font:700 14px/1 DM,system-ui;white-space:nowrap;border:1px solid #ffffff20;text-decoration:none}
+#parts #recordTape,#parts .runTape{background:#ff925c;color:#20130e}
+#parts #recordTape:hover,#parts .runTape:hover{background:#ffb58f}
+#parts .more{background:transparent;color:#eee;font-size:20px;width:36px;padding:0}
+#parts .more:hover,#adding a:hover,#parts .songTools button:hover{background:#47413c}
+#parts .songChoice{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;gap:10px;padding:10px 12px;border-radius:12px;margin:0;align-items:center}
+#parts #songList{display:grid;gap:8px}
+#parts .preview{width:36px;height:36px;min-height:36px;min-width:36px;font-size:14px}
+#parts .songTitle{min-height:38px;padding:0}
+#parts .songTitle b{font:700 16px/1.25 DM,system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+#parts .songTitle small,#parts #macHelp{font:400 13px/1.4 DM,system-ui;color:#ccc7c1}
+#parts .songTools{grid-column:2/-1;display:flex;flex-wrap:wrap;justify-content:flex-end}
+#parts .songTools button{font-size:13px;min-height:32px;height:32px}
+#parts [hidden]{display:none!important}
+#adding{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+#adding a,#parts #reconnect{background:#333;color:white}
+#macHelp{margin:12px 0 0}
+#macHelp a{color:#ffac7b}
+#parts #reconnect{margin-left:6px;font-size:12px;height:30px;min-height:30px}
+#parts progress{display:block;height:4px;width:100%;accent-color:#ff935d}
+#mode43{display:flex;gap:5px;margin-right:10px}
+#mode43 button,.stemLevel button{border-radius:7px;font-size:13px;background:#292929;padding:7px 10px;color:#eee}
+#mode43 button[aria-pressed=true],.stemLevel button[aria-pressed=true]{background:#ff945e;color:#17120d}
+#mode43 button:disabled{opacity:.45}
+@media(max-width:560px){#parts{padding:12px}#parts .songChoice{gap:6px;padding:8px;grid-template-columns:34px minmax(0,1fr) auto auto}#parts .runTape,#parts #recordTape{padding:0 9px}#parts #partsTitle{font-size:19px}#mode43{gap:2px}#mode43 button{padding:5px}.stemLevel button{width:55px;padding:4px}}
+
+#mode43[hidden]{display:none!important}
 </style>
 
 </head>
@@ -63,7 +93,7 @@ body.tape #chapters button{min-width:64px}
       <i data-icon="ListMusic"></i>
       <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
     </button>
-    <a id="stageTapeout" href="./tapeout.html?v=42" title="Record and trim audio for Stage">Tapeout</a>
+    <a id="stageTapeout" href="./tapeout.html?v=43" title="Record and trim audio for Stage">Tapeout</a>
   </div>
   <div class="switch" role="group" aria-label="Note view">
     <button id="stage" aria-pressed="true" title="Stage view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</button>
@@ -96,7 +126,7 @@ body.tape #chapters button{min-width:64px}
     <label class="key speed"><select id="speed" aria-label="Practice speed"></select><i data-icon="ChevronDown"></i></label>
     <div id="bar">Bar 1 <span>/ 4</span></div>
     <div class="space"></div>
-    <div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
+    <div id="mode43" hidden><button id="guide43">Rhythm</button><button id="free43">Free Play</button></div><div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
       <button id="rhythm" aria-pressed="true">Rhythm</button>
       <button id="lead" aria-pressed="false">Lead</button>
     </div>
@@ -111,21 +141,11 @@ body.tape #chapters button{min-width:64px}
 </footer>
 <dialog id="parts" aria-labelledby="partsTitle">
   <div class="heading"><h2 id="partsTitle">Stage songs</h2>
-    <a id="recordTape" href="./tapeout.html?v=42" title="Record and trim in Tapeout">+ Add song</a><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+    <button id="recordTape" aria-controls="adding" aria-expanded="false">+ Add song</button><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <div id="songPicker">
-    <div class="listGuide"><span><i data-icon="Headphones"></i>Preview</span><span>Play along or choose a part</span></div>
-    <div id="songList" role="group" aria-label="Songs and practice loops"></div>
-    <button id="restoreSongs" hidden class="key wide"></button><label class="useRig"><input type="checkbox" id="songSounds" checked>Use each song’s presets</label>
-  </div>
-  <button class="key wide" id="openFile"><i data-icon="Upload"></i>Open a guitar part</button>
-  <input id="file" type="file" accept=".mid,.midi,.xml,.musicxml" hidden>
-  <small class="format">4/4 MIDI or uncompressed MusicXML · Opens locally</small>
-  <div id="fileOptions" hidden>
-    <div class="row"><b id="importName"></b><button id="backSongs">Back to songs</button></div>
-    <label class="row">Track<select id="track"></select></label>
-    <label class="row">Tuning<select id="strings"><option>E standard</option><option>Drop D</option></select></label>
-    <label class="row">Tempo · BPM<input id="tempo" type="number" min="40" max="180" step="1" value="120"></label>
-    <p id="partInfo"></p><button class="primary wide" id="usePart">Load part</button>
+    <div id="adding" hidden><a href="./tapeout.html?v=43">Record in Tapeout</a><a href="./tapeout.html?v=43&amp;import=1">Import MP3 / WAV</a></div>
+    <div id="songList" role="group" aria-label="Songs"></div>
+    <div id="macHelp" hidden><span id="macState">For automatic analysis, </span> <a href="./mac.html" target="_blank" rel="noopener">Set up Mac helper</a> <button id="reconnect">Reconnect</button></div>
   </div><p class="error" id="fileError" role="alert" hidden></p>
 </dialog>
 <dialog id="loops" aria-labelledby="loopsTitle">
@@ -175,5 +195,5 @@ body.tape #chapters button{min-width:64px}
   <div class="row choice"><select id="groove" aria-label="Drum style"></select><select id="beat" aria-label="Drum beat"></select></div>
   <div class="knobs" id="shell"></div></div>
 </dialog>
-<dialog id="tapeMixer"><div class="heading"><h2>Recording mix</h2><button class="close" aria-label="Close">×</button></div><div id="tapeRack"></div><small>The guitar track includes rhythm and lead. For individual levels, use Notes &amp; instruments → Separate instruments in Stage songs.</small></dialog>
+<dialog id="tapeMixer"><div class="heading"><h2>Recording mix</h2><button class="close" aria-label="Close">×</button></div><div id="tapeRack"></div><small>The guitar track includes rhythm and lead. Individual levels appear after Mac analysis.</small></dialog>
 </body></html>
