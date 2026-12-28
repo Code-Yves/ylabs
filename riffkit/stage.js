@@ -130,14 +130,21 @@ for(const dialog of document.querySelectorAll('dialog')){
 function formatLabel(){
   const pct=percent+'%',bpm=+((part.bpm*percent/100).toFixed(1))
   $('speed').title=pct+' · '+bpm+' BPM'
-  set('title',part.shortTitle||part.title)
+  set('title',labelFor(part))
+  if(part.tape){
+    set('subtitle','Tapeout · '+(part.events.length?'Estimated notes':'Play along'))
+    document.title=part.title+' · RiffKit Stage'
+    $('part').title=part.title;$('part').setAttribute('aria-label','Choose song · '+part.title)
+    return
+  }
   const tune=part.tuning[0]===38?'Drop D':'E standard'
   set('subtitle',(part.id?'':part.part+' · ')+tune+' · '+bpm+' BPM')
-  document.title=(part.shortTitle||part.title)+' · '+(part.role==='lead'?'Lead':'Rhythm')+' guitar · RiffKit Stage'
+  document.title=labelFor(part)+' · '+(part.role==='lead'?'Lead':'Rhythm')+' guitar · RiffKit Stage'
   $('part').title=part.title+' · Choose song'
   $('part').setAttribute('aria-label','Choose song · '+part.title)
 }
 function speeds(){
+  if(part.tape){percent=100;formatLabel();return}
   $('speed').replaceChildren()
   for(let n=50;n<=125;n+=5)if(n*part.bpm<=18000&&n*part.bpm>=4000)$('speed').add(new Option(n+'%',n))
   percent=clamp(percent,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
@@ -148,6 +155,10 @@ function prepare(){
   clearTimeout(renderTimer);renderTimer=null
   const {style,beat,kitTone,drumPunch,drumReverb,double}=values
   voices[part.role||'rhythm']=voice(values)
+  if(part.tape){
+    band.job++;band.data={segment,record:{}};band.ready=true;band.broken=false;band.render=null;band.buffers=null;band.status('')
+    return
+  }
   if(part.sections){
     band.prepare({segment,bpm:part.bpm*percent/100,record:{id:part.id,bars:part.bars,tempo:part.bpm}})
     return
@@ -158,6 +169,7 @@ function prepare(){
     bpm:part.bpm*percent/100,settings:{songBeat,style,beat,kitTone,drumPunch,drumReverb,double,...voices.rhythm}})
 }
 function adjustSpeed(goal){
+  if(part.tape)return
   const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
   if(v===percent)return
   percent=v;$('speed').value=v;formatLabel();speedWins=0;prepare()
@@ -319,6 +331,7 @@ function resetRail(){
     $('barRail').append(b)
   }
   painted=-1
+  if(part.tape){Array.from($('barRail').children).forEach((b,i)=>{b.title='Jump to '+tapeClock((segment.start+i)*240/part.bpm);b.setAttribute('aria-label',b.title)});set('length',tapeClock(segment.beats*60/part.bpm));return}
   set('length',segment.bars+(segment.bars===1?' bar':' bars'))
 }
 function jump(i){
@@ -327,6 +340,9 @@ function jump(i){
 }
 function choose(next,start=0,bars=next.sections?next.bars:4,defer=false){
   band.pause()
+  document.body.classList.toggle('tape',!!next.tape)
+  document.body.classList.toggle('noNotes',!!next.tape&&!next.events.length)
+  if($('tapeMix'))$('tapeMix').hidden=!next.tape
   part=next;segment=region(part,start,bars);band.frozen=0
   partControls();drumChoices();clearScore();speeds();resetRail();resize()
   if(!defer)prepare()
@@ -346,7 +362,8 @@ function paint(){
       if(active)b.setAttribute('aria-current','true')
       else b.removeAttribute('aria-current')
     }
-    $('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
+    if(part.tape)set('bar',tapeClock((segment.start*4+pos)*60/part.bpm)+' / '+tapeClock(part.tape.duration))
+    else $('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
   }
   if(part.sections&&part.role==='lead'&&!isCount){
     const next=segment.events.find(e=>e.at>pos+.02)
@@ -368,7 +385,7 @@ function toggle(){
   if(band.playing||band.starting)return pauseBand()
   $('summary').hidden=true
   band.play(!band.frozen&&$('countIn').checked)
-  if(!previewed&&!connected){
+  if(!part.tape&&!previewed&&!connected){
     previewed=true
     set('summary','Listen along · Connect guitar for scoring')
     $('summary').hidden=false
@@ -384,7 +401,7 @@ let feedbackTimer,keyboardFocus=false
 document.addEventListener('pointerdown',()=>keyboardFocus=false,true)
 function tick(){
   if(band.playing){
-    if(connected){
+    if(connected&&(!part.tape||part.events.length)){
       const pos=band.position(band.ctx.currentTime-inputDelay-offset/1000)
       reader.read((beat,samples,rate)=>score.pick(beat,band.period,samples,rate))
       score.transition(pos,band.period,band.ctx.sampleRate,()=>reader.recent(channel))
@@ -411,7 +428,7 @@ function newLoop(){
   const first=+$('start').value
   const n=+$('bars').value||segment.bars
   $('bars').replaceChildren()
-  for(let i=1;i<=Math.min(part.sections?part.bars:4,part.bars-first);i++)$('bars').add(new Option(i+(i===1?' bar':' bars'),i))
+  for(let i=1;i<=Math.min(part.sections?part.bars:4,part.bars-first);i++)$('bars').add(new Option(part.tape?tapeClock(i*240/part.bpm):i+(i===1?' bar':' bars'),i))
   $('bars').value=Math.min(n,part.bars-first)
   loopInfo()
 }
@@ -421,11 +438,12 @@ function loopInfo(){
   const range=loop.bars===1?'Bar '+(loop.start+1):'Bars '+(loop.start+1)+'–'+(loop.start+loop.bars)
   const unit=part.role==='lead'?'note':'strum'
   set('loopInfo',n?range+' · '+n+' '+unit+(n===1?'':'s'):'No guitar notes in these bars. Pick another range.')
-  $('applyLoop').disabled=!n
+  if(part.tape)set('loopInfo',tapeClock(loop.start*240/part.bpm)+' – '+tapeClock((loop.start+loop.bars)*240/part.bpm))
+  $('applyLoop').disabled=!part.tape&&!n
 }
 $('cycle').onclick=()=>{
   $('start').replaceChildren();$('bars').replaceChildren()
-  for(let i=0;i<part.bars;i++)$('start').add(new Option('Bar '+(i+1),i))
+  for(let i=0;i<part.bars;i++)$('start').add(new Option(part.tape?tapeClock(i*240/part.bpm):'Bar '+(i+1),i))
   $('start').value=segment.start;newLoop();openDialog($('loops'))
 }
 $('start').onchange=newLoop
@@ -807,7 +825,7 @@ document.addEventListener('keydown',e=>{
   if(keyboardFocus&&e.target.matches('button,a')&&key===' ')return
   if(key==='escape'&&document.body.classList.contains('focusMode'))return focusMode(false)
   if(e.target.matches('[type=range]')&&key.startsWith('arrow'))return
-  const actions={' ':toggle,r:restart,t:()=>switchView(!tab),f:fullscreen,m:()=>$('mix').click(),
+  const actions={' ':toggle,r:restart,t:()=>switchView(!tab),f:fullscreen,m:()=>$(part.tape?'tapeMix':'mix').click(),
     arrowleft:()=>jump(Math.floor(lastPos/4)-1),arrowright:()=>jump(Math.floor(lastPos/4)+1),
     '+':()=>adjustSpeed(percent+5),'=':()=>adjustSpeed(percent+5),'-':()=>adjustSpeed(percent-5)}
   if(!Object.hasOwn(actions,key))return
@@ -819,6 +837,257 @@ document.addEventListener('visibilitychange',()=>{
 })
 window.addEventListener('pagehide',()=>{inputRequest++;audition.stop();band.pause();disconnect()})
 $("parts").addEventListener("tapeplay",()=>audition.stop())
+function tapes(action,key,value){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('riffkit-tapeout',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id'})
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result
+   try{
+    const tx=db.transaction('songs',action==='getAll'?'readonly':'readwrite')
+    const store=tx.objectStore('songs')
+    const op=action==='getAll'?store.getAll():action==='delete'?store.delete(key):store.put(value)
+    tx.oncomplete=()=>resolve(op.result)
+    tx.onabort=()=>reject(tx.error)
+   }catch(e){reject(e)}
+   finally{db.close()}
+  }
+ })
+}
+// Local recordings have an exact seconds grid. No fabricated tempo or notes.
+function tapeClock(t){
+ const s=Math.max(0,Math.floor(t))
+ return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
+}
+function songPrefs(){
+ try{return JSON.parse(localStorage.getItem('riffkit-library-v2')||'{}')||{}}catch{return {}}
+}
+function labelFor(p){return (p.id&&songPrefs()[p.id]?.name)||p.shortTitle||p.title}
+function setupTapes(){
+ const names=['vocals','guitar','drums','bass','piano','other'],list=$('songList'),dlg=$('parts')
+ const pref=songPrefs()
+ let loading=0,preview,previewURL,job,items=[]
+ window.addEventListener('beforeunload',e=>{if(job){e.preventDefault();e.returnValue=''}})
+ const action=(el,name,cb)=>{
+  const b=document.createElement('button');b.textContent=name;b.onclick=cb;el.append(b);return b
+ }
+ function stop(){
+  if(preview){preview.pause();preview.btn.textContent='▶';preview=null;URL.revokeObjectURL(previewURL)}
+ }
+ function updateFactory(){
+  let missing=0
+  for(const [id,entry] of rows){
+   const {row}=entry
+   row.hidden=!!pref[id]?.removed
+   if(row.hidden)missing++
+   const name=pref[id]?.name||entry.base
+   entry.title=name
+   row.querySelector('b').firstChild.nodeValue=name
+   row.querySelector('.songTitle').title='Open '+name
+   entry.button.setAttribute('aria-label','Preview '+name)
+   for(const b of row.querySelectorAll('[data-role]'))b.setAttribute('aria-label',b.textContent+' · '+name)
+  }
+  $('restoreSongs').hidden=!missing
+  $('restoreSongs').textContent='Restore preloaded songs ('+missing+')'
+  formatLabel()
+ }
+ function storePrefs(){
+  try{localStorage.setItem('riffkit-library-v2',JSON.stringify(pref));updateFactory()}
+  catch{alert('Could not save these song settings in this browser.')}
+ }
+ function tools(row,id,name,tape){
+  const box=document.createElement('div');box.className='songTools';row.append(box)
+  action(box,'Rename',async()=>{
+   const next=prompt('Song name',tape?tape.title:pref[id]?.name||name)?.trim().slice(0,96)
+   if(!next)return
+   if(!tape){pref[id]={...pref[id],name:next};storePrefs();return}
+   try{
+    await tapes('put',null,{...tape,title:next})
+    tape.title=next;row.querySelector('b').textContent=next
+    if(part.tape?.id===id){part.title=next;part.tape.title=next;formatLabel()}
+   }catch{alert('Could not rename the recording.')}
+  })
+  action(box,'Delete',async()=>{
+   if(!confirm(tape?'Delete “'+tape.title+'” and its saved edits from this browser?':'Remove “'+(pref[id]?.name||name)+'” from this browser? You can restore preloaded songs later.'))return
+   stop();audition.stop()
+   if(tape){
+    if(job?.id===id)job.cancel()
+    try{
+     await tapes('delete',id);row.remove()
+     if(part.tape?.id===id){band.pause();selectSong(songs.find(s=>!pref[s.id]?.removed)||songs[0],'rhythm');showSongs()}
+    }catch{alert('Could not delete this recording.')}
+   }else{pref[id]={...pref[id],removed:true};storePrefs()}
+  }).className='removeSong'
+  return box
+ }
+ for(const [id,entry] of rows){entry.base=entry.title;tools(entry.row,id,entry.title)}
+ $('restoreSongs').onclick=()=>{for(const v of Object.values(pref))delete v.removed;storePrefs()}
+ updateFactory()
+ const regular=band.swap.bind(band)
+ band.swap=function(count=false){
+  if(!part.tape)return regular(count)
+  count=false // Time sections are not a measured musical tempo.
+  const ctx=this.ctx,at=ctx.currentTime+.055
+  const p=Math.max(0,this.playing?this.position(at):this.frozen)%segment.beats
+  this.silence(ctx.currentTime)
+  const seconds=60/part.bpm
+  const start=segment.start*4*seconds,end=start+segment.beats*seconds
+  this.period=seconds
+  const base=at+(count?4*seconds:0)
+  if(count)this.nodes.click=this.node(sound.buffer([clickBar(ctx.sampleRate,part.bpm)],ctx.sampleRate),at,0,.6,false)
+  for(const [name,buf] of Object.entries(part.audio)){
+   const src=ctx.createBufferSource(),level=ctx.createGain()
+   src.buffer=buf;src.loop=true;src.loopStart=start;src.loopEnd=Math.min(end,buf.duration)
+   src.connect(level);level.connect(sound.out)
+   level.gain.value=part.mix[name]??1
+   src.onended=()=>{src.disconnect();level.disconnect()}
+   src.start(base,start+p*seconds)
+   this.nodes[name==='mix'?'original':'stem_'+name]={src,level,at:base}
+  }
+  this.zero=base-p*seconds;this.playing=true
+ }
+ async function decode(song){
+  const ctx=new OfflineAudioContext(2,1,44100)
+  return ctx.decodeAudioData(await song.wav.arrayBuffer())
+ }
+ async function unpack(blob){
+  const samples=new Int16Array(await blob.arrayBuffer())
+  const buf=new AudioBuffer({numberOfChannels:2,length:samples.length/2,sampleRate:44100})
+  const l=buf.getChannelData(0),r=buf.getChannelData(1)
+  for(let i=0;i<l.length;i++){l[i]=samples[2*i]/32768;r[i]=samples[2*i+1]/32768}
+  return buf
+ }
+ function mixer(){
+  const rack=$('tapeRack');rack.replaceChildren()
+  const song=part.tape
+  if(!song)return
+  for(const name of Object.keys(part.audio)){
+   const row=document.createElement('div');row.className='stemLevel'
+   const title=name==='mix'?'Recording':name[0].toUpperCase()+name.slice(1)
+   row.innerHTML='<span></span><input type="range" min="0" max="125" step="1"><output></output>'
+   row.firstChild.textContent=title
+   const slider=row.querySelector('input'),out=row.querySelector('output')
+   slider.setAttribute('aria-label',title+' volume')
+   slider.value=Math.round((part.mix[name]??1)*100)
+   let prior=100
+   const mute=action(row,'Mute',()=>{if(+slider.value){prior=+slider.value;slider.value=0}else slider.value=prior;slider.oninput()})
+   slider.oninput=()=>{
+    const v=+slider.value;out.textContent=v+'%';mute.textContent=v?'Mute':'Unmute'
+    part.mix[name]=v/100
+    band.volume(name==='mix'?'original':'stem_'+name,v/100)
+    try{localStorage.setItem('rk-mix-'+song.id,JSON.stringify(part.mix))}catch{}
+   }
+   slider.oninput();rack.append(row)
+  }
+ }
+ $('tapeMix').onclick=()=>openDialog($('tapeMixer'),false)
+ async function play(song,useStems,withNotes=true){
+  const token=++loading
+  audition.stop();stop();warn('Loading recording…','fileError')
+  try{
+   const audio={}
+   if(useStems&&song.stems){for(const name of names)audio[name]=await unpack(song.stems[name])}
+   else audio.mix=await decode(song)
+   if(!dlg.open||token!==loading)return
+   const duration=Object.values(audio)[0].duration,bars=Math.max(1,Math.round(duration/2))
+   const bpm=bars*240/duration,scale=bpm/60
+   const guide=withNotes?song.guide||[]:[]
+   const events=guide.map(e=>({at:e.start*scale,len:e.seconds*scale,notes:e.notes}))
+   const sections=[]
+   for(let i=0;i<bars;i+=6)sections.push([tapeClock(i*4/scale),i])
+   let mix={}
+   try{mix=JSON.parse(localStorage.getItem('rk-mix-'+song.id)||'{}')}catch{}
+   percent=100
+   choose({tape:song,audio,mix,title:song.title,part:'Tapeout',events,bars,bpm,sections,tuning:song.drop?dropD:standard},0,bars)
+   mixer();setSongUrl(null);dlg.close();warn('','fileError')
+  }catch(e){warn('Recording could not open. Try Original mix. '+e.message,'fileError')}
+ }
+ function render(song){
+  const row=document.createElement('div')
+  row.className='songChoice tapeSong';row.style.setProperty('--vinyl','#ff955d')
+  row.innerHTML='<button class="preview">▶</button><button class="songTitle"><b></b><small></small></button><button class="key runTape">Play along</button>'
+  row.querySelector('b').textContent=song.title
+  const info=row.querySelector('small')
+  const btn=row.firstChild
+  btn.setAttribute('aria-label','Preview '+song.title)
+  btn.onclick=()=>{
+   const same=preview?.btn===btn;stop();audition.stop();if(same)return
+   previewURL=URL.createObjectURL(song.wav);preview=new Audio(previewURL)
+   preview.btn=btn;btn.textContent='■';preview.onended=stop
+   preview.play().catch(()=>{if(preview?.btn===btn)stop()})
+  }
+  const box=tools(row,song.id,song.title,song)
+  const opts=document.createElement('details');opts.className='analysis'
+  opts.innerHTML='<summary>Notes &amp; instruments</summary><div class="process"><select aria-label="Note source"><option value="mix">Full mix</option><option value="left">Left</option><option value="right">Right</option><option value="sides">Sides</option><option value="guitar">Guitar stem</option></select><select aria-label="Guitar tuning"><option>E standard</option><option>Drop D</option></select></div><small>Estimates one note at a time. For a full mix, separate instruments first, then detect notes on Guitar. Separation downloads a large model and can take several minutes on this Mac.</small><p role="status"></p>'
+  const controls=opts.querySelector('.process'),[channel,tuning]=opts.querySelectorAll('select'),progress=opts.querySelector('p')
+  tuning.selectedIndex=song.drop?1:0
+  function update(){
+   info.textContent='Tapeout · '+tapeClock(song.duration)+(song.stems?' · 6 stems':'')+(song.guide?.length?' · Estimated notes':'')
+   channel.lastElementChild.disabled=!song.stems
+   if(song.stems)channel.value='guitar'
+  }
+  update()
+  row.querySelector('.songTitle').onclick=row.querySelector('.runTape').onclick=()=>play(song,true)
+  action(controls,'Original mix',()=>play(song,false,false))
+  action(controls,'Save WAV',()=>{
+   const a=document.createElement('a');a.href=URL.createObjectURL(song.wav);a.download=song.title+'.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  })
+  const detect=action(controls,'Detect notes',()=>process(false))
+  const split=action(controls,'Separate instruments',()=>process(true))
+  const cancel=action(controls,'Cancel',()=>job?.cancel());cancel.hidden=true
+  async function process(separate){
+   if(job){progress.textContent='Finish the other analysis first.';return}
+   if(separate&&song.stems){progress.textContent='Already separated. Choose Play along, then Mix.';return}
+   const mode=separate?'split':channel.value,drop=tuning.selectedIndex===1
+   stop();audition.stop()
+   let worker,cancelled=false
+   const finish=()=>{worker?.terminate();job=null;detect.disabled=split.disabled=false;cancel.hidden=true;for(const b of box.children)b.disabled=false}
+   job={id:song.id,cancel(){cancelled=true;finish();progress.textContent='Cancelled.'}}
+   for(const b of box.children)b.disabled=true
+   detect.disabled=split.disabled=true;cancel.hidden=false
+   progress.textContent='Reading recording…'
+   try{
+    if(separate&&!confirm('Separate six instruments locally? The model download is about 136 MB and the saved stems use about 64 MB per minute. Keep Stage open while it runs.')){finish();return}
+    const data=mode==='guitar'?await unpack(song.stems.guitar):await decode(song)
+    if(cancelled)return
+    const L=data.getChannelData(0).slice(),R=data.getChannelData(1).slice()
+    worker=new Worker('./tape-analysis.js?v=42',{type:'module'})
+    progress.textContent=separate?'Loading six-stem model…':'Detecting notes…'
+    worker.onerror=()=>{progress.textContent='Could not start analysis. Check your connection.';finish()}
+    worker.onmessage=async({data:result})=>{
+     if(result.status){progress.textContent=result.status;return}
+     cancel.hidden=true
+     try{
+      if(result.error)throw Error(result.error)
+      if(result.guide&&!result.guide.length)throw Error('No clear notes found. Try another source.')
+      const next={...song,...result}
+      if(result.guide)next.drop=drop
+      await tapes('put',null,next)
+      Object.assign(song,next);update()
+      progress.textContent=result.stems?'Ready. Use Play along → Mix for instrument levels, or detect notes on Guitar.':result.guide.length+' estimated notes saved. Choose Play along.'
+     }catch(e){progress.textContent='Original kept. '+e.message}
+     finally{finish()}
+    }
+    worker.postMessage({L,R,channel:mode,tuning:drop?dropD:standard},[L.buffer,R.buffer])
+   }catch(e){if(!cancelled){progress.textContent=e.message;finish()}}
+  }
+  row.append(opts);list.prepend(row)
+ }
+ async function refresh(){
+  try{
+   items=await tapes('getAll')
+   list.querySelectorAll('.tapeSong').forEach(e=>e.remove())
+   items.sort((a,b)=>a.created-b.created).forEach(render)
+  }catch{warn('Could not open local recordings.','fileError')}
+ }
+ list.addEventListener('click',e=>{if(!e.target.closest('.tapeSong'))stop()},true)
+ dlg.addEventListener('close',()=>{loading++;stop()})
+ window.addEventListener('pageshow',e=>{if(e.persisted&&!job)refresh()})
+ refresh()
+}
+
+if($('restoreSongs'))setupTapes()
 const picking=initialUrl.hash==='#songs'
 const firstRange=ranges(part).find(r=>r.key===initialUrl.searchParams.get('section'))
 levels();inputUI();choose(part,firstRange?.start??0,firstRange?.bars,picking);tick()
@@ -827,5 +1096,6 @@ if(picking){
   $('parts').addEventListener('close',()=>{if(!band.data)prepare()},{once:true})
   showSongs()
 }
+
 
 
