@@ -2,7 +2,7 @@ import {tapes} from './tape-store.js'
 const picker=document.getElementById('songPicker')
 const pane=document.createElement('section')
 pane.id='recordings'
-pane.innerHTML='<div><strong>My recordings</strong><button id="recordTape">● Tapeout</button></div><small>Audio only · Saved in this browser</small><div id="tapeRows"></div>'
+pane.innerHTML='<div><strong>My recordings</strong><button id="recordTape" title="Open Tapeout to record and trim a song">+ Add song</button></div><small>Audio only · Saved in this browser</small><div id="tapeRows"></div>'
 picker.prepend(pane)
 const list=pane.querySelector('#tapeRows'),parts=document.getElementById('parts')
 let playing,source
