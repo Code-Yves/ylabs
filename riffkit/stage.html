@@ -9,7 +9,21 @@
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=33"></script>
+<script type="module" src="stage.js?v=33t"></script>
+<style>
+#recordings{padding:12px 0;border-bottom:1px solid #ffffff25;margin-bottom:12px}
+#recordings div:not(#tapeRows),#recordings summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#recordings button{border:1px solid #ffffff30;border-radius:7px;padding:8px 12px;background:#292a2c;color:white;font:600 14px system-ui;cursor:pointer}
+#recordings #recordTape{background:#ff8952;color:#171310}
+#recordings small{display:block;color:#bbb;margin:5px 0;font:13px system-ui}
+#recordings details{border-top:1px solid #ffffff18;padding:8px 0}
+#recordings summary{cursor:pointer;padding:6px 0}
+#recordings summary b{overflow-wrap:anywhere}
+#recordings summary span{white-space:nowrap;color:#ffa877}
+#recordings audio{width:100%;margin:10px 0;display:block}
+#recordings input{appearance:auto;width:auto;height:auto}
+</style>
+<script type="module" src="stage-tapes.js"></script>
 </head>
 <body>
 <header>
@@ -134,3 +148,4 @@
 </dialog>
 </body>
 </html>
+
