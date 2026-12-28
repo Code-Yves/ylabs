@@ -22,8 +22,14 @@
 #recordings summary span{white-space:nowrap;color:#ffa877}
 #recordings audio{width:100%;margin:10px 0;display:block}
 #recordings input{appearance:auto;width:auto;height:auto}
+#part{min-width:0}
+#stageTapeout{flex:none;display:inline-flex;align-items:center;gap:7px;margin-left:.7vw;background:#ff905b;color:#21130d;padding:.62em .8em;border-radius:8px;font:700 clamp(13px,1vw,18px)/1.1 DM,system-ui;text-decoration:none;white-space:nowrap}
+#stageTapeout:before{content:"";width:.62em;height:.62em;background:currentColor;border-radius:50%}
+#stageTapeout:hover,#stageTapeout:focus-visible{background:#ffb38b}
+@media(max-width:920px){#stageTapeout{padding:8px 6px;font-size:12px;gap:4px}}
+@media(max-width:759px){#stageTapeout{position:fixed;right:10px;top:66px;z-index:6}}
 </style>
-<script type="module" src="stage-tapes.js"></script>
+<script type="module" src="stage-tapes.js?v=2"></script>
 </head>
 <body>
 <header>
@@ -36,6 +42,7 @@
       <i data-icon="ListMusic"></i>
       <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
     </button>
+    <a id="stageTapeout" href="./tapeout.html" title="Record and trim audio for Stage">Tapeout</a>
   </div>
   <div class="switch" role="group" aria-label="Note view">
     <button id="stage" aria-pressed="true" title="Stage view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</button>
