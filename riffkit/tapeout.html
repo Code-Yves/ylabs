@@ -152,7 +152,7 @@ dialog strong{color:white}dialog #closeHelp{margin:20px 0 0 auto;display:flex}
 <canvas id="waveView" width="1200" height="120" aria-label="Selected audio in orange. Click to move the nearest edge."></canvas>
 <label>Start <input type="range" id="fromRange" min="0" step="0.001"><input aria-label="Start in seconds" type="number" min="0" step=".001" id="fromTime">s</label>
 <label>End <input type="range" id="toRange" min="0" step="0.001"><input aria-label="End in seconds" type="number" min="0" step=".001" id="toTime">s</label>
-<footer><button id="hear">Play cut</button><button id="resetCut">Reset cut</button><button id="approve">Add to Stage</button></footer>
+<footer><button id="hear">Play cut</button><button id="resetCut">Reset cut</button><button id="approve">Save edits &amp; open Stage</button></footer>
 <p id="cutInfo" role="status"></p>
 </section>
 </main>
@@ -467,7 +467,7 @@ async function startBrowser(){
 }
 rec.onclick=()=>{
  stopCut();
- if(unsaved && !confirm('The previous recording has not been downloaded. Replace it when this new take finishes?'))return;
+ if(unsaved && !confirm('Leave this take without saving your remaining edits?'))return;
  if(previewing){if(!host){player.pause();player.currentTime=0}deck.preview(false)}
  mode('busy');say(host?'Waiting for macOS audio access…':'Choose Entire Screen, enable Share system audio, then click Share.');
  if(host)send(trim.checked?'record':'raw');else startBrowser();
@@ -512,11 +512,12 @@ function tapes(action,key,value){
  })
 }
 const panel=byId('review'),canvas=byId('waveView'),info=byId('cutInfo'),save=byId('approve')
-let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
+let activeTake,autoWrite;let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
 const stageParams=new URLSearchParams(location.search)
-stageParams.set('v','35')
+stageParams.set('v','42')
 const stageURL='./stage.html?'+stageParams.toString()+'#songs'
 byId('returnStage').onclick=()=>location.assign(stageURL)
+byId('tapeName').oninput=()=>{unsaved=true}
 function stopCut(){
  reviewAudio.pause();byId('hear').textContent='Play cut'
  if(cutURL)URL.revokeObjectURL(cutURL)
@@ -543,11 +544,21 @@ function paintCut(){
   const el=byId(key+kind)
   el.max=(frames/RATE).toFixed(3);el.value=(v/RATE).toFixed(3)
  }
- info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Only the selected audio will be saved in this browser.'
+ info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Save edits to keep this selection.'
 }
 async function review(blob,n){
  full=blob;frames=n;peaks=[];left=0;right=n
  byId('tapeName').value=lastFile.replace(/\.wav$/i,'')
+ activeTake={id:crypto.randomUUID(),created:Date.now(),title:byId('tapeName').value,wav:blob,duration:n/RATE}
+ const identity=activeTake
+ rec.disabled=save.disabled=byId('returnStage').disabled=true
+ say('Saving to Stage…')
+ autoWrite=tapes('put',null,identity).then(()=>{
+  if(activeTake!==identity)return
+  unsaved=byId('tapeName').value!==identity.title||left!==0||right!==frames;say('Saved to Stage. You can change the name or trim this song below.')
+ },()=>say('Could not auto-save. Check storage or download the WAV.',true)).finally(()=>{
+  if(activeTake===identity)rec.disabled=save.disabled=byId('returnStage').disabled=false
+ })
  panel.hidden=false;paintCut();panel.scrollIntoView({block:'nearest'})
  for(let i=0;i<n;i+=RATE*10){
   const data=new Uint8Array(await blob.slice(44+i*6,44+Math.min(n,i+RATE*10)*6).arrayBuffer())
@@ -559,11 +570,12 @@ async function review(blob,n){
    peaks[k]=Math.max(peaks[k]||0,Math.abs(a),Math.abs(b))
   }
  }
- if(!saving&&!cutURL)paintCut()
+ await autoWrite
+ if(!saving&&!cutURL&&full===blob)paintCut()
 }
 function moveEdge(key,v){
  if(saving||!Number.isFinite(v))return
- const x=Math.round(v*RATE),gap=Math.min(frames,480)
+ unsaved=true;const x=Math.round(v*RATE),gap=Math.min(frames,480)
  if(key==='from')left=Math.max(0,Math.min(right-gap,x))
  else right=Math.min(frames,Math.max(left+gap,x))
  paintCut()
@@ -576,7 +588,7 @@ canvas.onclick=e=>{
  const f=e.offsetX/canvas.clientWidth*frames
  moveEdge(Math.abs(f-left)<Math.abs(f-right)?'from':'to',f/RATE)
 }
-byId('resetCut').onclick=()=>{if(!saving){left=0;right=frames;paintCut()}}
+byId('resetCut').onclick=()=>{if(!saving){unsaved=true;left=0;right=frames;paintCut()}}
 byId('hear').onclick=async()=>{
  if(cutURL)return stopCut()
  if(previewing){player.pause();deck.preview(false)}
@@ -592,7 +604,7 @@ save.onclick=async()=>{
  saving=save.disabled=rec.disabled=true
  info.textContent='Saving…'
  try{
-  await tapes('put',null,{id:crypto.randomUUID(),created:Date.now(),title,wav:trimWav(full,left,right),duration:(right-left)/RATE})
+  await tapes('put',null,{...activeTake,title,wav:trimWav(full,left,right),duration:(right-left)/RATE})
   unsaved=false;location.replace(stageURL)
  }catch{
   saving=save.disabled=rec.disabled=false
@@ -600,3 +612,4 @@ save.onclick=async()=>{
  }
 }
 </script></body></html>
+
