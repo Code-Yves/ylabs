@@ -132,7 +132,7 @@ function formatLabel(){
   $('speed').title=pct+' · '+bpm+' BPM'
   set('title',labelFor(part))
   if(part.tape){
-    set('subtitle',(part.events.length?'Rhythm · Estimated notes':'Free Play')+(part.tape.tempo?' · '+Math.round(part.tape.tempo)+' BPM':''))
+    set('subtitle',(part.events.length?'Rhythm · Estimated notes':'Free Play')+(part.tape.tempo?' · '+Math.round(part.tape.tempo*percent/100)+' BPM':''))
     document.title=part.title+' · RiffKit Stage'
     $('part').title=part.title;$('part').setAttribute('aria-label','Choose song · '+part.title)
     return
@@ -144,9 +144,8 @@ function formatLabel(){
   $('part').setAttribute('aria-label','Choose song · '+part.title)
 }
 function speeds(){
-  if(part.tape){percent=100;formatLabel();return}
   $('speed').replaceChildren()
-  for(let n=50;n<=125;n+=5)if(n*part.bpm<=18000&&n*part.bpm>=4000)$('speed').add(new Option(n+'%',n))
+  for(let n=50;n<=125;n+=5)if(part.tape||n*part.bpm<=18000&&n*part.bpm>=4000)$('speed').add(new Option(n+'%',n))
   percent=clamp(percent,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
   $('speed').value=percent;formatLabel()
 }
@@ -169,10 +168,11 @@ function prepare(){
     bpm:part.bpm*percent/100,settings:{songBeat,style,beat,kitTone,drumPunch,drumReverb,double,...voices.rhythm}})
 }
 function adjustSpeed(goal){
-  if(part.tape)return
   const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
   if(v===percent)return
-  percent=v;$('speed').value=v;formatLabel();speedWins=0;prepare()
+  percent=v;$('speed').value=v;formatLabel();speedWins=0
+  if(part.tape){if(band.playing)band.swap(false);return}
+  prepare()
 }
 $('speed').onchange=()=>adjustSpeed(+$('speed').value)
 function levels(){
@@ -812,6 +812,72 @@ function songPrefs(){
  try{return JSON.parse(localStorage.getItem('riffkit-library-v2')||'{}')||{}}catch{return {}}
 }
 function labelFor(p){return (p.id&&songPrefs()[p.id]?.name)||p.shortTitle||p.title}
+// Time stretching by waveform similarity overlap-add. All stems share
+// sample positions, including muted stems, so mix changes stay in phase.
+function stretchTape(ctx,tracks,start,end,offset,base,rate){
+ const hz=44100,hop=1323,step=hop/hz
+ const lo=Math.round(start*hz),length=Math.max(1,Math.round((end-start)*hz))
+ const wrap=x=>((x%length)+length)%length
+ const live=new Set()
+ let k=0,prior,timer,stopped=false
+ function stop(t){
+  if(stopped)return
+  stopped=true;clearInterval(timer)
+  for(const src of live)src.stop(t)
+ }
+ function align(goal){
+  if(prior==null||length<4*hop)return goal
+  let best=goal,quality=-2
+  const expected=wrap(prior+hop)
+  // Find a strong reference channel for this overlap.
+  let ref,peak=0
+  for(const {buf} of tracks){
+   const ch=buf.getChannelData(0)
+   let power=0
+   for(let j=0;j<hop;j+=12)power+=ch[lo+(expected+j)%length]**2
+   if(power>peak){peak=power;ref=ch}
+  }
+  if(!ref||peak<1e-7)return goal
+  function trial(d,stride){
+   const at=wrap(goal+d)
+   let a=0,b=0,c=0
+   for(let j=0;j<hop;j+=stride){
+    const x=ref[lo+(expected+j)%length],y=ref[lo+(at+j)%length]
+    a+=x*y;b+=x*x;c+=y*y
+   }
+   const score=a/Math.sqrt(b*c+1e-18)-.07*Math.abs(d)/440
+   if(score>quality){quality=score;best=goal+d}
+  }
+  for(let d=-440;d<=440;d+=4)trial(d,8)
+  const center=best-goal;quality=-2
+  for(let d=center-4;d<=center+4;d++)trial(d,2)
+  return wrap(best)
+ }
+ function schedule(){
+  if(stopped)return
+  const now=ctx.currentTime
+  if(base+k*step<now-.06){k=Math.ceil((now-base)/step);prior=null}
+  while(base+k*step<now+.32){
+   const at=base+k*step
+   const pos=align(wrap(Math.round(offset*hz+k*hop*rate)))
+   for(const {level,buf} of tracks){
+    const src=ctx.createBufferSource(),env=ctx.createGain()
+    src.buffer=buf;src.loop=true;src.loopStart=start;src.loopEnd=end
+    src.connect(env);env.connect(level)
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(1,at+(k?step:.003))
+    env.gain.setValueAtTime(1,at+step)
+    env.gain.linearRampToValueAtTime(0,at+2*step)
+    src.onended=()=>{live.delete(src);src.disconnect();env.disconnect();if(stopped&&!live.size)for(const t of tracks)t.level.disconnect()}
+    live.add(src);src.start(at,start+pos/hz);src.stop(at+2*step)
+   }
+   prior=pos;k++
+  }
+ }
+ for(const t of tracks)t.src={stop}
+ schedule();timer=setInterval(schedule,75)
+}
+
 function setupTapes(){
  const names=['vocals','guitar','drums','bass','piano','other'],list=$('songList'),dlg=$('parts')
  const pref=songPrefs()
@@ -881,22 +947,28 @@ function setupTapes(){
   count=false // Time sections are not a measured musical tempo.
   const ctx=this.ctx,at=ctx.currentTime+.055
   const p=Math.max(0,this.playing?this.position(at):this.frozen)%segment.beats
-  this.silence(ctx.currentTime)
+  this.silence(this.playing?at:ctx.currentTime)
   const seconds=60/part.bpm
   const start=segment.start*4*seconds,end=start+segment.beats*seconds
-  this.period=seconds
+  const rate=percent/100,tracks=[]
+  this.period=seconds/rate
   const base=at+(count?4*seconds:0)
   if(count)this.nodes.click=this.node(sound.buffer([clickBar(ctx.sampleRate,part.bpm)],ctx.sampleRate),at,0,.6,false)
   for(const [name,buf] of Object.entries(part.audio)){
-   const src=ctx.createBufferSource(),level=ctx.createGain()
-   src.buffer=buf;src.loop=true;src.loopStart=start;src.loopEnd=Math.min(end,buf.duration)
-   src.connect(level);level.connect(sound.out)
+   const level=ctx.createGain();level.connect(sound.out)
    level.gain.value=part.isolated&&part.isolated!==name?0:(part.mix[name]??1)
+   const track={level,buf,at:base}
+   this.nodes[name==='mix'?'original':'stem_'+name]=track
+   tracks.push(track)
+   if(rate!==1)continue
+   const src=track.src=ctx.createBufferSource()
+   src.buffer=buf;src.loop=true;src.loopStart=start;src.loopEnd=Math.min(end,buf.duration)
+   src.connect(level)
    src.onended=()=>{src.disconnect();level.disconnect()}
    src.start(base,start+p*seconds)
-   this.nodes[name==='mix'?'original':'stem_'+name]={src,level,at:base}
   }
-  this.zero=base-p*seconds;this.playing=true
+  if(rate!==1)stretchTape(ctx,tracks,start,end,p*seconds,base,rate)
+  this.zero=base-p*this.period;this.playing=true
  }
  async function decode(song){
   const ctx=new OfflineAudioContext(2,1,44100)
