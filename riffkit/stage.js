@@ -8,12 +8,14 @@ import {outputChoices,route} from './output.js'
 import {clickBar} from './song.js?v=28'
 import {Audition} from './stage-audition.js?v=32'
 import {defaultMix} from './stage-production.js?v=32'
-import {songs,phrase} from './stage-songs.js?v=32'
+import {songs as drills,phrase} from './stage-songs.js?v=32'
+import {faultline} from './stage-faultline.js?v=33'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
-import {Score,calibration,PickReader} from './stage-score.js?v=32'
-import {Board} from './stage-draw.js?v=29'
-import {Player} from './stage-player.js?v=32'
+import {Score,calibration,PickReader} from './stage-score.js?v=33'
+import {Board} from './stage-draw.js?v=33'
+import {Player} from './stage-player.js?v=33'
 
+const songs=[faultline,...drills]
 const $=s=>document.getElementById(s)
 const icon=n=>'<svg class="icon '+(['Play','Pause','Square'].includes(n)?'fill':'')+'" aria-hidden="true"><use href="assets/icons.svg#'+n+'"/></svg>'
 document.querySelectorAll('[data-icon]').forEach(i=>i.outerHTML=icon(i.dataset.icon))
@@ -31,16 +33,17 @@ const values={
   amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
   drums:load('rhythm-volume',defaultMix.drums),bass:load('stage-bass',defaultMix.bass),
   example:load('stage-example',defaultMix.rhythm),partner:load('stage-partner',defaultMix.lead),guitar:load('guitar-volume',35),
-  ...songs[0].rig,
+  ...drills[0].rig,
   ...incoming,...linkedSong?.rig
 }
 let songBeat=!!linkedSong||!incoming.style||(values.style===styles[0]&&values.beat===0)
 if(!styles.includes(values.style))values.style=styles[0]
 values.drumReverb??=roomDefault(values.kitTone)
 function voice({amp,drive,depth,compression,reverb}){return {amp,drive,depth,compression,reverb}}
-const initialSong=linkedSong||songs[0]
+const initialSong=linkedSong||faultline
+if(!linkedSong&&!incoming.amp)Object.assign(values,initialSong.rig)
 const voices={rhythm:voice(values),lead:initialSong.lead.voice}
-let part=phrase(initialSong,initialUrl.searchParams.get('part')),segment=region(part),percent=75,tab=false,noticeTimer,resizeFrame
+let part=phrase(initialSong,initialUrl.searchParams.get('part')),segment=region(part),percent=part.sections?100:75,tab=false,noticeTimer,resizeFrame
 if(part.role==='lead')Object.assign(values,voices.lead)
 let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=false
 let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
@@ -145,6 +148,10 @@ function prepare(){
   clearTimeout(renderTimer);renderTimer=null
   const {style,beat,kitTone,drumPunch,drumReverb,double}=values
   voices[part.role||'rhythm']=voice(values)
+  if(part.sections){
+    band.prepare({segment,bpm:part.bpm*percent/100,record:{id:part.id,bars:part.bars,tempo:part.bpm}})
+    return
+  }
   const base=songs.find(song=>song.id===part.id)
   const cut=role=>({...region(phrase(base,role),segment.start,segment.bars),songId:base.id})
   band.prepare({segment:base?cut('rhythm'):segment,lead:base?cut('lead'):null,leadVoice:voices.lead,
@@ -157,6 +164,16 @@ function adjustSpeed(goal){
 }
 $('speed').onchange=()=>adjustSpeed(+$('speed').value)
 function levels(){
+  // The stem files are already at their master levels. Knobs at the
+  // normal defaults play the same balance as the full-band preview.
+  if(part.sections){
+    const solo=part.role==='lead'
+    band.volume('drums',values.drums/defaultMix.drums)
+    band.volume('bass',values.bass/defaultMix.bass)
+    band.volume(solo?'lead':'guide',$('guide').checked?values.example/defaultMix.rhythm:0)
+    band.volume(solo?'guide':'lead',values.partner/defaultMix.lead)
+    return
+  }
   band.volume('drums',values.drums/100);band.volume('bass',values.bass/100)
   const solo=part.role==='lead'
   band.volume(solo?'lead':'guide',$('guide').checked?values.example/100:0)
@@ -181,7 +198,7 @@ function control(group,id,label,opts={}){
     if(group==='tone'||id==='guitar')monitor()
   }
   if(group!=='levels')input.onchange=()=>{
-    clearTimeout(renderTimer);renderTimer=setTimeout(prepare,110)
+    if(!part.sections){clearTimeout(renderTimer);renderTimer=setTimeout(prepare,110)}
   }
 }
 for(const [name,label] of Object.entries({guitar:'Live guitar',example:'Guide',partner:'Lead',drums:'Drums',bass:'Bass'}))control('levels',name,label)
@@ -196,7 +213,7 @@ for(const t of tones)$('amp').add(new Option(t.title,t.id))
 $('amp').add(new Option('Clean electric','clean'))
 $('amp').value=values.amp
 if(!$('amp').value)$('amp').value=values.amp=defaultAmp
-$('amp').onchange=()=>{values.amp=$('amp').value;clean();monitor();prepare()}
+$('amp').onchange=()=>{values.amp=$('amp').value;clean();monitor();if(!part.sections)prepare()}
 clean()
 $('kit').value=values.kitTone
 $('kit').onchange=()=>{values.kitTone=$('kit').value;prepare()}
@@ -238,7 +255,60 @@ function clearScore(beat=0){
   score=new Score(segment,Math.max(0,beat));roundNo=Math.floor(Math.max(0,beat)/segment.beats)
   flash=null;speedWins=0;reader?.clear();stats();$('summary').hidden=true
 }
+function ranges(song){
+  if(!song.sections)return []
+  const list=song.sections.map(([name,start],i)=>({
+    name,start,bars:(song.sections[i+1]?.[1]??song.bars)-start,key:name.toLowerCase().replaceAll(' ','-')
+  }))
+  return [{name:'Full song',start:0,bars:song.bars,key:'full'},...list]
+}
+function activeRange(){
+  return ranges(part).find(r=>segment.start===r.start&&segment.bars===r.bars)
+}
+$('partRange').onchange=()=>{
+  const range=ranges(part).find(r=>r.key===$('partRange').value)
+  if(!range)return
+  const resume=band.playing||band.starting
+  choose(part,range.start,range.bars)
+  setSongUrl(part)
+  if(resume)band.play(false)
+}
+function showRanges(){
+  const studio=!!part.sections
+  const all=studio&&segment.bars===part.bars
+  document.body.classList.toggle('albumView',all)
+  $('chapters').hidden=!all
+  $('partRack').hidden=!studio
+  $('kitRack').hidden=$('drumControls').hidden=studio
+  $('recordTip').hidden=!studio
+  $('amp').title=studio?'Live guitar tone':'Guitar tone'
+  $('barRail').classList.toggle('long',segment.bars>8)
+  $('chapters').replaceChildren()
+  $('partRange').replaceChildren()
+  const picked=activeRange()
+  if(!studio)return
+  for(const range of ranges(part)){
+    const option=new Option(range.name,range.key)
+    $('partRange').add(option)
+    if(!all||range.key==='full')continue
+    const b=document.createElement('button')
+    b.textContent=range.name
+    b.style.flex=range.bars+' 0 0'
+    b.title='Jump to '+range.name+' · Bar '+(range.start+1)
+    b.onclick=()=>jump(range.start)
+    b.dataset.from=range.start
+    b.dataset.to=range.start+range.bars
+    $('chapters').append(b)
+  }
+  if(!picked){
+    const custom=new Option('Custom loop','custom')
+    custom.disabled=true
+    $('partRange').add(custom)
+  }
+  $('partRange').value=picked?.key||'custom'
+}
 function resetRail(){
+  showRanges()
   $('barRail').replaceChildren()
   for(let i=0;i<segment.bars;i++){
     const b=document.createElement('button')
@@ -255,7 +325,7 @@ function jump(i){
   const next=mod(i,segment.bars)*4
   clearScore(next);band.seek(next);paint()
 }
-function choose(next,start=0,bars=4,defer=false){
+function choose(next,start=0,bars=next.sections?next.bars:4,defer=false){
   band.pause()
   part=next;segment=region(part,start,bars);band.frozen=0
   partControls();drumChoices();clearScore();speeds();resetRail();resize()
@@ -271,8 +341,20 @@ function paint(){
   if(painted!==cell){
     painted=cell
     $('barRail').querySelectorAll('i').forEach((n,i)=>{n.classList.toggle('on',i<cell);n.classList.toggle('current',i===cell)})
+    for(const b of $('chapters').children){
+      const active=pos/4>=+b.dataset.from&&pos/4<+b.dataset.to
+      if(active)b.setAttribute('aria-current','true')
+      else b.removeAttribute('aria-current')
+    }
     $('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
   }
+  if(part.sections&&part.role==='lead'&&!isCount){
+    const next=segment.events.find(e=>e.at>pos+.02)
+    const held=segment.events.some(e=>e.at<=pos+.02&&pos<e.at+e.len+.3)
+    const left=Math.ceil((next?.at??(segment.beats+(segment.events[0]?.at??0)))-pos-.19)
+    $('cueRest').hidden=!!segment.events.length&&(held||left<=3)
+    if(!$('cueRest').hidden)set('cueRest',segment.events.length?'Lead in '+left+' beats':'Rhythm only · Choose the solo to practise lead')
+  }else $('cueRest').hidden=true
   board.draw(segment,beat,flash)
 }
 function pauseBand(){
@@ -329,7 +411,7 @@ function newLoop(){
   const first=+$('start').value
   const n=+$('bars').value||segment.bars
   $('bars').replaceChildren()
-  for(let i=1;i<=Math.min(4,part.bars-first);i++)$('bars').add(new Option(i+(i===1?' bar':' bars'),i))
+  for(let i=1;i<=Math.min(part.sections?part.bars:4,part.bars-first);i++)$('bars').add(new Option(i+(i===1?' bar':' bars'),i))
   $('bars').value=Math.min(n,part.bars-first)
   loopInfo()
 }
@@ -348,7 +430,7 @@ $('cycle').onclick=()=>{
 }
 $('start').onchange=newLoop
 $('bars').onchange=loopInfo
-$('applyLoop').onclick=()=>{choose(part,+$('start').value,+$('bars').value);$('loops').close()}
+$('applyLoop').onclick=()=>{choose(part,+$('start').value,+$('bars').value);setSongUrl(part);$('loops').close()}
 $('auto').onchange=()=>speedWins=0
 
 
@@ -360,6 +442,9 @@ function setSongUrl(song){
   else url.searchParams.delete('song')
   if(song?.role==='lead')url.searchParams.set('part','lead')
   else url.searchParams.delete('part')
+  const section=song?.sections&&activeRange()
+  if(section&&section.key!=='full')url.searchParams.set('section',section.key)
+  else url.searchParams.delete('section')
   if(url.hash==='#songs')url.hash=''
   try{history.replaceState(history.state,'',url)}catch{}
 }
@@ -378,7 +463,7 @@ function partControls(){
   $('rhythm').setAttribute('aria-pressed',!solo);$('lead').setAttribute('aria-pressed',solo)
   $('partnerPot').querySelector('.rk-key').textContent=solo?'Rhythm':'Lead'
   $('partner').setAttribute('aria-label',solo?'Rhythm guitar':'Lead guitar')
-  set('ampHeading',part.lead?(solo?'Lead amp':'Rhythm amp'):'Guitar amp')
+  set('ampHeading',part.sections?(solo?'Live lead amp':'Live rhythm amp'):part.lead?(solo?'Lead amp':'Rhythm amp'):'Guitar amp')
   set('guideLabel',part.lead?'Guide guitar · '+(solo?'Lead':'Rhythm'):'Guide guitar')
   levels()
 }
@@ -410,7 +495,7 @@ function selectSong(song,name){
       $(id).repaint()
     }
   }
-  percent=75
+  percent=song.sections?100:75
   applyVoice(name)
   choose(phrase(song,name))
   setSongUrl(part)
@@ -453,6 +538,13 @@ for(const song of songs){
   button.setAttribute('aria-label','Preview '+title)
   button.onclick=()=>{warn('','fileError');audition.toggle(song.id)}
   row.querySelector('b').textContent=title
+  if(song.sections){
+    const badge=document.createElement('em')
+    const seconds=Math.round(song.bars*240/song.bpm)
+    badge.textContent='Full song · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+    row.classList.add('record')
+    row.querySelector('b').append(badge)
+  }
   row.querySelector('small').textContent=(song.genre||song.part)+' · '+(song.tuning===dropD?'Drop D':'E standard')+' · '+song.bpm+' BPM'
   const open=row.querySelector('.songTitle')
   open.title='Open '+song.title
@@ -727,7 +819,8 @@ document.addEventListener('visibilitychange',()=>{
 })
 window.addEventListener('pagehide',()=>{inputRequest++;audition.stop();band.pause();disconnect()})
 const picking=initialUrl.hash==='#songs'
-levels();inputUI();choose(part,0,4,picking);tick()
+const firstRange=ranges(part).find(r=>r.key===initialUrl.searchParams.get('section'))
+levels();inputUI();choose(part,firstRange?.start??0,firstRange?.bars,picking);tick()
 if(picking){
   // Avoid rendering an unused four-bar metal performance behind the menu.
   $('parts').addEventListener('close',()=>{if(!band.data)prepare()},{once:true})

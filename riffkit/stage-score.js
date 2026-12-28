@@ -96,7 +96,15 @@ export class Score{
     const gap=Math.min(target-this.at(closest-1),this.at(closest+1)-target)
     const window=Math.min(.128,Math.max(.052,.45*gap*period))
     if(this.picks.has(closest)||Math.abs(delta)>window)return
-    const valid=judge(samples,rate,this.region.events[closest%this.n].pitches)
+    const event=this.region.events[closest%this.n]
+    let valid=judge(samples,rate,event.pitches)
+    // Judge the initial pick. A fast whole-step bend may already be
+    // moving through the intervening pitches during the attack window.
+    if(!valid&&event.bend&&event.pitches.length===1){
+      const f=treblePitch(samples,rate)
+      const up=f?12*Math.log2(f/hz(event.pitches[0])):-100
+      valid=up>=-.5&&up<=event.bend+.5
+    }
     const pick={ok:valid,delta,word:!valid?'Pitch':Math.abs(delta)<.047?'Perfect':delta<0?'Early':'Late'}
     this.picks.set(closest,pick)
     return pick

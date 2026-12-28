@@ -1,3 +1,4 @@
+import {recordBuffers} from './stage-record.js?v=33'
 import {Transport} from './sound.js?v=28'
 import {estimatedDelay} from './meters.js?v=23'
 
@@ -47,6 +48,11 @@ export class Player{
       else if(this.playing)this.swap()
       if(!this.starting)this.status('')
     }
+    if(data.record){
+      this.finish=finish
+      recordBuffers(data,()=>job===this.job).then(result=>finish({id:job,result}),e=>finish({id:job,error:e.message}))
+      return
+    }
     if(!this.worker&&!this.local)try{
       this.worker=new Worker(new URL('stage-worker.js?v=32',import.meta.url),{type:'module'})
       this.worker.onmessage=({data})=>finish(data)
@@ -54,7 +60,7 @@ export class Player{
         e.preventDefault()
         this.worker?.terminate();this.worker=null
         this.local=true
-        this.fallback(this.job,finish)
+        if(!this.data.record)this.fallback(this.job,this.finish)
       }
     }catch{this.local=true}
     this.finish=finish
@@ -93,6 +99,7 @@ export class Player{
     this.status('')
   }
   makeBuffers(){
+    if(this.render.stems){this.buffers=this.render.stems;return}
     const {drums,bass,guide,guideR,lead,leadR,click,rate}=this.render
     this.buffers={drums:this.sound.buffer(drums,rate),bass:this.sound.buffer([bass],rate),
       guide:this.sound.buffer([guide,guideR],rate),click:this.sound.buffer([click],rate)}

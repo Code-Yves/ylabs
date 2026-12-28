@@ -141,12 +141,12 @@ export class Board{
       }
     }
   }
-  tile(s,f,delta,len,muted){
+  tile(s,f,delta,len,muted,bend){
     const {g,tab,hit,scale:k}=this,c=C[s]
     const y=tab?this.row(s):this.level(delta),x=tab?hit+this.dx*delta:this.lane(s,y)
     const factor=tab?1:.553+.59*(y/hit)
     const a=k*factor,active=Math.abs(delta)<.107
-    const w=(tab?51:84)*a,h=(tab?43:52)*a,r=(tab?10:13)*a
+    const w=(tab?(muted?38:51):84)*a,h=(tab?43:52)*a,r=(tab?10:13)*a
     if(tab&&(x<=.19*this.w||x>=.85*this.w))return
     g.save()
     g.globalAlpha=tab?(delta<-.10?.32:1):Math.min(1,Math.max(0,y/(29*k)),Math.max(0,1+(delta+.09)*6.7))
@@ -166,11 +166,11 @@ export class Board{
     this.rect(x-w/2,y-h/2,w,h,r,c,active?'#fffdf3':'#100e0e',a*1.9)
     this.rect(x-w/2+2*a,y-h/2+2*a,w-4*a,h-5*a,r-2*a,null,'#ffffff78',a)
     if(active)this.rect(x-w/2-5*a,y-h/2-5*a,w+10*a,h+10*a,r+5*a,null,c,2.3*a)
-    this.text(f,x,y+1.4*a,a*(tab?(f>9?27:30):36),'#120e0b')
-    if(muted){
+    this.text(f,x,y+1.4*a,a*(tab?(muted?24:f>9?27:30):36),'#120e0b')
+    if(muted||bend){
       const mx=tab?x:x+w/2+16*a,my=tab?y-h/2-9*a:y
       this.rect(mx-19*a,my-11*a,38*a,22*a,5*a,'#181614',c,1.3*a)
-      this.text('PM',mx,my+.45*a,15*a,c)
+      this.text(bend?'B'+bend:'PM',mx,my+.45*a,15*a,c)
     }
     g.restore()
   }
@@ -186,7 +186,7 @@ export class Board{
         const e=segment.events[i],delta=e.at-rel
         if(delta<(tab?-1.05:-.255))break
         if(delta>(tab?4.15:3))continue
-        for(const n of e.notes)this.tile(n.s,n.f,delta,e.len,e.muted)
+        for(const n of e.notes)this.tile(n.s,n.f,delta,e.len,e.muted,e.bend)
       }
     }
     if(flash){
