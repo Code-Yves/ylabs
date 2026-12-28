@@ -9,7 +9,7 @@
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=43"></script>
+<script type="module" src="stage.js?v=44"></script>
 <style>
 #parts .heading{display:flex;align-items:center;gap:10px}
 #parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
@@ -40,7 +40,7 @@
 .stemLevel input{flex:1;min-width:0;accent-color:#ff8750}
 .stemLevel output{width:48px;text-align:right}
 .stemLevel button{width:76px;justify-content:center}
-body.tape .speed,body.tape #mix,body.tape #recordTip,body.noNotes .stat{display:none!important}
+body.tape #mix,body.tape #recordTip,body.noNotes .stat{display:none!important}
 body.tape #bar{white-space:nowrap}
 body.tape #chapters{overflow-x:auto}
 body.tape #chapters button{min-width:64px}
@@ -79,6 +79,22 @@ body.tape #chapters button{min-width:64px}
 @media(max-width:560px){#parts{padding:12px}#parts .songChoice{gap:6px;padding:8px;grid-template-columns:34px minmax(0,1fr) auto auto}#parts .runTape,#parts #recordTape{padding:0 9px}#parts #partsTitle{font-size:19px}#mode43{gap:2px}#mode43 button{padding:5px}.stemLevel button{width:55px;padding:4px}}
 
 #mode43[hidden]{display:none!important}
+body{grid-template-columns:minmax(0,1fr)}
+body>header,body>main,body>footer,#barRail,#chapters,.controls{min-width:0;max-width:100%}
+body.tape #barRail.long{gap:min(.2vw,2px);overflow:hidden}
+body.tape #barRail.long button{gap:0;min-width:0;flex:1 1 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+body.tape #barRail.long i{min-width:0}
+body.tape .controls{gap:clamp(5px,.7vw,14px);padding-inline:.35vw;font-size:clamp(13px,1.16vw,19px)}
+body.tape .controls .rack{min-width:0;flex:0 1 auto}
+body.tape .controls .rack select{min-width:0;max-width:13em;text-overflow:ellipsis}
+body.tape #partRange{max-width:10em}
+body.tape #mode43,body.tape .speed,body.tape #tapeMix{flex:none}
+body.tape #mode43 button{font-size:.96em;white-space:nowrap}
+body.tape #bar{margin:0;padding-left:.7em}
+body.tape .speed select{min-width:6.2em}
+@media(max-width:1100px){body.tape #bar{display:none}body.tape .controls .space{display:none}body.tape .controls{justify-content:space-between}}
+@media(max-width:820px){body.tape #partRack{display:none}body.tape #mode43{margin:0}body.tape #mode43 button{padding:6px}}
+@media(max-width:600px){body.tape .controls{flex-wrap:wrap;overflow:auto}body.tape .speed{display:flex}}
 </style>
 
 </head>
