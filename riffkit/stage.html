@@ -14,7 +14,10 @@
 #recordings{padding:12px 0;border-bottom:1px solid #ffffff25;margin-bottom:12px}
 #recordings div:not(#tapeRows),#recordings summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #recordings button{border:1px solid #ffffff30;border-radius:7px;padding:8px 12px;background:#292a2c;color:white;font:600 14px system-ui;cursor:pointer}
-#recordings #recordTape{background:#ff8952;color:#171310}
+#parts .heading{display:flex;align-items:center;gap:10px}
+#parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
+#parts #recordTape:hover{background:#ffaf84}
+@media(max-width:470px){#parts #partsTitle{font-size:19px}#parts #recordTape{font-size:14px;padding:8px}#parts .heading{gap:5px}}
 #recordings small{display:block;color:#bbb;margin:5px 0;font:13px system-ui}
 #recordings details{border-top:1px solid #ffffff18;padding:8px 0}
 #recordings summary{cursor:pointer;padding:6px 0}
@@ -29,7 +32,7 @@
 @media(max-width:920px){#stageTapeout{padding:8px 6px;font-size:12px;gap:4px}}
 @media(max-width:759px){#stageTapeout{position:fixed;right:10px;top:66px;z-index:6}}
 </style>
-<script type="module" src="stage-tapes.js?v=3ea5e67"></script>
+
 </head>
 <body>
 <header>
@@ -89,8 +92,10 @@
   </div>
 </footer>
 <dialog id="parts" aria-labelledby="partsTitle">
-  <div class="heading"><h2 id="partsTitle">Stage songs</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
+  <div class="heading"><h2 id="partsTitle">Stage songs</h2>
+    <a id="recordTape" href="./tapeout.html?v=35" title="Record and trim in Tapeout">+ Add song</a><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <div id="songPicker">
+    <div id="recordings"><strong>My recordings</strong><small>Audio only · Saved in this browser</small><div id="tapeRows"></div></div>
     <div class="listGuide"><span><i data-icon="Headphones"></i>Preview</span><span>Choose your part</span></div>
     <div id="songList" role="group" aria-label="Songs and practice loops"></div>
     <label class="useRig"><input type="checkbox" id="songSounds" checked>Use each song’s presets</label>
@@ -153,6 +158,79 @@
   <div class="row choice"><select id="groove" aria-label="Drum style"></select><select id="beat" aria-label="Drum beat"></select></div>
   <div class="knobs" id="shell"></div></div>
 </dialog>
+<script id="tapeLibrary" type="module">
+function tapes(action,key,value){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('riffkit-tapeout',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id'})
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result
+   try{
+    const tx=db.transaction('songs',action==='getAll'?'readonly':'readwrite')
+    const store=tx.objectStore('songs')
+    const op=action==='getAll'?store.getAll():action==='delete'?store.delete(key):store.put(value)
+    tx.oncomplete=()=>resolve(op.result)
+    tx.onabort=()=>reject(tx.error)
+   }catch(e){reject(e)}
+   finally{db.close()}
+  }
+ })
+}
+
+const pane=document.getElementById("recordings")
+
+const list=pane.querySelector('#tapeRows'),parts=document.getElementById('parts')
+let playing,source
+function quiet(){
+ if(playing){playing.pause();playing.removeAttribute('src');playing.load();playing=null}
+ if(source)URL.revokeObjectURL(source)
+ source=null
+}
+parts.addEventListener('close',quiet)
+parts.addEventListener('click',e=>{if(!pane.contains(e.target))quietAndReset()},true)
+function quietAndReset(){
+ quiet()
+ for(const node of list.querySelectorAll('details'))node.open=false
+}
+document.getElementById('recordTape').addEventListener('click',quiet)
+async function refresh(){
+ try{
+  const songs=await tapes('getAll')
+  quiet();list.replaceChildren()
+  for(const song of songs.sort((a,b)=>b.created-a.created)){
+   const row=document.createElement('details')
+   row.innerHTML='<summary><b></b><span></span></summary><audio controls preload="none"></audio><div><label><input type="checkbox"> Loop</label><button>Save WAV</button><button>Delete</button></div>'
+   row.querySelector('b').textContent=song.title
+   const seconds=Math.round(song.duration)
+   row.querySelector('span').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' · Play'
+   const audio=row.querySelector('audio')
+   row.ontoggle=()=>{
+    if(!row.open){if(playing===audio)quiet();return}
+    for(const other of list.querySelectorAll("details"))if(other!==row)other.open=false
+    quiet();playing=audio;source=URL.createObjectURL(song.wav);audio.src=source
+   }
+   audio.onplay=()=>parts.dispatchEvent(new Event('tapeplay'))
+   row.querySelector('input').onchange=e=>audio.loop=e.target.checked
+   const [save,remove]=row.querySelectorAll('button')
+   save.onclick=()=>{const a=document.createElement('a');a.download=song.title+'.wav';a.href=audio.src;a.click()}
+   remove.onclick=async()=>{
+    if(!confirm('Delete “'+song.title+'” from this browser?'))return
+    try{await tapes('delete',song.id);await refresh()}catch{alert('Could not delete the recording.')}
+   }
+   const entry=document.createElement('article')
+   entry.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start'
+   remove.style.cssText='color:#ffac94;margin-top:8px'
+   remove.setAttribute('aria-label','Delete '+song.title)
+   entry.append(row,remove)
+   list.append(entry)
+  }
+ }catch{list.textContent='Browser storage unavailable. You can still record and download WAV files.'}
+}
+refresh()
+window.addEventListener('pageshow',e=>{if(e.persisted)refresh()})
+
+</script>
 </body>
 </html>
 
