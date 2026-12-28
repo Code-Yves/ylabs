@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiffKit · Mac setup</title>
+<style>
+body{background:#141415;color:#f6f3ed;font:16px/1.55 system-ui;margin:6vh auto;padding:0 22px;max-width:650px}h1{letter-spacing:-1.4px;line-height:1.1}b,a{color:#ffab7c}h2{font-size:19px;margin:26px 0 6px}p{color:#d2ceca;margin:8px 0}pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;background:#242424;border:1px solid #464646;padding:15px;border-radius:12px}button{color:#19110d;background:#ff945e;padding:10px 16px;font:bold 14px system-ui;border:0;border-radius:8px;cursor:pointer}</style>
+<b>RIFFKIT &nbsp; / &nbsp; STAGE</b><h1>Prepare songs on your Mac</h1>
+<p>This local helper separates instruments and estimates rhythm notes. It downloads software and model weights on first use. Your audio stays on this Mac. Stage saves the mix in your Chrome profile, using about 64 MB extra per minute of audio.</p>
+<h2>1. Install uv once</h2>
+<p>If you already use Homebrew, open Terminal and run <code>brew install uv</code>. Otherwise use the <a href="https://docs.astral.sh/uv/getting-started/installation/">uv installation guide</a> for macOS. Open a new Terminal window afterwards.</p>
+<h2>2. Create the launcher</h2>
+<p>Copy this block into Terminal and press Return. It saves the <a href="RiffKit.py" download>processor</a> in your home folder, creates a RiffKit Stage launcher on your Desktop and starts it. Running it again replaces these two files.</p>
+<pre id="setup">(
+set -e
+processor="$HOME/.riffkit/RiffKit.py"
+launcher="$HOME/Desktop/RiffKit Stage.command"
+mkdir -p "$HOME/.riffkit"
+command -v uv
+curl -fsS https://ylabs.ca/riffkit/RiffKit.py -o "$processor"
+printf '%s\n' '#!/bin/zsh' "exec \"$(command -v uv)\" run --python 3.11 \"\$HOME/.riffkit/RiffKit.py\"" &gt; "$launcher"
+chmod u+x "$launcher"
+open "$launcher"
+)</pre><button onclick="navigator.clipboard.writeText(document.querySelector('pre').textContent).then(()=>this.textContent='Copied')">Copy setup commands</button>
+<h2>3. Let Stage connect</h2>
+<p>Chrome opens Stage when the helper is ready. Allow local network access for ylabs.ca if prompted. Keep Terminal and the Stage tab open until processing finishes. Existing recordings without a prepared mix will join the queue automatically. Use one Stage tab at a time.</p>
+<p>Next time, double-click <b>RiffKit Stage.command</b> on your Desktop. Press Control-C in its Terminal window to quit. Saved mixes play without the helper.</p>
+<p>If setup fails, check the Terminal message. If the helper is running, click Reconnect in Stage songs. Free Play works with the original recording even without analysis.</p>
+</html>
