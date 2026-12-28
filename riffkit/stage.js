@@ -818,6 +818,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){audition.stop();if(band.playing||band.starting)pauseBand();stopCalibration()}
 })
 window.addEventListener('pagehide',()=>{inputRequest++;audition.stop();band.pause();disconnect()})
+$("parts").addEventListener("tapeplay",()=>audition.stop())
 const picking=initialUrl.hash==='#songs'
 const firstRange=ranges(part).find(r=>r.key===initialUrl.searchParams.get('section'))
 levels();inputUI();choose(part,firstRange?.start??0,firstRange?.bars,picking);tick()
@@ -826,4 +827,5 @@ if(picking){
   $('parts').addEventListener('close',()=>{if(!band.data)prepare()},{once:true})
   showSongs()
 }
+
 
