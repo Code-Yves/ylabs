@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src 'none'; media-src blob:; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<title>Tapeout • Stereo Recorder</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--accent:#ff7645;--muted:#b7babd;--ink:#f3f3ef;--font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--digits:"SF Mono",Menlo,Consolas,monospace}
+body{margin:0;font:16px var(--font);color:var(--ink);background:radial-gradient(ellipse at 48% 25%,#2b2e33 0%,#1c1e22 53%,#101114 100%) fixed;min-height:100vh;display:flex;padding:clamp(14px,3vh,42px) 3vw;justify-content:center;align-items:safe center;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{background:none;cursor:pointer;border:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;padding:0;transition:filter .14s,background-color .14s}
+button:focus-visible,.switch input:focus-visible + i{outline:3px solid #ffbd91;outline-offset:4px}
+button:enabled:hover{filter:brightness(1.13)}
+button:disabled{cursor:default}
+svg.icon{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+[hidden]{display:none!important}
+main{width:min(868px,100%);margin:auto}
+.plate{position:relative;border-radius:17px;padding:25px clamp(20px,4.2vw,44px) 30px;border:1px solid #080a0c;box-shadow:0 4px 0 #191b1d,0 7px 0 #08090b,0 24px 54px -17px #000d,0 5px 15px #0007,inset 0 2px 1px #ffffff36,inset 0 -2px 2px #0009,inset 1px 0 0 #ffffff16,inset -1px 0 0 #ffffff0d;background:repeating-linear-gradient(0deg,#ffffff04 0px,#fff0 1px,#00000007 2px,#fff0 3px),linear-gradient(108deg,#36383b,#282b2f 52%,#303236 90%,#2a2c2f)}
+.screw{position:absolute;width:12px;height:12px;background:linear-gradient(135deg,#525457 10%,#36383a 48%,#1e2123);box-shadow:0 0 0 1px #08090b,inset 0 .5px 1px #ffffff66,0 2px 1px #ffffff58;border-radius:50%;display:grid;place-items:center;transform:rotate(33deg)}
+.screw:before{content:"";width:8px;height:2px;border-radius:2px;background:#101012;box-shadow:0 .5px .5px #ffffff42}
+.a{top:13px;left:13px}.b{top:13px;right:13px;transform:rotate(-35deg)}.c{bottom:13px;left:13px;transform:rotate(82deg)}.d{bottom:13px;right:13px;transform:rotate(16deg)}
+header,.row,.brand,.transport,.meta,.take,.switch,.source,.screen .lbl{display:flex;align-items:center}
+header,.row,.take{justify-content:space-between}
+header{margin-bottom:20px;gap:10px}
+.brand{gap:11px}
+.brand svg{width:44px;height:36px;filter:drop-shadow(0 1px 1px #0009)}
+h1{font-weight:850;font-size:30px;letter-spacing:-1.65px;margin:0;line-height:1;font-style:italic;text-shadow:0 2px 2px #0007}
+.model{font-size:12px;color:#ccd0d3;letter-spacing:1.8px;font-weight:650;margin:4px 0 0 7px}
+.vents{flex:1;margin:2px 17px 0;opacity:.86;height:15px;background:repeating-linear-gradient(to bottom,#101113 0 2px,#ffffff20 2px 3px,transparent 3px 6px);border-radius:1px}
+.meta{gap:12px}
+.circle{width:32px;height:32px;border-radius:50%;color:#d9dcde;box-shadow:0 1px 1px #ffffff2e,inset 0 1px 2px #000c;background:#222428;font-weight:600}
+.circle:hover{background:#3c4044}
+.circle .icon{width:17px}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,2vw,22px)}
+.bezel{position:relative;background:linear-gradient(180deg,#444444 0%,#18191b 2%,#0f0f10 60%,#222 96%,#343538);border-radius:11px;padding:10px 11px 12px;box-shadow:inset 0 1px 0 #ffffff1a,0 0 0 1px #080809,0 2px 1px #ffffff5c,0 -1px 3px #0009,0 3px 8px #0008}
+.dial{overflow:hidden;position:relative;border-radius:5px;background:radial-gradient(ellipse at 50% 80%,#fff1c6 5%,#ffe7aa 50%,#f5d492 72%,#d4a768 100%);box-shadow:0 1px 1px #ffffff3d}
+.dial:after{position:absolute;inset:0;content:"";border-radius:5px;box-shadow:inset 0 4px 8px #592e0999,inset 0 0 21px #6f400d66,inset 0 0 1px 1px #0f0d08;background:linear-gradient(156deg,#ffffff25 1%,#ffffff0e 42%,transparent 42.3%)}
+.dial svg{display:block;width:100%;height:auto}
+.needle{transform-origin:180px 204px;transition:transform .105s linear;filter:drop-shadow(2px 2px 1.5px #291b0d55)}
+@media(prefers-reduced-motion:reduce){.needle{transition:none}}
+.screen{margin:20px 0 17px;background:linear-gradient(#0e1011,#141617);border-radius:9px;position:relative;box-shadow:0 1px 1px #fff5,0 -1px 3px #0006,inset 0 3px 5px #0009,inset 0 0 0 1px #050708;display:grid;grid-template-columns:auto 1fr;padding:16px 20px;align-items:center;gap:20px}
+.screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(165deg,#ffffff06 44%,#fff0 44.6%);border-radius:inherit}
+.counter{width:225px}
+.lbl{font-weight:600;letter-spacing:1.5px;text-transform:uppercase;font-size:12px;color:#c8c6bb;gap:9px}
+.lamp{display:inline-block;background:#a6d5ac;width:8px;height:8px;box-shadow:0 0 7px #97ff9f77;border-radius:10px}
+body[data-state=live] .lamp{background:#ff4c28;box-shadow:0 0 8px #ff4625}
+body[data-state=busy] .lamp,body[data-state=hold] .lamp,body[data-state=wait] .lamp{background:#ffc159;box-shadow:0 0 7px #ffad6f9e}
+.time{font-family:var(--digits);font-size:40px;letter-spacing:-1.6px;line-height:1.1;margin-top:7px;color:#ffb45c;text-shadow:0 0 12px #ff942730;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time small{font-size:.72em;color:#eaa556}
+.scope{align-self:stretch;min-height:64px;position:relative;min-width:0;border-left:1px solid #3b3b39;padding-left:20px;display:flex;flex-direction:column;justify-content:space-between}
+.scope .row{color:#b9b9b3;font:12px var(--digits);letter-spacing:.3px}
+#peak{color:#ebba81}
+canvas{display:block;width:100%;height:44px;background:linear-gradient(90deg,#fff1 .8px,transparent .9px) 0 50%/5% 100%,linear-gradient(#fff1 .8px,transparent .9px) 0 50%/100% 25%}
+.source{justify-content:space-between;gap:8px;font-size:15px;padding:0 2px 16px}
+.source strong{font-weight:550;color:#e0e0df;display:flex;align-items:center;gap:9px}
+.source strong svg{color:var(--muted);width:19px}
+.format{font-family:var(--digits);font-size:13px;color:#c3c5c6}
+.transport{gap:12px;border-top:1px solid #151619;box-shadow:inset 0 1px 0 #fff2;padding-top:20px}
+.key{font-size:16px;line-height:1.1;font-weight:600;height:55px;flex:1;padding:0 12px;min-width:110px;white-space:nowrap;background:linear-gradient(#595c60 0,#45484c 58%,#414347);box-shadow:0 0 0 1px #141518,inset 0 1px 0 #ffffff4d,inset 1px 0 1px #ffffff12,inset 0 -1px 0 #0005,0 3px 0 #1c1d20,0 4px 1px #0a0a0b,0 5px 5px #0007;text-shadow:0 1px 1px #0003;border-radius:8px}
+.key:enabled:active{transform:translateY(3px);box-shadow:0 0 0 1px #141518,inset 0 1px 3px #0009}
+.key:disabled{color:#a0a2a5;background:linear-gradient(#414347,#35373a);box-shadow:inset 0 1px 0 #ffffff15,0 0 0 1px #1c1e20,0 3px 0 #212325,0 4px 1px #121315}
+#record:enabled{color:#21110a;background:linear-gradient(#ff885c 0%,#ff6635 58%,#ef5426 100%);box-shadow:0 0 0 1px #1a1312,inset 0 1px 1px #ffbd9f,0 3px 0 #962c12,0 4px 1px #160c0b,0 6px 8px #0006;text-shadow:0 1px 0 #ffd9c052}
+#record:enabled:active{box-shadow:0 0 0 1px #141518,inset 0 1px 3px #0009}
+#record:disabled .rec{background:var(--accent);box-shadow:0 0 10px #ff815466}
+#record{flex:1.17}
+#stop:enabled{background:linear-gradient(#f8f6ed,#c6c6c1);color:#17191d;text-shadow:none}
+.rec,.square,.pause,.triangle{display:inline-block;width:15px;height:15px;background:currentColor;flex-shrink:0}
+.rec{border-radius:50%}.square{border-radius:2px;height:14px;width:14px}
+.pause{background:linear-gradient(to right,currentColor 0 34%,transparent 34% 66%, currentColor 66% 100%);border-radius:1px;width:14px}
+.triangle{clip-path:polygon(10% 0,96% 50%,10% 100%)}
+.switch{cursor:pointer;color:#e1e2e3;font-size:14px;gap:10px;margin-left:auto;padding:0 0 0 12px;white-space:nowrap}
+.switch input{position:absolute;width:1px;height:1px;opacity:0}
+.switch i{display:block;width:39px;height:23px;border-radius:13px;background:#191a1d;box-shadow:inset 0 1px 3px #0008,0 1px 0 #fff3;position:relative}
+.switch i:after{content:"";position:absolute;left:3px;top:3px;border-radius:50%;background:linear-gradient(#fffcf8,#d8d7d2);width:17px;height:17px;box-shadow:0 1px 2px #0007;transition:transform .12s}
+.switch input:checked+i{background:#fb6934}
+.switch input:checked+i:after{transform:translateX(16px)}
+.switch:has(input:disabled){opacity:.65;cursor:default}
+.below{padding:0 7px;margin-top:27px}
+#message{font-size:15px;line-height:1.5;margin:0;text-align:center;color:#ced0d2}
+#message.warn{color:#ffbc89}
+.take{margin:15px 0 0;padding:14px;border-radius:10px;background:#25272b;box-shadow:inset 0 0 0 1px #ffffff1a;gap:14px}
+.take .details{margin-right:auto;min-width:0}
+.details b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.details span{font-size:13px;color:#c1c4c6;display:block;margin-top:4px}
+#play{width:38px;height:38px;background:#d5d7da;color:#222;border-radius:50%;flex-shrink:0}
+#export,#closeHelp{background:#eceae6;color:#161718;border-radius:7px;min-height:39px;padding:0 16px;white-space:nowrap;font-weight:600;font-size:14px}
+#export .icon{width:17px}
+dialog{border:1px solid #55585b;border-radius:16px;padding:25px 29px;background:#24272b;color:#f2f0ec;width:min(92vw,500px);box-shadow:0 25px 75px #000a;line-height:1.55}
+dialog::backdrop{background:#08090ccc}
+dialog h2{margin:0 0 12px;letter-spacing:-.6px;font-size:24px}
+dialog p,dialog ol{color:#d3d6d8;margin:0 0 14px}
+dialog ol{padding-left:20px}dialog li+li{margin-top:5px}
+dialog strong{color:white}dialog #closeHelp{margin:20px 0 0 auto;display:flex}
+@media(max-width:750px){.model{display:none}.plate{padding:22px 27px 28px}.screen{gap:14px;padding:14px 15px}.counter{width:195px}.time{font-size:35px}.scope{padding-left:14px}.key{padding:0 8px;min-width:0;font-size:15px}.transport{gap:9px}.switch{padding-left:5px}.bezel{padding:7px 8px 9px}}
+@media(max-width:590px){body{padding:16px 10px}.plate{padding:22px 16px 26px}.screw{width:9px;height:9px}.a,.b{top:8px}.c,.d{bottom:8px}.a,.c{left:8px}.b,.d{right:8px}header{margin:0 4px 17px}.brand{gap:7px}.brand svg{width:34px}h1{font-size:25px}.vents{margin:0 8px}.meters{gap:9px}.bezel{padding:5px;border-radius:7px}.screen{padding:13px 10px;gap:10px;margin:16px 0 13px}.counter{width:145px}.time{font-size:26px;letter-spacing:-1px}.lbl{font-size:11px;letter-spacing:.7px}.scope{padding-left:10px;min-height:50px}.scope .row{font-size:11px;justify-content:flex-end}.scope .row span:first-child{display:none}canvas{height:30px}.source{font-size:13px;flex-wrap:wrap}.format{font-size:12px}.transport{flex-wrap:wrap;padding-top:15px}.key{gap:6px;height:47px;font-size:14px}.switch{width:100%;justify-content:center;margin-top:13px}.below{padding:0}.take{gap:9px;padding:10px;flex-wrap:wrap}.take .details b{font-size:13px}.details span{font-size:12px}#export{font-size:13px;padding:0 10px}.take .details{flex:1}#message{font-size:14px}.rec,.square,.pause,.triangle{width:12px;height:12px}}
+@media(max-height:735px) and (min-width:590px){body{padding-top:12px;padding-bottom:12px}.below{margin-top:21px}.plate{padding-top:21px;padding-bottom:24px}header{margin-bottom:16px}.screen{margin:16px 0 14px}.take{padding:12px;margin-top:12px}}
+@media(max-height:650px) and (min-width:590px){main{max-width:735px}.plate{padding-top:17px;padding-bottom:21px}header{margin-bottom:14px}.screen{padding-top:11px;padding-bottom:11px}.source{padding-bottom:12px}.transport{padding-top:15px}.key{height:46px}}
+</style>
+</head>
+<body data-state="idle">
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="folderIcon" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l2.5 3H20a1 1 0 0 1 1 1v2M4 20h15l3-9H6l-3 8a1 1 0 0 0 1 1Z"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+</defs></svg>
+<main><button id="returnStage">Back to Stage songs</button>
+<section class="plate" aria-label="Stereo audio recorder">
+<i class="screw a"></i><i class="screw b"></i><i class="screw c"></i><i class="screw d"></i>
+<header>
+<div class="brand"><svg viewBox="0 0 52 42" aria-hidden="true"><rect x="1" y="3" width="50" height="36" rx="7" fill="#ff7340"/><path d="M10 39l3-6h26l3 6" fill="#242628"/><rect x="7" y="9" width="38" height="18" rx="9" fill="#232426"/><g fill="none" stroke="#ff7846" stroke-width="4"><circle cx="16.5" cy="18" r="4.5"/><circle cx="35.5" cy="18" r="4.5"/></g></svg><h1>Tapeout</h1><span class="model">RIFFKIT STAGE</span></div>
+<div class="vents" aria-hidden="true"></div>
+<div class="meta"><button id="folder" class="circle" aria-label="Open recordings folder" title="Open Music / Tapeout" hidden><svg class="icon"><use href="#folderIcon"/></svg></button><button id="help" class="circle" aria-label="How to record" title="How to record">?</button></div>
+</header>
+<div class="meters" aria-hidden="true"><div class="bezel"><div class="dial" id="left"></div></div><div class="bezel"><div class="dial" id="right"></div></div></div>
+<div class="screen">
+<div class="counter"><div class="lbl"><span class="lamp"></span><span id="state">Ready</span></div><div class="time" id="time">00:00:00<small>.0</small></div></div>
+<div class="scope"><div class="row"><span>WAVEFORM</span><span id="peak">−∞ dBFS</span></div><canvas id="signal" width="1024" height="88" aria-label="Recent signal levels"></canvas></div>
+</div>
+<div class="source"><strong><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="13.5" rx="2"/><path d="M8 21h8m-4-4v4m-6-11h1.5l1.25-2.5L11 13l2-6 2 5 1-2h2"/></svg><span id="input">System audio</span></strong><span class="format">WAV · 24-bit · 48 kHz · Stereo</span></div>
+<div class="transport">
+<button class="key" id="record"><i class="rec"></i>Record</button>
+<button class="key" disabled id="pause"><i class="pause"></i><span>Pause</span></button>
+<button class="key" disabled id="stop"><i class="square"></i><span>Stop</span></button>
+<label class="switch" title="Cut silence at the start and end only"><input id="trim" type="checkbox" role="switch" checked><i></i>Trim silence</label>
+</div>
+</section>
+<div class="below">
+<p id="message" role="status" aria-live="polite"></p>
+<section id="take" class="take" aria-label="Latest recording" hidden>
+<button id="play" aria-label="Play recording"><i class="triangle"></i></button>
+<div class="details"><b id="filename"></b><span id="length"></span></div>
+<button id="export"><svg class="icon"><use href="#download"/></svg><span>Original WAV</span></button>
+</section>
+</div>
+<style>
+#review{background:#232529;padding:18px;border-radius:12px;margin-top:14px}
+#review input{max-width:100%;padding:7px;background:#121316;border:1px solid #555;border-radius:6px}
+#review label{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+#review input[type=range]{width:100%;accent-color:#ff8651}
+#review input[type=number]{width:110px}
+#review button,#returnStage{background:#414347;border-radius:7px;padding:10px 14px;font-size:14px}
+#review #approve{background:#ff8651;color:#171310;font-weight:bold}
+#review canvas{height:80px;cursor:crosshair;margin:14px 0}
+#review footer{display:flex;flex-wrap:wrap;gap:10px}
+#review p{font-size:14px;color:#ddd}
+#returnStage{margin-bottom:14px}
+</style>
+<section id="review" hidden>
+<label>Title <input id="tapeName" maxlength="96" style="flex:1"></label>
+<canvas id="waveView" width="1200" height="120" aria-label="Selected audio in orange. Click to move the nearest edge."></canvas>
+<label>Start <input type="range" id="fromRange" min="0" step="0.001"><input aria-label="Start in seconds" type="number" min="0" step=".001" id="fromTime">s</label>
+<label>End <input type="range" id="toRange" min="0" step="0.001"><input aria-label="End in seconds" type="number" min="0" step=".001" id="toTime">s</label>
+<footer><button id="hear">Play cut</button><button id="resetCut">Reset cut</button><button id="approve">Add to Stage</button></footer>
+<p id="cutInfo" role="status"></p>
+</section>
+</main>
+<dialog id="guide"><h2>Recording a song</h2>
+<ol id="steps"></ol>
+<p><strong>Trim silence</strong> keeps a short lead-in and tail. Quiet sections inside the song stay intact. Turn trimming off to preserve every second.</p>
+<p>All system sounds can be captured, including notifications. Turn on Do Not Disturb for a clean take. Some protected players block audio capture.</p>
+<p id="guideNote"></p>
+<button id="closeHelp">Got it</button></dialog>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const host=window.webkit?.messageHandlers?.tapeout;
+const send=command=>host.postMessage(command);
+const RATE=48000, rec=byId('record'), stopBtn=byId('stop'), pauseBtn=byId('pause'), trim=byId('trim'), take=byId('take');
+function makeDial(id,ch) {
+ const point=(deg,r)=>{const a=deg*Math.PI/180;return [180+Math.sin(a)*r,204-Math.cos(a)*r]};
+ const angle=d=>-51+Math.pow(10,d/20)*70;
+ const arc=(a,b,r)=>'M'+point(a,r)+' A '+r+' '+r+' 0 0 1 '+point(b,r);
+ const line=(a,r1,r2,w,c)=>'<path d="M'+point(a,r1)+' L'+point(a,r2)+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+ const ink='#291f15',red='#bd3825';
+ let s='<svg viewBox="0 0 360 173" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica Neue, Arial, sans-serif" fill="'+ink+'" text-anchor="middle">';
+ s+='<path d="'+arc(-51,angle(0),157)+'" fill="none" stroke="'+ink+'" stroke-width="2"/><path d="'+arc(angle(0),angle(3),157)+'" fill="none" stroke="'+red+'" stroke-width="5"/>';
+ const labels=[-20,-10,-7,-5,-3,-2,-1,0,1,2,3];
+ for(let d=-20;d<=3;d+=.5) {
+  const big=labels.includes(d), a=angle(d),c=d>=0?red:ink;
+  if(d<-10 && d%2!==0 || d<-5 && d%1!==0)continue;
+  s+=line(a,156,big?169:163,big?1.8:1,c);
+  if(big) {
+   const [x,y]=point(a,181);
+   s+='<text x="'+x+'" y="'+(y+4.5)+'" font-size="13.5" font-weight="600" fill="'+c+'" transform="rotate('+a+' '+x+' '+y+')">'+(d<0?'−'+Math.abs(d):d>0?'+'+d:d)+'</text>';
+  }
+ }
+ for(let t=0;t<=100;t+=2) {
+  let a=-51+t*.7;
+  s+=line(a,153,t%10===0?145:149,1,ink);
+  if(t%20===0) {const [x,y]=point(a,135); s+='<text x="'+x+'" y="'+(y+3)+'" font-size="10" transform="rotate('+a+' '+x+' '+y+')">'+t+'</text>'}
+ }
+ s+='<text x="244" y="88" font-size="11">%</text><text x="180" y="118" font-weight="700" font-size="26" letter-spacing="-1">VU</text>';
+ s+='<rect x="25" y="129" width="25" height="20" rx="3" fill="#392c1d"/><text x="37.5" y="144" font-size="14" font-weight="bold" fill="#ffe8ae">'+ch+'</text><text x="306" y="144" font-size="10.5" letter-spacing="1" font-weight="600">−18 dBFS</text>';
+ s+='<g class="needle" style="transform:rotate(-52deg)"><path d="M178.3 204 L179.25 28 Q180 26 180.75 28 L181.7 204Z" fill="#1d1914"/><path d="M179.25 28H180.75L181 56H179Z" fill="#bc3420"/></g>';
+ s+='<path d="M127 175 Q180 124 233 175" fill="#272321" stroke="#54422f" stroke-width="2"/><circle cx="180" cy="177" r="14" fill="#141416" stroke="#62503c" stroke-width="1.4"/></svg>';
+ byId(id).innerHTML=s;
+ return byId(id).querySelector('.needle');
+}
+const needles=[makeDial('left','L'),makeDial('right','R')], rms=[0,0];
+const graph=byId('signal').getContext('2d'), historyBars=new Float32Array(240);
+function draw(){
+ graph.clearRect(0,0,1024,88);graph.fillStyle='#9a6d40';graph.fillRect(0,43,1024,2);
+ for(let i=0;i<historyBars.length;i++) {
+  let h=Math.round(42*Math.pow(Math.min(1,historyBars[i]),.62));
+  graph.fillStyle=historyBars[i]>=.999?'#ff7245':'#ffc477';if(h) graph.fillRect(Math.floor(i*1024/240),44-h,3,h*2);
+ }
+}
+function dial(l,r){
+ for(let i=0;i<2;i++){
+   const v=i?r:l; rms[i]=v>rms[i]?v*.6+rms[i]*.4:v*.25+rms[i]*.75;
+   let a=Math.max(-52,Math.min(50,-51+70*rms[i]*7.94328));
+   needles[i].style.transform='rotate('+a+'deg)';
+ }
+}
+function resetDials(){rms.fill(0);dial(0,0)}
+function clock(frames){
+ const deci=Math.floor(frames*10/RATE);
+ return [Math.floor(deci/36000),Math.floor(deci/600)%60,Math.floor(deci/10)%60].map(n=>String(n).padStart(2,'0')).join(':')+'.'+(deci%10);
+}
+function time(frames){let s=clock(frames);byId('time').innerHTML=s.slice(0,-2)+'<small>'+s.slice(-2)+'</small>'}
+function say(msg,warn=false){byId('message').textContent=msg;byId('message').classList.toggle('warn',warn)}
+let state='idle',lastFile='',previewing=false,gotSignal=false,tipTimer=0,highest=0;
+const states={idle:'Ready',busy:'Connecting',wait:'Listening',live:'Recording',hold:'Paused',end:'Finishing',done:host?'Saved':'Recorded',play:'Playback'};
+function mode(next){
+ state=next;document.body.dataset.state=next;
+ byId('state').textContent=states[next];
+ const on=['live','wait','hold'].includes(next);
+ const locked=on||next==='busy'||next==='end';
+ rec.disabled=trim.disabled=locked;pauseBtn.disabled=!on;stopBtn.disabled=!on;
+ pauseBtn.querySelector('span').textContent=next==='hold'?'Resume':'Pause';
+ pauseBtn.querySelector('i').className=next==='hold'?'triangle':'pause';
+ take.hidden=!lastFile||locked;
+ if(byId('review'))byId('review').hidden=take.hidden;
+ if(!on || next==='hold')resetDials();
+ if(!take.hidden)requestAnimationFrame(()=>take.scrollIntoView({block:'nearest'}));
+ document.title=(on?'● ':'')+'Tapeout • '+states[next];
+}
+const notes={
+ permission:host?'Allow Tapeout in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app.':'Chrome did not start sharing.',
+ capture:host?'Recording could not start. Check screen and system audio access for Tapeout and reopen the app.':'Capture failed. Open this file directly in the latest desktop Chrome and try again.',
+ audio:'No audio was shared. Choose Entire Screen and turn on Share system audio, or choose a Chrome tab with audio.',
+ silent:'No sound detected. Check playback and recording permissions. Some players block capture.',
+ quiet:'This take has very little or no sound. Check your player and audio permissions.',
+ cancelled:'Recording cancelled.',format:'The system sent an unsupported audio format. Check your Mac’s output settings.',
+ interrupted:'Capture ended early. Check the take before continuing.',
+ limit:host?'The WAV size limit was reached. Start a new take to continue.':'The 30-minute recording limit was reached. Save this take before continuing.',
+ disk:'Unable to write the complete WAV file. Check free space and access to your Music folder.',
+ preview:'Preview is unavailable. Open the WAV file in your audio player.',
+ unsupported:'Download and open this file directly in current desktop Chrome. Audio sharing is unavailable here.'
+};
+const deck=window.deck={
+ folderError(){say(notes.disk,true)},
+ started(){
+  clearTimeout(tipTimer); gotSignal=false;highest=0;historyBars.fill(0);draw();time(0);
+  byId('peak').textContent='−∞ dBFS'; mode(trim.checked?'wait':'live');
+  say(trim.checked?'Play your song now. Recording starts with the first sound.':'Recording now. Start playback in your player.');
+  tipTimer=setTimeout(()=>{if(!gotSignal && (state==='wait'||state==='live'))say('No signal yet. Start playback or check permissions. Some players block recording.',true)},9000);
+ },
+ level(frames,l,r,p){
+  if(!['wait','live'].includes(state))return;
+  if(!gotSignal && (p>0.0001 || trim.checked && frames>0)){
+   gotSignal=true; mode('live');say(host?'Press Stop to save the WAV in Music → Tapeout.':'Press Stop when the song ends, then save your WAV.');
+  }
+  time(frames);dial(l,r);historyBars.copyWithin(0,1);historyBars[239]=p;draw();
+  highest=Math.max(highest,p);
+  byId('peak').textContent=(p>1e-6?(20*Math.log10(p)).toFixed(1):'−∞')+' dBFS';
+ },
+ hold(value){
+  mode(value?'hold':gotSignal||!trim.checked?'live':'wait');
+  say(value?'Paused. Press Resume to keep recording.':state==='wait'?'Waiting for the first sound.':'Recording resumed.');
+ },
+ done(name,frames,reason='ok'){
+  clearTimeout(tipTimer);
+  lastFile=name;mode('done');time(frames);
+  byId('peak').textContent='Peak '+(highest>1e-6?(20*Math.log10(highest)).toFixed(1):'−∞')+' dBFS';
+  byId('filename').textContent=name;
+  byId('length').textContent=clock(frames)+' · '+((frames*6+44)/1e6).toFixed(1)+' MB'+(host?' · Music / Tapeout':' · WAV');
+  say(notes[reason]||(host?'Saved to Music → Tapeout. Play your recording below.':'Review the original or adjust the cut below.'),reason!=='ok');
+ },
+ fail(reason){
+  clearTimeout(tipTimer);mode(lastFile?'done':'idle');say(notes[reason]||notes.capture,true);
+ },
+ preview(value){
+  previewing=value; mode(value?'play':lastFile?'done':'idle');
+  byId('play').firstElementChild.className=value?'square':'triangle';
+  byId('play').setAttribute('aria-label',value?'Stop playback':'Play recording');
+ }
+};
+draw();
+byId('folder').hidden=!host;byId('folder').onclick=()=>send('folder');
+if(!host && !window.chrome && navigator.userAgent.includes('Safari') && !navigator.userAgent.includes('Chrome/')){
+ notes.unsupported='For Mac system sound, open this file in current desktop Google Chrome.';rec.disabled=true;say(notes.unsupported,true);
+}
+byId('input').textContent=host?'Mac system audio':'System or tab audio';
+byId('steps').innerHTML=host?
+ '<li>Click <strong>Record</strong> and allow screen and system audio recording if prompted. Reopen Tapeout if macOS asks.</li><li>Press Play in your music app and watch the meters.</li><li>Click <strong>Stop</strong>. Your stereo WAV is saved in <strong>Music → Tapeout</strong>. Use the folder button to see all takes.</li>':
+ '<li>Open Tapeout in desktop Chrome and click <strong>Record</strong>.</li><li>Select <strong>Entire Screen</strong>, enable <strong>Share system audio</strong> and click Share. For one browser tab, choose it with tab audio on.</li><li>Play your song. Click <strong>Stop</strong>, then <strong>Save WAV</strong>.</li>';
+byId('guideNote').textContent=host?'Only the audio stream is saved. Tapeout never opens your microphone and does not upload recordings.':'Your microphone stays off. The screen picker is needed for audio access. No video is saved. Up to 30 minutes per take, held locally until you save.';
+if(host){byId('export').querySelector('use').setAttribute('href','#folderIcon');byId('export').querySelector('span').textContent='Show in Finder'}
+byId('help').onclick=()=>byId('guide').showModal();
+byId('closeHelp').onclick=()=>byId('guide').close();
+say(host?'Click Record, then play your song. WAV files save to Music → Tapeout.':'Click Record, choose Entire Screen and turn on Share system audio.');
+</script>
+<script>
+class StereoCapture {
+ constructor(emit){
+  this.emit=emit;this.init();this.paused=false;this.ended=false;
+  this.command=data=>{
+    if(data==='stop'){this.ended=true;this.flush();this.emit({end:true});}
+    else {this.flush();this.paused=data==='pause';this.emit({hold:this.paused});}
+  }
+ }
+ init(){
+  this.bytes=new Uint8Array(2400*6);
+  this.n=0;this.l=0;this.r=0;this.peak=0;this.last=0;this.first=-1;
+ }
+ flush(){
+  if(!this.n)return;
+  const bytes=this.bytes;
+  this.emit({bytes,n:this.n,l:Math.sqrt(this.l/this.n),r:Math.sqrt(this.r/this.n),p:this.peak,last:this.last,first:this.first},[bytes.buffer]);
+  this.init();
+ }
+ process(inputs){
+  if(this.ended)return false;
+  if(this.paused||!inputs[0]?.length)return true;
+  const left=inputs[0][0],right=inputs[0][1]||left;
+  for(let i=0;i<left.length;i++){
+    const a=left[i]||0,b=right[i]||0,level=Math.max(Math.abs(a),Math.abs(b));
+    if(level>.0001){if(this.first<0)this.first=this.n;this.last=this.n+1}
+    this.peak=Math.max(this.peak,level);this.l+=a*a;this.r+=b*b;
+    let x=Math.max(-8388608,Math.min(8388607,Math.round(a*8388608)));
+    let y=Math.max(-8388608,Math.min(8388607,Math.round(b*8388608)));
+    let j=this.n*6;
+    this.bytes[j]=x;this.bytes[j+1]=x>>8;this.bytes[j+2]=x>>16;
+    this.bytes[j+3]=y;this.bytes[j+4]=y>>8;this.bytes[j+5]=y>>16;
+    if(++this.n===2400)this.flush();
+  }
+  return true;
+ }
+}
+
+</script>
+<script>
+function buildWave(chunks,frames){
+ const h=new ArrayBuffer(44),v=new DataView(h);
+ const word=(i,s)=>{for(let n=0;n<s.length;n++)v.setUint8(i+n,s.charCodeAt(n))};
+ const u32=(i,n)=>v.setUint32(i,n,true),u16=(i,n)=>v.setUint16(i,n,true);
+ word(0,'RIFF');u32(4,frames*6+36);word(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,2);
+ u32(24,RATE);u32(28,RATE*6);u16(32,6);u16(34,24);word(36,'data');u32(40,frames*6);
+ return new Blob([h,new Blob(chunks).slice(0,frames*6)],{type:'audio/wav'});
+}
+class Take {
+ constructor(trim){this.trim=trim;this.pre=[];this.frames=0;this.last=0;this.data=[];this.batches=[]}
+ get length(){return this.trim&&this.last?Math.min(this.frames,this.last+RATE/2):this.frames}
+ add(b){
+  const bytes=b.bytes.subarray(0,b.n*6);
+  if(this.trim && !this.last){
+    if(!b.last){
+      this.pre.push(bytes);if(this.pre.length>5)this.pre.shift();
+      return;
+    }
+    const lead=RATE/5-b.first;
+    const before=new Uint8Array(this.pre.reduce((total,x)=>total+x.byteLength,0));
+    let start=0;for(const x of this.pre){before.set(x,start);start+=x.byteLength}
+    const saved=before.slice(-lead*6);this.data.push(saved);this.frames+=saved.byteLength/6;this.pre=[];
+  }
+  if(b.last)this.last=this.frames+b.last;
+  this.data.push(bytes);this.frames+=b.n;
+  if(this.data.length>=40){this.batches.push(new Blob(this.data));this.data=[]}
+ }
+ wave(){return buildWave([...this.batches,...this.data],this.length)}
+}
+let fallback=null,objectURL=null,unsaved=false;
+const player=host?{}:new Audio();
+player.onended=()=>deck.preview(false);
+function release(s){
+ if(s.timeout)clearTimeout(s.timeout);
+ if(s.node){s.node.onaudioprocess=null;s.node.disconnect()}
+ if(s.src)s.src.disconnect();
+ if(s.stream)for(const track of s.stream.getTracks()){track.onended=null;track.stop()}
+ if(s.ctx&&s.ctx.state!=='closed')s.ctx.close().catch(()=>{});
+ if(fallback===s)fallback=null;
+}
+function complete(s){
+ if(fallback!==s)return;
+ release(s);
+ const n=s.take.length;
+ if(!n){deck.fail(s.reason==='ok'?'silent':s.reason);return}
+ const date=new Date(),stamp=new Date(date-date.getTimezoneOffset()*60000).toISOString().slice(0,19).replace('T',' ').replace(/:/g,'-');
+ const blob=s.take.wave();const url=URL.createObjectURL(blob);
+ if(objectURL)URL.revokeObjectURL(objectURL);
+ objectURL=url;player.src=url;unsaved=true;
+ deck.done('Take '+stamp+'.wav',n,s.take.last?s.reason:'quiet');review(blob,n);
+}
+function finishBrowser(reason='ok'){
+ const s=fallback;
+ if(!s||s.ending)return;
+ s.ending=true;s.reason=reason;mode('end');
+ if(!s.node||s.ctx.state!=='running'){complete(s);return}
+ s.encoder.command('stop');
+}
+function sharingCheck(){
+ const policy=document.permissionsPolicy||document.featurePolicy;
+ if(window.self!==window.top || location.protocol==='blob:')return 'Tapeout is in a preview. Download the HTML file, then use ⌘O in Chrome to open it from Downloads.';
+ if(!window.isSecureContext)return 'Open the saved HTML file directly with ⌘O in Chrome or use a secure HTTPS page.';
+ if(policy?.allowsFeature && policy.allowsFeature('display-capture')===false)return 'This page blocks screen sharing (display-capture). Open the downloaded HTML file directly with ⌘O in Chrome.';
+ return '';
+}
+function failureText(e,stage,ms){
+ const detail=' ['+stage+' · '+e.name+'] '+String(e.message||'').slice(0,180);
+ if(stage!=='sharing')return 'Sharing started, but the audio engine could not start.'+detail;
+ if(e.name==='InvalidStateError')return 'Click the Tapeout tab to focus it, then press Record again.'+detail;
+ if(e.name==='NotReadableError')return 'Chrome could not access that source. Quit Chrome with ⌘Q and reopen the file.'+detail;
+ if(e.name==='NotAllowedError'||e.name==='AbortError'){
+  if(ms<700)return 'Chrome declined sharing immediately. If no chooser appeared, open this file with ⌘O in a regular Chrome window. If it persists, check chrome://policy for ScreenCaptureAllowed.'+detail;
+  return 'Sharing was declined or cancelled. Select Entire Screen, click the screen thumbnail, enable system audio and click Share.'+detail;
+ }
+ return 'Chrome could not start screen sharing.'+detail;
+}
+async function startBrowser(){
+ const block=sharingCheck();
+ if(block){mode('idle');say(block,true);return}
+ const began=performance.now();let stage='sharing';
+ if(!navigator.mediaDevices?.getDisplayMedia||!window.AudioContext){deck.fail('unsupported');return}
+ const s=fallback={take:new Take(trim.checked),reason:'ok'};
+ try{
+   s.stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{suppressLocalAudioPlayback:false,echoCancellation:false,noiseSuppression:false,autoGainControl:false},systemAudio:'include'});
+   stage='audio setup';
+   const audio=s.stream.getAudioTracks()[0];
+   if(!audio){release(s);deck.fail('audio');return}
+   s.ctx=new AudioContext({sampleRate:RATE,latencyHint:'playback'});
+   await s.ctx.resume();
+   stage='audio encoder';
+   if(audio.readyState!=='live')throw new Error('Ended');
+   for(const track of s.stream.getTracks()){
+    if(track.kind==='video')track.enabled=false;
+    track.onended=()=>{if(fallback===s)finishBrowser('ok')};
+   }
+   s.src=s.ctx.createMediaStreamSource(new MediaStream([audio]));
+   s.node=s.ctx.createScriptProcessor(4096,2,2);
+   s.encoder=new StereoCapture(b=>{
+     if(fallback!==s)return;
+     if(b.end){complete(s);return}
+     if('hold' in b){if(!s.ending)deck.hold(b.hold);return}
+     if(s.take.frames>=RATE*1800)return;
+     s.take.add(b);
+     if(!s.ending){
+       deck.level(s.take.frames,b.l,b.r,b.p);
+       if(s.take.frames>=RATE*1800)finishBrowser('limit');
+     }
+   });
+   s.node.onaudioprocess=event=>{
+     if(s.ending||fallback!==s)return;
+     const input=event.inputBuffer;
+     const left=input.getChannelData(0);
+     const right=input.numberOfChannels>1?input.getChannelData(1):left;
+     s.encoder.process([[left,right]]);
+   };
+   s.src.connect(s.node);s.node.connect(s.ctx.destination);
+   byId('input').textContent=s.stream.getVideoTracks()[0]?.getSettings().displaySurface==='browser'?'Tab audio':'System audio';
+   deck.started();
+ }catch(e){
+   release(s);deck.fail('capture');say(failureText(e,stage,performance.now()-began),true);
+ }
+}
+rec.onclick=()=>{
+ stopCut();
+ if(unsaved && !confirm('The previous recording has not been downloaded. Replace it when this new take finishes?'))return;
+ if(previewing){if(!host){player.pause();player.currentTime=0}deck.preview(false)}
+ mode('busy');say(host?'Waiting for macOS audio access…':'Choose Entire Screen, enable Share system audio, then click Share.');
+ if(host)send(trim.checked?'record':'raw');else startBrowser();
+};
+pauseBtn.onclick=()=>{if(host)send('pause');else fallback?.encoder?.command(state==='hold'?'resume':'pause')};
+stopBtn.onclick=()=>{if(host){mode('end');send('stop')}else finishBrowser()};
+byId('play').onclick=async()=>{
+ if(host){send('listen');return}
+ if(previewing){player.pause();player.currentTime=0;deck.preview(false);return}
+ try{await player.play();deck.preview(true)}catch{deck.fail('preview')}
+};
+byId('export').onclick=()=>{
+ if(host){send('reveal');return}
+ if(!objectURL)return;
+ const a=document.createElement('a');a.download=lastFile;a.href=objectURL;
+ document.body.append(a);a.click();a.remove();say('WAV download requested. Check your Downloads folder.');
+};
+if(!host){
+ const warning=sharingCheck();
+ if(warning){rec.disabled=true;say(warning,true)}
+ else if(rec.disabled||!navigator.mediaDevices?.getDisplayMedia||!window.AudioContext){rec.disabled=true;say(notes.unsupported,true);}
+ window.addEventListener('beforeunload',e=>{if(unsaved||fallback){e.preventDefault();e.returnValue=''}});
+}
+</script>
+<script>
+function tapes(action,key,value){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('riffkit-tapeout',1)
+  req.onupgradeneeded=()=>req.result.createObjectStore('songs',{keyPath:'id'})
+  req.onerror=()=>reject(req.error)
+  req.onsuccess=()=>{
+   const db=req.result
+   try{
+    const tx=db.transaction('songs',action==='getAll'?'readonly':'readwrite')
+    const store=tx.objectStore('songs')
+    const op=action==='getAll'?store.getAll():action==='delete'?store.delete(key):store.put(value)
+    tx.oncomplete=()=>resolve(op.result)
+    tx.onabort=()=>reject(tx.error)
+   }catch(e){reject(e)}
+   finally{db.close()}
+  }
+ })
+}
+const panel=byId('review'),canvas=byId('waveView'),info=byId('cutInfo'),save=byId('approve')
+let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
+const stageURL='./stage.html'+location.search+'#songs'
+byId('returnStage').onclick=()=>location.assign(stageURL)
+function stopCut(){
+ reviewAudio.pause();byId('hear').textContent='Play cut'
+ if(cutURL)URL.revokeObjectURL(cutURL)
+ cutURL=null
+}
+reviewAudio.onended=stopCut
+player.addEventListener('play',stopCut)
+function trimWav(blob,start,end){
+ return buildWave([blob.slice(44+start*6,44+end*6)],end-start)
+}
+function paintCut(){
+ stopCut()
+ const g=canvas.getContext('2d')
+ g.clearRect(0,0,1200,120)
+ g.fillStyle='#ff854719';g.fillRect(left/frames*1200,0,(right-left)/frames*1200,120)
+ for(let i=0;i<peaks.length;i++){
+  const h=Math.max(1,peaks[i]*58)
+  g.fillStyle=i*frames/600>=left&&i*frames/600<right?'#ff995b':'#777'
+  g.fillRect(i*2,60-h,1.6,h*2)
+ }
+ g.fillStyle='#fff'
+ for(const mark of [left,right])g.fillRect(Math.min(1197,mark/frames*1200),0,3,120)
+ for(const [key,v] of [['from',left],['to',right]])for(const kind of ['Time','Range']){
+  const el=byId(key+kind)
+  el.max=(frames/RATE).toFixed(3);el.value=(v/RATE).toFixed(3)
+ }
+ info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Only the selected audio will be saved in this browser.'
+}
+async function review(blob,n){
+ full=blob;frames=n;peaks=[];left=0;right=n
+ byId('tapeName').value=lastFile.replace(/\.wav$/i,'')
+ panel.hidden=false;paintCut();panel.scrollIntoView({block:'nearest'})
+ for(let i=0;i<n;i+=RATE*10){
+  const data=new Uint8Array(await blob.slice(44+i*6,44+Math.min(n,i+RATE*10)*6).arrayBuffer())
+  if(full!==blob)return
+  for(let j=0;j<data.length;j+=6){
+   const k=Math.floor((i+j/6)*600/n)
+   const a=(data[j+2]<<24|data[j+1]<<16|data[j]<<8)/2147483648
+   const b=(data[j+5]<<24|data[j+4]<<16|data[j+3]<<8)/2147483648
+   peaks[k]=Math.max(peaks[k]||0,Math.abs(a),Math.abs(b))
+  }
+ }
+ if(!saving&&!cutURL)paintCut()
+}
+function moveEdge(key,v){
+ if(saving||!Number.isFinite(v))return
+ const x=Math.round(v*RATE),gap=Math.min(frames,480)
+ if(key==='from')left=Math.max(0,Math.min(right-gap,x))
+ else right=Math.min(frames,Math.max(left+gap,x))
+ paintCut()
+}
+for(const key of ['from','to']){
+ byId(key+'Range').oninput=e=>moveEdge(key,e.target.valueAsNumber)
+ byId(key+'Time').onchange=e=>moveEdge(key,e.target.valueAsNumber)
+}
+canvas.onclick=e=>{
+ const f=e.offsetX/canvas.clientWidth*frames
+ moveEdge(Math.abs(f-left)<Math.abs(f-right)?'from':'to',f/RATE)
+}
+byId('resetCut').onclick=()=>{if(!saving){left=0;right=frames;paintCut()}}
+byId('hear').onclick=async()=>{
+ if(cutURL)return stopCut()
+ if(previewing){player.pause();deck.preview(false)}
+ cutURL=URL.createObjectURL(trimWav(full,left,right));reviewAudio.src=cutURL
+ byId('hear').textContent='Stop cut'
+ try{await reviewAudio.play()}catch{stopCut();info.textContent='Preview unavailable.'}
+}
+save.onclick=async()=>{
+ const title=byId('tapeName').value.trim()
+ if(!title){info.textContent='Enter a song title.';return}
+ if(saving||fallback)return
+ stopCut();player.pause();deck.preview(false)
+ saving=save.disabled=rec.disabled=true
+ info.textContent='Saving…'
+ try{
+  await tapes('put',null,{id:crypto.randomUUID(),created:Date.now(),title,wav:trimWav(full,left,right),duration:(right-left)/RATE})
+  unsaved=false;location.replace(stageURL)
+ }catch{
+  saving=save.disabled=rec.disabled=false
+  info.textContent='Save failed. Check browser storage or download the original WAV above.'
+ }
+}
+</script></body></html>
