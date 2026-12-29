@@ -191,7 +191,7 @@ function measureShape(f,keys){
 
 function makeTemplates(tab,f){
  const shapes=new Map()
- return tab.patterns.map(p=>p.map(([beat,notes],j)=>{
+ return tab.patterns.map(p=>p.map(([beat,notes,mark],j)=>{
   const keys=notes.map(([s,v])=>strings[s]+v).sort((a,b)=>a-b)
   const id=keys.join(',')
   if(!shapes.has(id)){
@@ -206,7 +206,7 @@ function makeTemplates(tab,f){
    }
    shapes.set(id,{...shape,nearby})
   }
-  return {beat,notes:notes.map(([s,f])=>({s,f})),gap:(p[j+1]?.[0]??4)-beat,...shapes.get(id)}
+  return {beat,muted:mark==='PM',notes:notes.map(([s,f])=>({s,f})),gap:(p[j+1]?.[0]??4)-beat,...shapes.get(id)}
  }))
 }
 
@@ -222,7 +222,10 @@ function follow(tab,f,beats,report){
   const first=states.length
   for(const pattern of group)states.push({label,section,pattern,first,last:first+group.length-1,max})
  }
- const stride=3,T=Math.ceil(n/stride),M=states.length
+ // An excerpt may start or end within any supplied bar. Give its first
+ // bar a virtual lead-in, scoring only strums inside the actual waveform.
+ const clip=tab.excerpt===true,stride=3,lead=clip?Math.ceil(900*step/stride)*stride:0
+ const T=Math.ceil((n+lead)/stride),M=states.length
  if(T*M>5000000)throw Error('Guide too long to align in one pass.')
  const neg=-1e8
  const dp=Array.from({length:M},()=>frames(T+1).fill(neg))
@@ -233,31 +236,36 @@ function follow(tab,f,beats,report){
  const lengths=[1,.956,1.044,2]
  const barCost=templates.map(()=>frames(lengths.length))
  const barLen=new Int32Array(lengths.length)
- let best=neg,final=0
+ let best=neg,final=0,finalEnd=0
  for(let t=0;t<T;t++){
-  const i=t*stride,bar=400*period[i]
+  const i=t*stride-lead,bar=400*period[Math.max(0,i)]
   for(let r=0;r<lengths.length;r++){
    const len=bar*lengths[r]
    barLen[r]=Math.round(len/stride)
    for(let p=0;p<templates.length;p++){
-    let sum=0
+    let sum=0,visible=0
     const shape=templates[p]
     for(const a of shape){
      const j=i+Math.round(len*a.beat/4)
+     if(clip&&(j<0||j>=n))continue
+     visible++
      sum+=(a.nearby[j]??-.3)-.56
     }
-    const support=.24*pulse[i]+.23*attack[i]
+    if(!visible){barCost[p][r]=neg;continue}
+    const support=i<0?0:.24*pulse[i]+.23*attack[i]
     barCost[p][r]=(sum/shape.length*5+support)*(r===3?1.55:1)-(r===0?0:r===3?.85:.25)
    }
   }
   for(let m=0;m<M;m++){
    const state=states[m]
    let value=neg,from=0,rep=1
-   if(!m)value=-.012*t
+   if(!m||clip)value=-.012*(clip?Math.max(0,i)/stride:t)
    if(m){
     const prev=m-1
-    value=dp[prev][t];from=prev*(T+1)+t+1
-    if(m!==state.first)rep=repeats[prev][t]
+    if(dp[prev][t]>value){
+     value=dp[prev][t];from=prev*(T+1)+t+1
+     if(m!==state.first)rep=repeats[prev][t]
+    }
     const gap=bestPast[prev]-(m===state.first?.56:1.25)
     if(gap>value){
      value=gap;from=prev*(T+1)+pastIndex[prev]+1
@@ -276,12 +284,13 @@ function follow(tab,f,beats,report){
    if(value<neg/2)continue
    for(let r=0;r<lengths.length;r++){
     const end=t+barLen[r]
-    if(end>T&&m!==M-1)continue
+    if((end>T&&!clip&&m!==M-1)||barCost[state.pattern][r]===neg)continue
     const dest=Math.min(end,T)
     const score=value+barCost[state.pattern][r]
     if(score<=dp[m][dest])continue
     dp[m][dest]=score;parent[m][dest]=from;endAt[m][dest]=t;repeats[m][dest]=rep
-    if(m===M-1&&score-.012*(T-dest)>best){
+    if((clip||m===M-1)&&score-.012*(T-dest)>best){
+     finalEnd=end*stride-lead
      best=score-.012*(T-dest);final=m*(T+1)+dest+1
     }
    }
@@ -292,12 +301,13 @@ function follow(tab,f,beats,report){
   }
   if(t%600===0)report(67+Math.floor(23*t/T))
  }
+ if(clip&&(!final||best<=0))return {events:[],sections:[],pulses:[],total:0,drop:false}
  if(!final)throw Error('This tab is longer than the recording.')
  const path=[]
  while(final){
   const m=Math.floor((final-1)/(T+1)),t=(final-1)%(T+1)
   const a=endAt[m][t]
-  path.push({...states[m],start:a*stride,end:Math.min(n,t*stride)})
+  path.push({...states[m],start:a*stride-lead,end:clip?(path.length?t*stride-lead:finalEnd):Math.min(n,t*stride)})
   final=parent[m][t]
  }
  path.reverse()
@@ -307,10 +317,17 @@ function follow(tab,f,beats,report){
  let total=0,previous=-1
  for(const [index,row] of path.entries()){
   const {section,pattern,start,end}=row,span=end-start
-  const shape=templates[pattern]
+  const shape=clip?templates[pattern].filter(a=>{
+   const at=start+span*a.beat/4
+   return at>=0&&at<n
+  }):templates[pattern]
+  if(!shape.length)continue
   const ticks=span>step*600?8:4
-  for(let j=0;j<ticks;j++)pulses.push((start+j*span/ticks)/100)
-  if(section!==previous){sections.push({name:row.label,start:start/100});previous=section}
+  for(let j=0;j<ticks;j++){
+   const at=start+j*span/ticks
+   if(at>=0&&at<n)pulses.push(at/100)
+  }
+  if(section!==previous){sections.push({name:row.label,start:Math.max(0,start)/100});previous=section}
   const candidates=shape.map((a,k)=>{
    const center=start+span*a.beat/4
    const limit=Math.min(24,span*.095)
@@ -346,7 +363,8 @@ function follow(tab,f,beats,report){
     if(from.weight>=a.hit[i])continue
     events.pop()
    }
-   events.push({start:i/100,seconds:Math.max(.045,(next-i)/100),notes:a.notes,weight:a.hit[i],section,
+   events.push({start:i/100,seconds:Math.max(.045,(next-i)/100),notes:a.notes,weight:a.hit[i],section:sections.length-1,
+     ...(a.muted?{muted:true}:{}),
      weak:evidence<.42||a.hit[i]<.58})
   }
  }
@@ -357,7 +375,8 @@ function follow(tab,f,beats,report){
  }
  // Reject an unrelated or silent guide instead of drawing a seemingly
  // authoritative arrangement across it.
- if(events.filter(e=>!e.weak).length<.12*total)return {events:[],sections:[],pulses:[],total,drop:false}
+ const required=clip?Math.max(3,.24*total):.12*total
+ if(events.filter(e=>!e.weak).length<required)return {events:[],sections:[],pulses:[],total,drop:false}
  return {events,sections,pulses,total,drop:false}
 }
 
