@@ -1,4 +1,4 @@
-import {checkTab,downsample} from './stage-follow.js?v=46'
+import {checkTab,downsample} from './stage-follow.js?v=48'
 export {checkTab}
 
 // Keep analysis separate from the user's original take, mix and tab. An interrupted
@@ -25,13 +25,13 @@ export function invalidate(id){return cache(id,null).catch(()=>{})}
 export async function followRecording(song,audio,chart,tuning,signal,notify){
  const blob=song.stems?.guitar
  const source=blob?'guitar':'mix'
- const signature=JSON.stringify([46,source,song.created,song.duration,blob?.size,song.wav?.size,song.beats?.length,chart,tuning])
+ const signature=JSON.stringify([chart?.excerpt===true?48:46,source,song.created,song.duration,blob?.size,song.wav?.size,song.beats?.length,chart,tuning])
  const cached=await cache(song.id).catch(()=>null)
  if(cached?.signature===signature)return cached.result
  signal.throwIfAborted()
  if(!chart&&!blob)return {events:[],sections:[],pulses:[],total:0,drop:false,source}
  const result=await new Promise((resolve,reject)=>{
-  const worker=new Worker(new URL('./stage-follow.js?v=46',import.meta.url),{type:'module'})
+  const worker=new Worker(new URL('./stage-follow.js?v=48',import.meta.url),{type:'module'})
   function stop(){worker.terminate();signal.removeEventListener('abort',abort)}
   function abort(){stop();reject(signal.reason)}
   signal.addEventListener('abort',abort,{once:true})
@@ -64,7 +64,7 @@ export function mappedGuide(result,offsets,bpm,duration,strict){
   if(e.weak&&strict)continue
   const time=e.start+shift(e.section)
   if(time<0||time>=duration)continue
-  events.push({at:time*scale,len:Math.min(e.seconds,duration-time)*scale,notes:e.notes,weak:e.weak})
+  events.push({at:time*scale,len:Math.min(e.seconds,duration-time)*scale,notes:e.notes,muted:!!e.muted,weak:e.weak})
  }
  events.sort((a,b)=>a.at-b.at)
  for(let k=0;k+1<events.length;k++)events[k].len=Math.min(events[k].len,events[k+1].at-events[k].at)
