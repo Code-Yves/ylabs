@@ -13,7 +13,7 @@ import {songs as drills,phrase} from './stage-songs.js?v=32'
 import {faultline} from './stage-faultline.js?v=33'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=33'
-import {Board} from './stage-draw.js?v=46'
+import {Board,MotionClock} from './stage-draw.js?v=47'
 import {Player} from './stage-player.js?v=33'
 
 const songs=[faultline,...drills]
@@ -50,6 +50,7 @@ let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=fal
 let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
 let score,flash,speedWins=0,roundNo=0,painted=-1,lastControl=performance.now(),lastPos=0
 const board=new Board($('board'))
+const motion=new MotionClock()
 function message(t,ms=0){
   clearTimeout(noticeTimer)
   $('notice').hidden=!t;set('notice',t)
@@ -326,6 +327,7 @@ function showRanges(){
   }
   $('partRange').value=picked?.key||'custom'
 }
+let lamps=[]
 function resetRail(){
   showRanges()
   $('barRail').replaceChildren()
@@ -337,6 +339,7 @@ function resetRail(){
     b.onclick=()=>jump(i)
     $('barRail').append(b)
   }
+  lamps=$('barRail').querySelectorAll('i')
   painted=-1
   if(part.tape){Array.from($('barRail').children).forEach((b,i)=>{b.title='Jump to '+tapeClock((segment.start+i)*240/part.bpm);b.setAttribute('aria-label',b.title)});set('length',tapeClock(segment.beats*60/part.bpm));return}
   set('length',segment.bars+(segment.bars===1?' bar':' bars'))
@@ -356,22 +359,29 @@ function choose(next,start=0,bars=next.sections?next.bars:4,defer=false){
   partControls();drumChoices();clearScore();speeds();resetRail();resize()
   if(!defer)prepare()
 }
-function paint(){
-  const beat=band.position(),pos=mod(Math.max(0,beat),segment.beats)
+function paint(stamp){
+  const beat=motion.position(band,stamp),pos=mod(Math.max(0,beat),segment.beats)
   lastPos=pos
   const isCount=beat<0&&band.playing
-  $('count').hidden=!isCount
+  if($('count').hidden===isCount)$('count').hidden=!isCount
   if(isCount)set('count',Math.min(4,Math.ceil(-beat)))
   const cell=isCount?-1:Math.floor(pos)
   if(painted!==cell){
+    // Two lamps change on a normal beat, even in a multi-minute recording.
+    for(let i=Math.max(0,Math.min(painted,cell));i<=Math.max(painted,cell)&&i<lamps.length;i++){
+      lamps[i].classList.toggle('on',i<cell)
+      lamps[i].classList.toggle('current',i===cell)
+    }
+    const barChanged=painted<0||Math.floor(painted/4)!==Math.floor(cell/4)
     painted=cell
-    $('barRail').querySelectorAll('i').forEach((n,i)=>{n.classList.toggle('on',i<cell);n.classList.toggle('current',i===cell)})
     for(const b of $('chapters').children){
       const active=pos/4>=+b.dataset.from&&pos/4<+b.dataset.to
-      if(active)b.setAttribute('aria-current','true')
-      else b.removeAttribute('aria-current')
+      if(active!==b.hasAttribute('aria-current')){
+        if(active)b.setAttribute('aria-current','true')
+        else b.removeAttribute('aria-current')
+      }
     }
-    if(!part.tape)$('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
+    if(!part.tape&&barChanged)$('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
   }
   if(part.tape)set('bar',tapeClock((segment.start*4+pos)*60/part.bpm)+' / '+tapeClock(part.tape.duration))
   if(part.sections&&part.role==='lead'&&!isCount){
@@ -380,7 +390,7 @@ function paint(){
     const left=Math.ceil((next?.at??(segment.beats+(segment.events[0]?.at??0)))-pos-.19)
     $('cueRest').hidden=!!segment.events.length&&(held||left<=3)
     if(!$('cueRest').hidden)set('cueRest',segment.events.length?'Lead in '+left+' beats':'Rhythm only · Choose the solo to practise lead')
-  }else $('cueRest').hidden=true
+  }else if(!$('cueRest').hidden)$('cueRest').hidden=true
   board.draw(segment,beat,flash)
 }
 function pauseBand(){
@@ -408,7 +418,7 @@ $('play').onclick=toggle
 $('restart').onclick=restart
 let feedbackTimer,keyboardFocus=false
 document.addEventListener('pointerdown',()=>keyboardFocus=false,true)
-function tick(){
+function tick(stamp){
   if(band.playing){
     if(connected&&(!part.tape||part.events.length)){
       const pos=band.position(band.ctx.currentTime-inputDelay-offset/1000)
@@ -428,8 +438,8 @@ function tick(){
         feedbackTimer=setTimeout(()=>{if(band.playing)$('summary').hidden=true},1500)
       }
     }
-    paint()
-    if(performance.now()-lastControl>2800&&!document.querySelector('dialog[open]'))document.body.classList.add('idle')
+    paint(stamp)
+    if(stamp-lastControl>2800&&!document.body.classList.contains('idle')&&!document.querySelector('dialog[open]'))document.body.classList.add('idle')
   }
   requestAnimationFrame(tick)
 }
@@ -825,10 +835,23 @@ function labelFor(p){return (p.id&&songPrefs()[p.id]?.name)||p.shortTitle||p.tit
 // sample positions, including muted stems, so mix changes stay in phase.
 function stretchTape(ctx,tracks,start,end,offset,base,rate){
  const hz=44100,hop=1323,step=hop/hz
- const lo=Math.round(start*hz),length=Math.max(1,Math.round((end-start)*hz))
+ const lo=Math.round(start*hz),length=Math.max(1,Math.min(Math.round((end-start)*hz),...tracks.map(t=>t.buf.length-lo)))
  const wrap=x=>((x%length)+length)%length
  const live=new Set()
  let k=0,prior,timer,stopped=false
+ // Read only the current overlap and its search window. Asking for the
+ // entire channel repeatedly after source.start() can copy the whole take.
+ const radius=440,margin=radius+4
+ let reference=new Float32Array(hop),probe=new Float32Array(hop)
+ const search=new Float32Array(hop+2*margin)
+ function windowAt(buf,pos,out){
+  const count=Math.min(length-pos,out.length)
+  if(count===out.length)buf.copyFromChannel(out,0,lo+pos)
+  else{
+   buf.copyFromChannel(out.subarray(0,count),0,lo+pos)
+   buf.copyFromChannel(out.subarray(count),0,lo)
+  }
+ }
  function stop(t){
   if(stopped)return
   stopped=true;clearInterval(timer)
@@ -839,25 +862,29 @@ function stretchTape(ctx,tracks,start,end,offset,base,rate){
   let best=goal,quality=-2
   const expected=wrap(prior+hop)
   // Find a strong reference channel for this overlap.
-  let ref,peak=0
+  let selected,peak=0
   for(const {buf} of tracks){
-   const ch=buf.getChannelData(0)
+   windowAt(buf,expected,probe)
    let power=0
-   for(let j=0;j<hop;j+=12)power+=ch[lo+(expected+j)%length]**2
-   if(power>peak){peak=power;ref=ch}
+   for(let j=0;j<hop;j+=12)power+=probe[j]**2
+   if(power>peak){
+    peak=power;selected=buf
+    const temp=reference;reference=probe;probe=temp
+   }
   }
-  if(!ref||peak<1e-7)return goal
+  if(!selected||peak<1e-7)return goal
+  windowAt(selected,wrap(goal-margin),search)
   function trial(d,stride){
-   const at=wrap(goal+d)
+   const at=margin+d
    let a=0,b=0,c=0
    for(let j=0;j<hop;j+=stride){
-    const x=ref[lo+(expected+j)%length],y=ref[lo+(at+j)%length]
+    const x=reference[j],y=search[at+j]
     a+=x*y;b+=x*x;c+=y*y
    }
-   const score=a/Math.sqrt(b*c+1e-18)-.07*Math.abs(d)/440
+   const score=a/Math.sqrt(b*c+1e-18)-.07*Math.abs(d)/radius
    if(score>quality){quality=score;best=goal+d}
   }
-  for(let d=-440;d<=440;d+=4)trial(d,8)
+  for(let d=-radius;d<=radius;d+=4)trial(d,8)
   const center=best-goal;quality=-2
   for(let d=center-4;d<=center+4;d++)trial(d,2)
   return wrap(best)
@@ -1058,6 +1085,7 @@ function setupTapes(){
  const regular=band.swap.bind(band)
  band.swap=function(count=false){
   if(!part.tape)return regular(count)
+  this.waitCount=false
   count=false // Time sections are not a measured musical tempo.
   const ctx=this.ctx,at=ctx.currentTime+.055
   const elapsed=Math.max(0,this.playing?this.position(at):this.frozen)
