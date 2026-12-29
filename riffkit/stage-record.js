@@ -86,7 +86,11 @@ export async function stretchStereo(src,out,key,keep=()=>true){
   }
 }
 export async function recordBuffers({record,segment,bpm},keep){
-  const originals=await sources(record)
+  const rate=record.tracks?.drums.sampleRate||48000
+  const originals=record.tracks
+    ?Object.fromEntries(Object.entries(record.tracks).filter(([,b])=>b).map(([k,buffer])=>[k,{buffer,trim:0}]))
+    :await sources(record)
+  decoder??=new (window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,rate)
   if(!keep())return
   const start=Math.round(segment.start*240*rate/record.tempo)
   const n=Math.round(segment.beats*60*rate/record.tempo)

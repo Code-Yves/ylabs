@@ -232,3 +232,9 @@ body.albumView.focusMode footer{height:clamp(99px,calc(9.3vh + 26px),128px)}
   .record .songTitle em{font-size:.75rem;padding:0 .2rem;margin-left:.27rem}
   .record .songTitle small{font-size:.76rem}
 }
+
+.leadPractice #chapters button{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.leadPractice .home{cursor:pointer}
+.leadPractice #title{display:block;overflow:hidden;max-width:min(23vw,330px);text-overflow:ellipsis;white-space:nowrap}
+.leadPractice #lessonGuide{min-height:42px;font-size:.92em}
+.leadPractice #lessonSwitch[hidden]{display:none}

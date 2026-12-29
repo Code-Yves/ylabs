@@ -8,8 +8,8 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
-<link rel="stylesheet" href="stage.css?v=51">
-<script type="module" src="stage.js?v=51"></script>
+<link rel="stylesheet" href="stage.css?v=52">
+<script type="module" src="stage.js?v=52"></script>
 </head>
 <body>
 <header>
@@ -51,6 +51,7 @@
     <label class="key speed"><select id="speed" aria-label="Practice speed"></select><i data-icon="ChevronDown"></i></label>
     <div id="bar">Bar 1 <span>/ 4</span></div>
     <div class="space"></div>
+    <div class="switch" id="lessonSwitch" hidden><button id="lessonGuide" aria-pressed="true"><i data-icon="Volume2"></i>Guide</button></div>
     <div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
       <button id="rhythm" aria-pressed="true">Rhythm</button>
       <button id="lead" aria-pressed="false">Lead</button>
@@ -94,7 +95,7 @@
     <p id="guideCal" role="status">Play one muted strum per click. The first four clicks are a count-in, then play eight times.</p>
   </details>
   <details><summary>How to play</summary>
-    <p>Choose Rhythm or Lead at the bottom of the stage. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line. A B2 tag means bend up two semitones from the displayed fret.</p>
+    <p>Choose Rhythm or Lead at the bottom of the stage. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line. A B2 tag means bend up two semitones from the displayed fret. A wavy line means vibrato.</p>
     <p>Accuracy counts strums matching both timing and pitch. Chords are estimated from the root and a defining interval. With one pickup, identical pitches on different strings sound alike. The streak resets on a missed target.</p>
     <p>In the full song, click a section name to jump there or choose a section from the bottom menu to loop it. Your part goes quiet when you connect a guitar. Turn on Guide guitar to hear it again. Adjust the other guitar separately in the mix.</p>
     <p>Space plays or pauses. R restarts. T switches views. F toggles full screen. M opens the mixer. Use + and − for speed, and the left and right keys to jump between bars.</p>

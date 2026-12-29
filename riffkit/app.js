@@ -1,3 +1,5 @@
+import {soloResult,cacheSolo,perform,resolveSolo,generateDialog,keyName} from './lead-session.js?v=52'
+import {styles as soloStyles,sectionNames} from './lead-writer.js?v=52'
 import {drawArrangement,editSections} from './arrangement.js?v=28'
 import {groupsFor,riffBpm,riffTuning} from './riff-groups.js?v=26'
 import {beatFavourites,bindBeatHold} from './beat-favourites.js?v=24'
@@ -7,12 +9,12 @@ import {barLabel,planBars,selectBars,matchCut,atTempo} from './bar-cut.js?v=22'
 import {clipEditor,clipMarkup} from './clip-editor.js?v=23'
 import {LoopRail,estimatedDelay,timingLight} from './meters.js?v=23'
 import {installPresetKeys,showLamps} from './amp-panel.js?v=15'
-import {appendRiff,combineRiffs,inheritRhythms,boundedTempo,normalizeTempo} from './combine.js?v=26'
+import {appendRiff,combineRiffs,inheritRhythms,boundedTempo,normalizeTempo} from './combine.js?v=52'
 import {verticalDial,knob} from './knobs.js?v=25'
 import {acousticDefaults} from './acoustic.js?v=12'
 import {ampDefault,upgradeCompression} from './compression.js'
 import {switchMix,strength,finishBass,linkBass} from './finish.js?v=28'
-import {studioBalance,mixGains,unity} from './master.js?v=28'
+import {studioBalance,mixGains,unity,headroom} from './master.js?v=28'
 import {Tuner} from './tuner.js?v=23'
 import {renderRiffs,stopRiff,tints} from './review.js?v=28'
 import {reamp,leadInput} from './reamp.js?v=28'
@@ -51,7 +53,7 @@ liveGrid=readLocal('live-grid',4,2,8)
 if(![2,3,4,6,8].includes(liveGrid))liveGrid=4
 knob('speedPot','jamRange','Tempo',120,{...tempoOptions,number:'jamTempo'})
 knob('volumePot','jamVolume','Volume',guideLevel).setAttribute('aria-label','Rhythm volume')
-knob('kickPot','double','Double kick',30,{off:true,snap:5,step:5,reset:()=>profiles[settings.style].double})
+knob('kickPot','double','Double kick',30,{off:true,snap:10,step:10,reset:()=>profiles[settings.style].double})
 knob('guitarSlot','guitar','Guitar volume',84,{compact:true})
 knob('drumsSlot','drums','Drum level',86,{compact:true})
 knob('bassControl','bass','Bass',65)
@@ -240,6 +242,9 @@ function paintBeats(){
 function applySettings(){
   paintStudio()
   paintBeats()
+  // Let an untouched saved value (e.g. 65%) sound and read exactly as
+  // recorded. The next movement always lands on the new ten-point grid.
+  $('double').step=settings.double%10?'any':10
   for(const id of ['double','guitar','drums']){
     $(id).value=settings[id];paintRange($(id))
   }
@@ -275,7 +280,7 @@ function updateMix(){
     $(id).setAttribute('aria-pressed',settings[id])
     $(id).setAttribute('aria-label',(settings[id]?'Unmute ':'Mute ')+title.toLowerCase())
   }
-  sound.setVolume(...mixGains(settings,trim,strength(settings),!!bassBuf,!!take?.lead))
+  sound.setVolume(...mixGains(settings,trim,strength(settings),!!bassBuf,!!activeLead()))
 }
 let renderNumber=0
 function trackSwitch(){
@@ -305,7 +310,7 @@ function showProcessing(active){
 function rendering(active){
   showProcessing(active)
   $('songMap').inert=active
-  $('leadSaved').inert=active
+  $('leadSaved').inert=$('leadChoice').inert=$('leadActions').inert=active
   $('trimHost').inert=$('trimActions').inert=active
   $('player').setAttribute('aria-busy',active)
   if(mode==='player'){
@@ -468,7 +473,7 @@ function refreshMaster(rows,rate=take?.rate){
     const d=rows||[drumBuf.getChannelData(0),drumBuf.getChannelData(1)]
     // The kick link follows the drum mute. Measure the unlinked bass so
     // muting or fading out drums never turns the other instruments up.
-    trim=studioBalance(g,d,settings.autoBass?preparedBass?.full:null,rate,studio,take.lead)
+    trim=studioBalance(g,d,settings.autoBass?preparedBass?.full:null,rate,studio,activeLead())
   }else trim=unity
 }
 function updatePlayback(){
@@ -630,8 +635,12 @@ $('doubleVoice').onchange=()=>changeTone(false,true,null,$('doubleVoice').value)
 for(const id of ['muteG','muteD'])$(id).onclick=()=>{settings[id]=!settings[id];mark();mixLevels()}
 for(const id of ['double','guitar','drums','drumReverb','drumPunch']){
   $(id).oninput=()=>{
+    if(id==='double'){
+      settings.simpleBeat=false
+      const v=Math.round(+$(id).value/10)*10
+      $(id).step=10;$(id).value=v
+    }
     settings[id]=+$(id).value;mark()
-    if(id==='double')settings.simpleBeat=false
     paintRange($(id))
     if(id==='guitar'||id==='drums'){
       settings[id==='guitar'?'muteG':'muteD']=false;mixLevels();return
@@ -654,7 +663,7 @@ function drawWaves(){
   const lanes=bassBuf&&settings.autoBass?
     [[guitarBuf,h*.23,h*.2,'#ff7647'],[bassBuf,h*.55,h*.115,'#86d4af'],[drumBuf,h*.835,h*.14,'#d8d4ca']]:
     [[guitarBuf,h*.32,h*.265,'#ff7647'],[drumBuf,h*.796,h*.167,'#d8d4ca']]
-  if(take.lead){
+  if(activeLead()){
     for(const lane of lanes){lane[1]=.25*h+.75*lane[1];lane[2]*=.75}
     lanes.unshift([leadBuffer(),h*.12,h*.105,settings.muteLead?'#656677':'#beafff'])
   }
@@ -678,6 +687,12 @@ function riffMix(mix){
 async function attach(t,autoplay=true){
   kit=await loadKit()
   if(t.song&&!t.raw)Object.assign(t,compose(t.song,t.rate))
+  if(t.song&&t.solo){
+    try{await resolveSolo(t)}catch{
+      t.useSolo=false
+      message('Could not load the generated lead. The song and your recordings are still available.')
+    }
+  }
   if(t.song&&t.lead&&t.leadFX&&!t.leadSource){
     t.leadSource=t.lead
     ;[t.lead]=await reamp(leadInput(t.leadSource,t.rate,t.leadFX))
@@ -873,7 +888,7 @@ $('help').onclick=()=>{
     '<p><b>Guitar tone.</b> Tap Monitor and change the preset while playing to compare sounds. Mega Metal, the default, has a tight attack for palm mutes. Rammstein is an industrial rhythm tone. Razor Edge cuts low frequencies before distortion for fast riffs. Studio metal has a fuller low end. Drag up or down. Hold a knob until Fine appears, then drag for smaller changes. You can also slide sideways while dragging to switch to Fine. Tap the number below an amp, Punch or Reverb knob to type a value. Double-tap the knob to reset it. Guitar volume controls the live amp, including during recording. The guitar level in the mix controls playback and export. Raise Drive for more distortion and Depth for extra low end. Compression starts at the amp setting of 50%. Try 5% Reverb for a little room sound. For a wider guitar sound, record the same riff twice, choose Build a song and enable Double track. Switch Distortion off for a clean electric sound. Body and Clarity replace Drive and Depth. Switch it back on to restore the selected metal tone. The amber light above each selector shows its position in the list.</p>'+
     '<details><summary>Guitar compression</summary><p>At 0%, the compressor and input levelling are off. The amp keeps more of the difference between light and heavy picking. High gain still rounds off peaks. For the widest range, switch Distortion off. At 50% you get the regular amp response. Above 50%, the compressor adds sustain and controls peaks after the amp. Choose Original guitar under Export for the clean recording.</p><p>The percentage is a knob position. Actual gain reduction depends on your playing. Saved projects keep their knob settings.</p></details>'+
     '<details><summary>Master Studio</summary><p>Set a default for new songs in Settings or turn it on in the song editor. Enhancement blends in bass, a second guitar, extra drum room and mastering. Matching takes use a separate performance. A single take gets a stereo double. Bass follows your low notes and makes room for each kick. With Distortion off, the bass uses less grit. The final level takes the lead track and loudest sections into account. You can switch off bass or double tracking independently. Your clean recording stays intact.</p></details>'+
-    '<details><summary>Practice and record</summary><p>Space starts or stops drums in the studio and controls playback in an editor. Shift + Space starts a riff in the studio or a lead in the song editor. Space cancels practice or ends the take. Record gives you four clicks and a full practice loop before capture. Count-in only skips practice. Change beats during playback without another count. Tempo snaps in steps of 5 BPM. Type below the knob for an exact tempo. Tap the selected drum style to cycle through five beats. The fifth adds a cowbell with five sampled strikes. Double kick adds strokes in 5% steps. Hold the playing tile for 0.7 seconds to star the beat. Hold again to remove the star. With the tile focused, press F. Favourites stay in this browser. Drum Reverb adds room to the snare and toms. Play drums runs the loop without recording. Record starts with four clicks. The lights show each beat and bar. Use Play along in a mix to try a lead tone over the recording.</p></details>'+
+    '<details><summary>Practice and record</summary><p>Space starts or stops drums in the studio and controls playback in an editor. Shift + Space starts a riff in the studio or a lead in the song editor. Space cancels practice or ends the take. Record gives you four clicks and a full practice loop before capture. Count-in only skips practice. Change beats during playback without another count. Tempo snaps in steps of 5 BPM. Type below the knob for an exact tempo. Tap the selected drum style to cycle through five beats. The fifth adds a cowbell with five sampled strikes. Double kick adds strokes in 10% steps. At 100% the kick fills every sixteenth in the drum loop. Hold the playing tile for 0.7 seconds to star the beat. Hold again to remove the star. With the tile focused, press F. Favourites stay in this browser. Drum Reverb adds room to the snare and toms. Play drums runs the loop without recording. Record starts with four clicks. The lights show each beat and bar. Use Play along in a mix to try a lead tone over the recording.</p></details>'+
     '<details><summary>Timing</summary><p>Settings lets you choose a subdivision and correct for device delay. The five timing lights show how often your last 16 picks landed close to the beat. Avg shows the percentage of on-time picks across the pass. The editor and Riffs score the selected clip before tightening. Picks within 21% of one subdivision, up to 25 ms either side, count as on time. ≈ means the beat was inferred or the pick attacks were hard to distinguish. Use wired headphones for the most reliable results. In the riff editor, Tighten moves attacks toward the grid and leaves your saved clean audio alone.</p></details>'+
     '<details><summary>Hear yourself playing</summary><p>Tap Monitor to hear the guitar on the main screen. Open Settings to change input, channel or speakers. Choose an output with the speaker menu. Turn the knob beside Settings to adjust listening volume. This leaves the saved mix and export levels unchanged. With monitoring on, Record starts the count-in directly. You can practice without recording. For live amp tone, plug wired headphones into the Scarlett and switch Direct Monitor off. For the shortest delay, switch Auto-monitor guitar off in Settings and turn Direct Monitor on at the Scarlett. You’ll hear clean guitar live and your selected amp on playback. '+outputHelp+'</p><p>Use wired headphones for a microphone to avoid feedback. Software monitoring can have a slight delay. Monitor volume never changes the recording.</p></details>'+
     '<details><summary>Tuner</summary><p>The needle tracks pitch from your clean input, even with a distorted tone. The tuner starts off. Tap the gauge to tune silently or while monitoring. Connecting the input, playing drums and recording leave the tuner off until you tap it. Pluck one open string at a time. In Auto, let the lowest string ring. A steady low D selects Drop D and a low E switches back to standard. Left is flat, right is sharp and green is within three cents. Select a tuning from the menu beside the gauge. Pick a specific tuning to see its string locks in that menu. That menu only sets your tuning target. Riffs estimates tuning from the recorded notes, especially the low string. RiffKit keeps detected tunings fixed. For an unknown tuning, choose E or Drop D in Riffs. Tap the gauge again to stop tuning.</p></details>'+
@@ -881,6 +896,7 @@ $('help').onclick=()=>{
     '<details><summary>Combine saved riffs</summary><p>Open Riffs. Tap a play button to preview a saved mix. Tap it again to stop. Group riffs by BPM or tuning. Tap the pencil to rename a saved riff or song. Use Play along to monitor your guitar while a preview loops. If tuning is unknown, choose E or Drop D. Check the parts to include, then tap Build a song. The first selection sets the tempo, guitar tone and drum kit. Each riff keeps its beat. Riffs at similar tempos usually sound best. Tap the title to rename your song, then Save. Open it again in Songs beside the gear. The original riffs stay in Riffs.</p></details>'+
     '<p><b>Build a song.</b> Set your tempo and wear headphones. After the practice loop, play each idea twice or more. Switch riffs on the first beat of a bar. Tap Restart for a fresh count-in and a new recording. Tap Stop, then Save. Open Riffs and check the saved clip. For a longer take, turn on Find riffs in this clip before tapping Build a song. You can record up to two minutes.</p>'+
     '<details><summary>Choosing and arranging takes</summary><p>RiffKit compares notes and picking patterns and scores each pass for timing, consistency, completeness and clipping. The highest score is an estimate. Build a song opens the arrangement at the first selected riff’s tempo. In Review riffs, listen to individual takes or change which ones are included. One riff starts as one section with four repeats, up to three minutes. Add riff brings in another saved part at the song tempo. Smooth lets held notes ring briefly across a change. Smooth + fills can add a short tom pickup before a different riff. Choose Original for the previous joins. Duplicate copies a section beside the original. Drag a section by its name to move it. Tap the name to play. Choose a riff or repeat count on the section. Use the X to remove a section, or Undo to bring it back. Review riffs also lets you re-cut a recording.</p></details>'+
+    '<details><summary>Generate and practise a lead</summary><p>Choose Generate lead in a song. Pick a style, difficulty and section. Check the estimated key and tuning, then try Regenerate to hear another idea. Keep lead applies the draft. Save keeps it with your song. Switch between Recorded and Generated if you have both.</p><p>Practise in Stage opens the same part with string and fret cues. Slow it down or turn Guide off and play along. The back arrow returns to your song. Generate again to cover new riffs.</p></details>'+
     '<details><summary>Record a lead</summary><p>Arrange the song first. Use Play along to set the live tone, then tap Record lead. After four clicks the song plays once from the start. Stop early or let it finish. Choose a lead tone and adjust reverb or volume independently. Mute or retake it, then save the song. Cancel keeps the previous lead. The lead stays at its recorded time if you move song sections. Export the mix or just the lead as a WAV.</p></details>'+
     '<details><summary>Double track</summary><p>Play the same riff twice in one recording. Save it, check it in Riffs and turn on Find riffs in this clip before you build the song. When a second take is close enough in timing and level, turn on Double track in the mix. You’ll hear two performances in stereo. A single take gets a stereo double. Enable Double track to choose the second guitar sound without changing your lead tone. The Original guitar export always gives you the selected take on its own.</p></details>'+
     '<details><summary>Drum sounds</summary><p>Modern metal gives you a tight attack for busy riffs. Arena rock uses a bigger, more open kick and snare. Dry thrash has short, fast hits. Deep doom has a lower tuning and longer decay. Industrial metal layers a sharp attack with a metallic snare. All five kits use recorded drums. Choose a Drum sound while the loop plays. In playback, Reverb adjusts the room around the snare and toms. Punch softens or sharpens kick, snare and tom attacks. Its neutral setting is 50%.</p></details>'+
@@ -890,7 +906,7 @@ $('help').onclick=()=>{
     '<button class="outline" id="guide">'+icon('Cable')+'Scarlett Solo setup</button>'+
     '<details><summary>On an iPhone</summary><p>Open RiffKit directly in Safari. Keep this screen open while recording. To keep the app handy, use Share and Add to Home Screen.</p></details>'+
     '<details><summary>How the beat is made</summary><p>Drums and Simple beat keep the pattern you recorded with. Select a style to replace a simple beat. For a metronome or free take, RiffKit follows the guitar’s accents. Choose Auto in drum timing to generate a new beat from the riff. A sampled kit adds snare, cymbals and fills. Rubato, odd meters and abrupt tempo changes can confuse the detector.</p></details>'+
-    '<details><summary>Recordings and privacy</summary><p>Save keeps your take in this browser. Clearing site data or leaving private browsing can erase it. Open Settings and choose Local backup to download an editable copy. Export creates a WAV for listening.</p></details>'+
+    '<details><summary>Recordings and privacy</summary><p>Save keeps your take in this browser. Clearing site data or leaving private browsing can erase it. Open Settings and choose Local backup to download an editable copy. Restore from folder reads all .riffkit backups there, including subfolders. Export creates a WAV for listening.</p></details>'+
     '<details><summary>Sound credits</summary><p class="caption">Drum samples provided by DrumGizmo.org. MuldjordKit and DRSKit by the DrumGizmo team, SFZ ports by kinwie (CC BY 4.0). Big Rusty by Karoryfer Samples, Jester Dyne cabinet responses and FreePats guitar and bass samples (CC0). Amp captures by Lum / VoLum (MIT). <a target="_blank" rel="noopener" href="kit/credits.txt">Sources and licenses</a></p></details>')
   $('guide').onclick=setupDialog
 }
@@ -1274,7 +1290,9 @@ const auditions=new Auditions(sound,async(item,signal)=>{
   if(signal.aborted)return
   // Send only the saved passage. Leave its original source in IndexedDB.
   const {raw,rate,analysis,song,barCut}=t
-  const rows=await renderInWorker({project:{raw,rate,analysis,song,barCut,lead:t.lead,leadFX:t.leadFX},settings:options,kit:drumKit,bank},signal)
+  const solo=song&&t.solo&&t.useSolo?await resolveSolo(t,signal):null
+  if(signal.aborted)return
+  const rows=await renderInWorker({project:{raw,rate,analysis,song,barCut,lead:solo?.audio||t.lead,leadFX:solo?null:t.leadFX},settings:options,kit:drumKit,bank},signal)
   if(!signal.aborted)return sound.buffer(rows,rate)
 })
 auditions.isLive=()=>quick
@@ -1532,10 +1550,10 @@ $('songs').onclick=()=>library(true)
 $('export').onclick=()=>{
   pause()
   if(debounce){clearTimeout(debounce);debounce=null;rebuild()}
-  const silent=sound.gains.every(v=>!v)
+  const lead=activeLead(),silent=sound.gains.every(v=>!v)
   dialog('Export audio',
     '<label class="field">WAV file<span class="select"><select id="format">'+
-    '<option value="mix" '+(silent?'disabled':'')+'>Guitar + drums'+(take.lead&&!settings.muteLead?' + lead':'')+(settings.autoBass?' + bass</option><option value="bass">Bass only':'')+'</option><option value="drums">Drums only</option><option value="guitar">Guitar with tone</option><option value="original">Original guitar</option>'+(take.lead?'<option value="lead">Lead guitar only</option>':'')+(take.song?'<option value="session">Full recording · all takes</option>':take.fullRiff?'<option value="full">Full riff · before clipping</option>':'')+'</select>'+icon('ChevronDown')+'</span></label>'+
+    '<option value="mix" '+(silent?'disabled':'')+'>Guitar + drums'+(lead&&!settings.muteLead?' + lead':'')+(settings.autoBass?' + bass</option><option value="bass">Bass only':'')+'</option><option value="drums">Drums only</option><option value="guitar">Guitar with tone</option><option value="original">Original guitar</option>'+(lead?'<option value="lead">Lead guitar only</option>':'')+(take.song?'<option value="session">Full recording · all takes</option>':take.fullRiff?'<option value="full">Full riff · before clipping</option>':'')+'</select>'+icon('ChevronDown')+'</span></label>'+
     '<p class="caption" id="exportNote"></p><div class="actions" id="saveBtns"></div><p class="caption" id="exportMsg">On iPhone choose Share, then Save to Files.</p><p class="caption" id="creditNote">If you release music with these drums and include credits, add “Drum samples provided by DrumGizmo.org”.</p>')
   if(take.id){
     $('content').insertAdjacentHTML('beforeend','<button class="outline" id="saveCopy">Save a copy</button>')
@@ -1546,7 +1564,7 @@ $('export').onclick=()=>{
     const type=$('format').value
     const track=guitarBuf.numberOfChannels===2?[guitarBuf.getChannelData(0),guitarBuf.getChannelData(1)]:guitarBuf.getChannelData(0)
     $('creditNote').hidden=!['mix','drums'].includes(type)||(type==='mix'&&!sound.gains[1])
-    const file=type==='full'?wav(take.fullRiff.raw,null,take.rate,1,0,'original'):type==='session'?wav(take.song.source,null,take.rate,1,0,'original'):wav(type==='original'?take.raw:track,[drumBuf.getChannelData(0),drumBuf.getChannelData(1)],take.rate,sound.gains[0],sound.gains[1],type,bassBuf?.getChannelData(0),sound.gains[2],strength(settings),take.lead,sound.gains[3])
+    const file=type==='full'?wav(take.fullRiff.raw,null,take.rate,1,0,'original'):type==='session'?wav(take.song.source,null,take.rate,1,0,'original'):wav(type==='original'?take.raw:track,[drumBuf.getChannelData(0),drumBuf.getChannelData(1)],take.rate,sound.gains[0],sound.gains[1],type,bassBuf?.getChannelData(0),sound.gains[2],strength(settings),lead,sound.gains[3])
     const suffix=type==='mix'&&settings.studioMix?'studio-mix':type
     const name=(take.name.replace(/[^a-z0-9_-]+/gi,'-').replace(/^-|-$/g,'')||'RiffKit')+'-'+suffix+'.wav'
     const data={files:[new File([file],name,{type:'audio/wav'})]}
@@ -1839,11 +1857,12 @@ async function replaceSong(song,autoplay=true,inline=false){
   try{
     const audio=compose(song,take.rate)
     take={...previous,...audio,song}
+    if(take.solo&&soloResult(previous))await resolveSolo(take)
     settings.bpm=song.bpm
     buildMap()
     if(!await guitar())throw Error('Could not complete this arrangement.')
     sound.pos=Math.min(position*priorBpm/song.bpm||0,Math.max(0,duration(song)-.001))
-    rebuild()
+    rebuild();paintLead()
     if(!inline)clearArrangementHistory()
     mark()
   }catch(e){
@@ -2122,11 +2141,102 @@ $('guitarTuner').onclick=()=>{
 // the song. Never bounce it into the source riffs or their rhythm amp.
 knob('leadSlot','leadLevel','Lead',75)
 knob('leadRoomSlot','leadReverb','Reverb',0,{step:.1,off:true,reset:0}).setAttribute('aria-label','Lead reverb')
+function generated(){return take?.song&&take.useSolo&&take.solo?soloResult(take):null}
+function activeLead(){return generated()?.audio||take?.lead}
+function updateLead(){
+  leadCache=null;mark();refreshMaster();updateMix();drawWaves();paintLead()
+  if(sound.playing&&!playingPreview)play(sound.time())
+}
+$('leadSource').onchange=()=>{
+  take.useSolo=$('leadSource').value==='generated'
+  updateLead()
+}
+function leadReady(){
+  if(mode!=='player'||!take?.song||!drumBuf||leadPass||saving||arranging||switching||drumUpdate||$('player').getAttribute('aria-busy')==='true'){
+    toast('Wait for the song mix to finish.');return false
+  }
+  if(debounce)rebuild()
+  pause();message();return true
+}
+function auditionGains(mute=false){
+  return mixGains({...settings,muteLead:mute,leadLevel:settings.leadLevel||75},trim,strength(settings),!!bassBuf,true)
+}
+$('leadGenerate').onclick=()=>{
+  if(!leadReady())return
+  const previous=sound.pos
+  let draftAudio,draftBuffer
+  generateDialog({t:take,sound,dialog,icon,close:closeDialog,
+    playBand(result,start,muted){
+      if(draftAudio!==result.audio){
+        draftAudio=result.audio;draftBuffer=sound.buffer([draftAudio],take.rate)
+      }
+      sound.setVolume(...auditionGains(muted))
+      sound.play(guitarBuf,drumBuf,true,start,settings.autoBass?bassBuf:null,strength(settings),draftBuffer)
+    },
+    restore(){sound.pos=previous;updateMix();updatePlayback()},
+    keep(result,start){
+      cacheSolo(take,result)
+      take.solo=result.idea;take.useSolo=true;settings.muteLead=false
+      if(!settings.leadLevel)settings.leadLevel=75
+      sound.pos=start;updateLead();updatePlayback()
+      toast('Lead added. Save to keep it with your song.')
+    }
+  })
+}
+// Open a temporary same-origin rehearsal of this exact in-memory mix.
+// Leaving Stage drops all track references and returns to the unsaved edit.
+$('leadLesson').onclick=()=>{
+  const result=generated()
+  if(!result?.line.events.length||!leadReady())return
+  if(quick)closeQuick()
+  const pane=document.createElement('dialog'),frame=document.createElement('iframe')
+  pane.id='leadStage'
+  pane.setAttribute('aria-label','Practise lead in Stage')
+  frame.title='RiffKit Stage · Lead guitar'
+  frame.allow='microphone; fullscreen'
+  const close=()=>{
+    if(!pane.isConnected)return
+    frame.riffkitLesson?.stop?.()
+    frame.riffkitLesson=null
+    pane.close();pane.remove()
+    document.body.classList.remove('inLesson')
+    $('leadLesson').focus({preventScroll:true})
+    sound.setOutputLevel(readLocal('output-level',100,0,100))
+    setValue('listeningLevel',readLocal('output-level',100,0,100))
+  }
+  const {idea,line}=result
+  frame.riffkitLesson={
+    close,line,tuningName:idea.name,fx:{...idea.fx,drive:idea.style==='heavy'?68:idea.style==='space'?43:56,depth:51,compression:42},bpm:take.song.bpm,title:take.name||'My song',
+    names:sectionNames(line.rows),input:{device:preferredDevice,sink:sound.ctx?.sinkId},
+    tracks:{drums:drumBuf,guide:guitarBuf,bass:settings.autoBass?bassBuf:null,lead:leadBuffer()},
+    gains:auditionGains().map(n=>n*(1-(1-headroom)*strength(settings)))
+  }
+  pane.oncancel=e=>{e.preventDefault();close()}
+  const exit=document.createElement('button')
+  exit.className='outline';exit.textContent='Back to song';exit.onclick=close
+  frame.riffkitLesson.ready=()=>{exit.hidden=true;frame.focus()}
+  frame.src='./stage.html?v=52'
+  pane.append(frame,exit);document.body.append(pane)
+  document.body.classList.add('inLesson')
+  pane.showModal()
+}
 function leadName(amp){
   return amp==='printed'?'As recorded':cleanChannel(amp)?'Clean':toneById(amp).title
 }
 async function changeLeadTone(){
-  if(!take?.song||!take.lead||leadPass||saving||arranging||$('leadSaved').inert)return
+  if(!take?.song||!activeLead()||leadPass||saving||arranging||$('leadSaved').inert)return
+  if(generated()){
+    const project=take,fx={amp:$('leadAmp').value,reverb:+$('leadReverb').value}
+    if(fx.amp===take.solo.fx.amp&&fx.reverb===take.solo.fx.reverb)return
+    $('toneStatus').textContent='Rendering lead guitar…'
+    rendering(true)
+    try{
+      const result=await perform(take,{idea:{...take.solo,fx},progress:p=>{$('renderProgress').value=5+90*p}})
+      if(take===project){cacheSolo(take,result);take.solo=result.idea;updateLead()}
+    }catch{message('Could not apply the tone. Your previous lead is intact.')}
+    finally{rendering(false);if(take===project)paintLead()}
+    return
+  }
   const project=take,source=take.leadSource||take.lead
   const fx={amp:$('leadAmp').value,reverb:+$('leadReverb').value,printed:take.leadFX?.printed??!take.leadFX}
   if(fx.amp===take.leadFX?.amp&&fx.reverb===take.leadFX?.reverb)return
@@ -2144,7 +2254,7 @@ async function changeLeadTone(){
 }
 $('leadAmp').onchange=$('leadReverb').onchange=changeLeadTone
 function leadBuffer(){
-  const audio=take?.lead
+  const audio=activeLead()
   if(!audio||!drumBuf)return null
   const {length,sampleRate}=drumBuf
   if(leadCache?.audio!==audio||leadCache.buffer.length!==length||leadCache.buffer.sampleRate!==sampleRate){
@@ -2156,19 +2266,23 @@ function leadBuffer(){
 }
 function paintLead(){
   if(!take?.song||leadPass)return
-  const has=!!take.lead
+  const current=generated(),idea=current?.idea,fx=idea?.fx||take.leadFX
+  const has=!!activeLead()
+  $('leadChoice').hidden=!take.lead||!soloResult(take)
+  $('leadSource').value=idea?'generated':'recorded'
+  $('leadLesson').hidden=!current?.line.events.length
   $('leadSaved').hidden=!has
   if(has){
-    const printed=take.leadFX?.printed??!take.leadFX
+    const printed=fx?.printed??!fx
     const voices=[printed?'printed':'clean',...tones.map(t=>t.id)]
     $('leadAmp').replaceChildren(...voices.map(id=>new Option(leadName(id),id)))
-    $('leadAmp').value=take.leadFX?.amp||'printed'
-    setValue('leadReverb',take.leadFX?.reverb||0)
+    $('leadAmp').value=fx?.amp||'printed'
+    setValue('leadReverb',fx?.reverb||0)
     $('leadAmp').title=printed?'This older take includes its recorded tone. Retake for a clean source.':'Re-amp the original lead'
   }
-  $('leadRecord').lastElementChild.textContent=has?'Retake lead':'Record lead'
-  $('leadTitle').textContent=has?'Lead · '+(take.leadTone||'Guitar'):'Lead guitar'
-  $('leadState').textContent=has?(settings.muteLead?'Muted · ':'')+clock(take.lead.length/take.rate)+' · From the start':'4 clicks · From the start'
+  $('leadRecord').lastElementChild.textContent=take.lead?'Retake lead':'Record lead'
+  $('leadTitle').textContent=idea?soloStyles[idea.style]:has?'Lead · '+(take.leadTone||'Guitar'):'Lead guitar'
+  $('leadState').textContent=idea?(!current.line.events.length?'Section removed · Generate again':(settings.muteLead?'Muted · ':'')+keyName(idea)+' · '+idea.name):has?(settings.muteLead?'Muted · ':'')+clock(take.lead.length/take.rate)+' · From the start':'4 clicks · From the start'
   setValue('leadLevel',settings.leadLevel??75)
   $('leadMute').innerHTML=icon(settings.muteLead?'VolumeX':'Volume2')
   $('leadMute').setAttribute('aria-pressed',!!settings.muteLead)
@@ -2181,12 +2295,17 @@ $('leadMute').onclick=()=>{
 }
 $('leadRemove').onclick=()=>{
   pause()
-  dialog('Delete the lead track?','<p>Your rhythm guitar, riffs and arrangement will stay intact.</p><button class="outline danger" id="removeLead">Delete lead</button><button class="plain" id="keepLead">Cancel</button>')
+  const draft=generated()
+  dialog(draft?'Delete generated lead?':'Delete recorded lead?','<p>Your rhythm guitar, riffs and arrangement will stay intact.</p><button class="outline danger" id="removeLead">Delete lead</button><button class="plain" id="keepLead">Cancel</button>')
   $('keepLead').onclick=closeDialog
   $('removeLead').onclick=()=>{
     closeDialog()
-    delete take.lead;delete take.leadSource;delete take.leadFX;delete take.leadTone;leadCache=null;refreshMaster()
-    mark();paintLead();updateMix();drawWaves()
+    if(draft){delete take.solo;take.useSolo=false}
+    else{
+      delete take.lead;delete take.leadSource;delete take.leadFX;delete take.leadTone
+      take.useSolo=!!soloResult(take)
+    }
+    updateLead()
   }
 }
 function lockLead(on){
@@ -2203,6 +2322,7 @@ async function startLeadPass(){
   if(mode!=='player'||!take?.song||!drumBuf||leadPass||saving||switching||drumUpdate||$('player').getAttribute('aria-busy')==='true'){
     toast('Wait for the song mix to finish.');return
   }
+  if(take.lead&&generated()&&!confirm('Replace your recorded lead with a new take? Your generated lead will stay available.'))return
   if(debounce)rebuild()
   pause();message()
   const pass=leadPass={song:take,amp:alongDriven?$('alongAmp').value:'clean',len:drumBuf.duration}
@@ -2273,6 +2393,7 @@ async function finishLead(cancel=false,reason=''){
     if(take!==pass.song)return
     // A cancelled, silent or failed retake must keep the old track.
     take.leadSource=raw;take.leadFX=leadFX
+    take.useSolo=false
     take.lead=lead;take.leadTone=leadName(pass.amp)
     settings.muteLead=false
     leadCache=null;mark();added=true;refreshMaster()
@@ -2768,7 +2889,11 @@ styles.forEach((name,i)=>{
   },()=>{
     if(mode==='live')return
     if(settings.simpleBeat&&name===settings.style)settings.beat=0
-    else selectBeat(settings,name)
+    else{
+      const changed=settings.style!==name
+      selectBeat(settings,name)
+      if(changed)settings.double=Math.round(settings.double/10)*10
+    }
     settings.simpleBeat=false
     if(mode==='home'&&backing!=='drums')setBacking('drums')
     mark();rebuild()

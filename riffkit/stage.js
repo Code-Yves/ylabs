@@ -11,8 +11,12 @@ import {faultline} from './stage-faultline.js?v=33'
 import {region,clamp,mod} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=33'
 import {Board,MotionClock} from './stage-draw.js?v=51'
-import {Player} from './stage-player.js?v=33'
+import {Player} from './stage-player.js?v=52'
 
+// A temporary lead practice session can only come from the same-origin
+// song editor. No song import, network transfer or additional library entry.
+let lesson
+try{lesson=window.frameElement?.riffkitLesson}catch{}
 const motion=new MotionClock()
 function phrase(song,role){
   return role==='lead'?{...song,events:song.lead.events,role}:song
@@ -29,7 +33,8 @@ const save=(key,val)=>{try{localStorage.setItem('riffkit-'+key,String(val))}catc
 const initialUrl=new URL(location.href)
 const linkedSong=initialUrl.searchParams.get('song')===faultline.id?faultline:null
 let incoming={}
-try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
+if(lesson)incoming=lesson.input
+else try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
 const values={
   amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
   drums:load('rhythm-volume',defaultMix.drums),bass:load('stage-bass',defaultMix.bass),
@@ -41,10 +46,16 @@ let songBeat=!!linkedSong||!incoming.style||(values.style===styles[0]&&values.be
 if(!styles.includes(values.style))values.style=styles[0]
 values.drumReverb??=roomDefault(values.kitTone)
 function voice({amp,drive,depth,compression,reverb}){return {amp,drive,depth,compression,reverb}}
-const initialSong=linkedSong||faultline
-if(!linkedSong&&!incoming.amp)Object.assign(values,initialSong.rig)
-const voices={rhythm:voice(values),lead:initialSong.lead.voice}
-let part=phrase(initialSong,initialUrl.searchParams.get('part')),segment=region(part),percent=part.sections?100:75,tab=false,noticeTimer,resizeFrame
+const initialSong=lesson?{
+  id:'practice',role:'lead',bpm:lesson.bpm,title:lesson.title,
+  tuning:lesson.line.tuning,events:lesson.line.events,
+  sections:lesson.line.rows.map((r,i)=>[lesson.names[i],r.start]),
+  bars:lesson.line.rows.reduce((sum,r)=>sum+r.bars,0)
+}:linkedSong||faultline
+if(lesson)Object.assign(values,{drums:defaultMix.drums,bass:defaultMix.bass,example:defaultMix.rhythm,partner:defaultMix.lead})
+else if(!linkedSong&&!incoming.amp)Object.assign(values,initialSong.rig)
+const voices={rhythm:voice(values),lead:lesson?.fx||initialSong.lead.voice}
+let part=lesson?initialSong:phrase(initialSong,initialUrl.searchParams.get('part')),segment=region(part),percent=part.sections?100:75,tab=false,noticeTimer,resizeFrame
 if(part.role==='lead')Object.assign(values,voices.lead)
 let cap=null,channel=0,inputDelay=0,reader,measure,connected=false,previewed=false
 let offset=load('stage-offset',load('delay-adjustment',0,-150,150),-150,150)
@@ -132,7 +143,7 @@ function formatLabel(){
   const pct=percent+'%',bpm=+((part.bpm*percent/100).toFixed(1))
   $('speed').title=pct+' · '+bpm+' BPM'
   set('title',part.shortTitle||part.title)
-  const tune=part.tuning[0]===38?'Drop D':'E standard'
+  const tune=lesson?'Lead · '+lesson.tuningName:part.tuning[0]===38?'Drop D':'E standard'
   set('subtitle',(part.id?'':part.part+' · ')+tune+' · '+bpm+' BPM')
   document.title=(part.shortTitle||part.title)+' · '+(part.role==='lead'?'Lead':'Rhythm')+' guitar · RiffKit Stage'
 }
@@ -145,7 +156,7 @@ function speeds(){
 let renderTimer
 function prepare(){
   clearTimeout(renderTimer);renderTimer=null
-  band.prepare({segment,bpm:part.bpm*percent/100,record:{id:part.id,bars:part.bars,tempo:part.bpm}})
+  band.prepare({segment,bpm:part.bpm*percent/100,record:{id:part.id,bars:part.bars,tempo:part.bpm,tracks:lesson?.tracks}})
 }
 function adjustSpeed(goal){
   const v=clamp(goal,+$('speed').options[0].value,+$('speed').options[$('speed').options.length-1].value)
@@ -154,6 +165,15 @@ function adjustSpeed(goal){
 }
 $('speed').onchange=()=>adjustSpeed(+$('speed').value)
 function levels(){
+  if(lesson){
+    const [rhythm,drums,bass,lead]=lesson.gains
+    $('lessonGuide').setAttribute('aria-pressed',$('guide').checked)
+    band.volume('drums',drums*values.drums/defaultMix.drums)
+    band.volume('bass',bass*values.bass/defaultMix.bass)
+    band.volume('guide',rhythm*values.partner/defaultMix.lead)
+    band.volume('lead',$('guide').checked?lead*values.example/defaultMix.rhythm:0)
+    return
+  }
   // The stem files are already at their master levels. Knobs at the
   // normal defaults play the same balance as the full-band preview.
   if(part.sections){
@@ -183,7 +203,7 @@ function control(group,id,label,opts={}){
     values[id]=+input.value
     if(group==='levels'){
       levels()
-      if(id==='bass'||id==='example'||id==='partner')save('stage-'+id,values[id])
+      if(!lesson&&(id==='bass'||id==='example'||id==='partner'))save('stage-'+id,values[id])
     }
     if(group==='tone'||id==='guitar')monitor()
   }
@@ -193,7 +213,7 @@ function control(group,id,label,opts={}){
 }
 for(const [name,label] of Object.entries({guitar:'Live guitar',example:'Guide',partner:'Lead',drums:'Drums',bass:'Bass'}))control('levels',name,label)
 for(const [name,label] of Object.entries({drive:'Drive',depth:'Depth',compression:'Comp',reverb:'Reverb'}))control('tone',name,label,{off:true})
-control('shell','double','Double kick',{step:5,snap:5,off:true})
+control('shell','double','Double kick',{step:10,snap:10,off:true})
 control('shell','drumPunch','Punch')
 control('shell','drumReverb','Reverb',{off:true})
 function clean(){
@@ -224,7 +244,7 @@ $('groove').onchange=()=>{
     values.double=part.rig.double
   }else{
     values.style=$('groove').value
-    values.double=profiles[values.style].double
+    values.double=Math.round(profiles[values.style].double/10)*10
     values.beat=0
   }
   $('double').value=values.double;$('double').repaint()
@@ -425,6 +445,7 @@ $('auto').onchange=()=>speedWins=0
 
 
 function setSongUrl(song){
+  if(lesson)return
   const url=new URL(location.href)
   if(song?.id)url.searchParams.set('song',song.id)
   else url.searchParams.delete('song')
@@ -447,7 +468,10 @@ function applyVoice(name){
 }
 function partControls(){
   const solo=part.role==='lead'
-  $('roleSwitch').hidden=$('partnerPot').hidden=!part.lead
+  $('roleSwitch').hidden=!part.lead
+  $('partnerPot').hidden=!part.lead&&!lesson
+  $('lessonSwitch').hidden=!lesson
+  if(lesson)$('bassPot').hidden=!lesson.tracks.bass
   $('rhythm').setAttribute('aria-pressed',!solo);$('lead').setAttribute('aria-pressed',solo)
   $('partnerPot').querySelector('.rk-key').textContent=solo?'Rhythm':'Lead'
   $('partner').setAttribute('aria-label',solo?'Rhythm guitar':'Lead guitar')
@@ -664,6 +688,7 @@ document.addEventListener('keydown',e=>{
   if(e.target.matches('select')&&(['arrowleft','arrowright','arrowdown','arrowup'].includes(key)||keyboardFocus&&key===' '))return
   if(keyboardFocus&&e.target.matches('button,a')&&key===' ')return
   if(key==='escape'&&document.body.classList.contains('focusMode'))return focusMode(false)
+  if(lesson&&key==='escape'){e.preventDefault();lesson.close();return}
   if(e.target.matches('[type=range]')&&key.startsWith('arrow'))return
   const actions={' ':toggle,r:restart,t:()=>switchView(!tab),f:fullscreen,m:()=>$('mix').click(),
     arrowleft:()=>jump(Math.floor(lastPos/4)-1),arrowright:()=>jump(Math.floor(lastPos/4)+1),
@@ -676,8 +701,25 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){if(band.playing||band.starting)pauseBand();stopCalibration()}
 })
 window.addEventListener('pagehide',()=>{inputRequest++;band.pause();disconnect()})
-const firstRange=ranges(part).find(r=>r.key===initialUrl.searchParams.get('section'))
+if(lesson){
+  document.body.classList.add('leadPractice')
+  const home=document.querySelector('.home')
+  home.removeAttribute('href')
+  home.setAttribute('role','button');home.tabIndex=0
+  home.title='Back to song';home.setAttribute('aria-label',home.title)
+  home.querySelector('span').textContent='Song'
+  home.onclick=lesson.close
+  home.onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();lesson.close()}}
+  $('lessonGuide').onclick=()=>{$('guide').checked=!$('guide').checked;levels()}
+  set('recordTip','Use Guide to hear the generated lead. Connect your guitar to practise and score your playing.')
+  lesson.stop=()=>{
+    inputRequest++;band.job++;band.pause();disconnect()
+    if(sound.ctx&&sound.ctx.state!=='closed')sound.ctx.close().catch(()=>{})
+  }
+}
+const firstRange=lesson?lesson.line.rows[lesson.line.scope]:ranges(part).find(r=>r.key===initialUrl.searchParams.get('section'))
 levels();inputUI();choose(part,firstRange?.start??0,firstRange?.bars)
+lesson?.ready()
 if(initialUrl.hash==='#songs'||initialUrl.hash.startsWith('#guide1.')||initialUrl.searchParams.has('song')&&!linkedSong){
   const url=new URL(location.href)
   url.hash=''

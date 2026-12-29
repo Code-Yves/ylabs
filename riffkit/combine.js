@@ -130,7 +130,7 @@ function groupFor(meta,source,offset,rate,bpm,barIndex){
   const phase=Number.isFinite(clip.analysis.guideStart)&&clip.settings.bpm?
     (origin-clip.analysis.guideStart)*ratio/bar:undefined
   const rhythm=Object.fromEntries(Object.entries({style,beat,variation,intensity,double,simpleBeat,phase,offset:shift||0}).filter(([,v])=>v!=null))
-  return {bars,best:0,choice:0,name:clip.name,libraryId:clip.id,libraryDate:clip.date,rhythm,originalBpm:ratio*bpm,takes:[take]}
+  return {bars,best:0,choice:0,name:clip.name,tuning:clip.tuning,libraryId:clip.id,libraryDate:clip.date,rhythm,originalBpm:ratio*bpm,takes:[take]}
 }
 
 export function combineRiffs(items,bpm,rate=44100){

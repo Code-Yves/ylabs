@@ -1,4 +1,4 @@
-import {recordBuffers} from './stage-record.js?v=33'
+import {recordBuffers} from './stage-record.js?v=52'
 import {Transport} from './sound.js?v=28'
 import {estimatedDelay} from './meters.js?v=23'
 
@@ -136,7 +136,7 @@ export class Player{
       this.nodes.click=this.node(buffers.click,at,skip,.7,false)
     }
     const base=at+remain*period,offset=(Math.max(0,p)%beats)*period
-    for(const name of ['drums','bass','guide','lead'])if(name!=='lead'||buffers.lead)this.nodes[name]=this.node(buffers[name],base,offset,this.levels[name],true)
+    for(const name of ['drums','bass','guide','lead'])if(buffers[name])this.nodes[name]=this.node(buffers[name],base,offset,this.levels[name],true)
     this.zero=base-Math.max(0,p)*period
     this.period=period;this.playing=true
   }

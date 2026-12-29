@@ -43,6 +43,10 @@ function pick(out,start,len,rate,pcm,n,key,speedOffset,gain,muted,expression=nul
   const release=Math.min(len*.30,rate*(muted?.022:expression?.joined?.014:expression?.solo?.056:.036))
   const depth=expression?.vibrato&&len>.21*rate?.0158:0
   const cycle=2*Math.PI*(5.25+.45*Math.sin(key*2.83+speedOffset))/rate
+  // A bend begins at the displayed fret, then the string reaches its
+  // destination after the pick has sounded. Keep unbent attacks identical.
+  const bend=expression?.bend?2**(expression.bend/12)-1:0
+  const rise=Math.min(.48*len,.20*rate)
   const glide=expression?.glide||0
   const glideTime=Math.min(len*.22,.032*rate)
   const tension=Math.exp(-1/(.029*rate))
@@ -81,6 +85,10 @@ function pick(out,start,len,rate,pcm,n,key,speedOffset,gain,muted,expression=nul
       motion=depth*Math.min(1,t/(.115*rate))*(.31+.69*Math.sin(cycle*t+.12*Math.sin(cycle*t*.55)))
     }
     if(glide&&j<glideTime)motion+=glide*(1-j/glideTime)**2
+    if(bend){
+      const t=Math.min(1,Math.max(0,(j-.046*rate)/rise))
+      motion+=bend*t*t*(3-2*t)
+    }
     pos+=ratio*(1+push+motion);push*=tension
     level*=decay
     if(pos>=end-2){pos-=span;level*=fall}
@@ -125,7 +133,7 @@ export function pickupTrack(segment,beat,frames,rate,pcm,other=false){
       const take=soft?2:(turn+Number(other))%2
       const cents=(other?-1.55:.4)+1.15*Math.sin(tick*3.8+k*2.3+i)
       const vel=solo?.48*e.velocity:emphasis*(e.pitches.length===1?1:.80*.82**k)*(blues?.54:.625)
-      pick(dry,first,len,rate,pcm,3*index+take,key,cents,vel,mute,{joined:joined&&!detached,solo,glide,vibrato:e.vibrato})
+      pick(dry,first,len,rate,pcm,3*index+take,key,cents,vel,mute,{joined:joined&&!detached,solo,glide,vibrato:e.vibrato,bend:e.bend})
     }
   }
   return dry
