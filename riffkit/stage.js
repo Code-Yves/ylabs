@@ -1,3 +1,4 @@
+import {checkTab,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=46'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
 import {tones,defaultAmp} from './amp.js?v=28'
 import {styles,profiles,beatCount} from './drums.js?v=28'
@@ -12,7 +13,7 @@ import {songs as drills,phrase} from './stage-songs.js?v=32'
 import {faultline} from './stage-faultline.js?v=33'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=33'
-import {Board} from './stage-draw.js?v=33'
+import {Board} from './stage-draw.js?v=46'
 import {Player} from './stage-player.js?v=33'
 
 const songs=[faultline,...drills]
@@ -132,7 +133,7 @@ function formatLabel(){
   $('speed').title=pct+' · '+bpm+' BPM'
   set('title',labelFor(part))
   if(part.tape){
-    set('subtitle',(part.events.length?(part.chart?'Rhythm · E standard':'Rhythm · Estimated notes'):'Free Play')+((part.chart?.bpm||part.tape.tempo)?' · '+Math.round((part.chart?.bpm||part.tape.tempo)*percent/100)+' BPM':''))
+    set('subtitle',(part.events.length?(part.chart?'Tab · E standard':('Auto · '+(part.tuning[0]===38?'Drop D':'E standard'))):'Free Play')+((part.chart?.bpm||part.tape.tempo)?' · '+Math.round((part.chart?.bpm||part.tape.tempo)*percent/100)+' BPM':''))
     document.title=part.title+' · RiffKit Stage'
     $('part').title=part.title;$('part').setAttribute('aria-label','Choose song · '+part.title)
     return
@@ -269,8 +270,13 @@ function clearScore(beat=0){
 }
 function ranges(song){
   if(!song.sections)return []
-  const list=song.sections.map(([name,start],i)=>({
-    name,start,bars:(song.sections[i+1]?.[1]??song.bars)-start,key:name.toLowerCase().replaceAll(' ','-')
+  const begin=i=>{
+    if(i>=song.sections.length)return song.bars
+    const [,bar,time]=song.sections[i]
+    return song.tape&&time!=null?Math.max(0,time-.1)*song.bpm/240:bar
+  }
+  const list=song.sections.map(([name],i)=>({
+    name,start:begin(i),bars:begin(i+1)-begin(i),key:song.tape?'take-'+i:name.toLowerCase().replaceAll(' ','-')
   }))
   return [{name:'Full song',start:0,bars:song.bars,key:'full'},...list]
 }
@@ -304,9 +310,10 @@ function showRanges(){
     $('partRange').add(option)
     if(!all||range.key==='full')continue
     const b=document.createElement('button')
-    b.textContent=range.name
+    b.textContent=part.tape?range.name.split(' · ')[0]:range.name
     b.style.flex=range.bars+' 0 0'
-    b.title='Jump to '+range.name+' · Bar '+(range.start+1)
+    b.title='Jump to '+range.name+(part.tape?'':' · Bar '+(range.start+1))
+    b.setAttribute('aria-label',b.title)
     b.onclick=()=>jump(range.start)
     b.dataset.from=range.start
     b.dataset.to=range.start+range.bars
@@ -339,12 +346,13 @@ function jump(i){
   clearScore(next);band.seek(next);paint()
 }
 function choose(next,start=0,bars=next.sections?next.bars:4,defer=false){
-  band.pause()
+  closeSync();band.pause()
+  $('syncToggle').hidden=!next.tape
   document.body.classList.toggle('tape',!!next.tape)
   document.body.classList.toggle('noNotes',!!next.tape&&!next.events.length)
   $('mode43').hidden=!next.tape
   if($('tapeMix'))$('tapeMix').hidden=!next.tape
-  part=next;segment=region(part,start,bars);band.frozen=0
+  part=next;segment=part.tape?tapeSegment(part,start,bars):region(part,start,bars);band.frozen=0
   partControls();drumChoices();clearScore();speeds();resetRail();resize()
   if(!defer)prepare()
 }
@@ -363,9 +371,9 @@ function paint(){
       if(active)b.setAttribute('aria-current','true')
       else b.removeAttribute('aria-current')
     }
-    if(part.tape)set('bar',tapeClock((segment.start*4+pos)*60/part.bpm)+' / '+tapeClock(part.tape.duration))
-    else $('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
+    if(!part.tape)$('bar').innerHTML='Bar '+(segment.start+Math.floor(pos/4)+1)+' <span>/ '+part.bars+'</span>'
   }
+  if(part.tape)set('bar',tapeClock((segment.start*4+pos)*60/part.bpm)+' / '+tapeClock(part.tape.duration))
   if(part.sections&&part.role==='lead'&&!isCount){
     const next=segment.events.find(e=>e.at>pos+.02)
     const held=segment.events.some(e=>e.at<=pos+.02&&pos<e.at+e.len+.3)
@@ -427,7 +435,7 @@ function tick(){
 }
 function newLoop(){
   const first=+$('start').value
-  const n=+$('bars').value||segment.bars
+  const n=+$('bars').value||Math.max(1,Math.round(segment.bars))
   $('bars').replaceChildren()
   for(let i=1;i<=Math.min(part.sections?part.bars:4,part.bars-first);i++)$('bars').add(new Option(part.tape?tapeClock(i*240/part.bpm):i+(i===1?' bar':' bars'),i))
   $('bars').value=Math.min(n,part.bars-first)
@@ -445,7 +453,7 @@ function loopInfo(){
 $('cycle').onclick=()=>{
   $('start').replaceChildren();$('bars').replaceChildren()
   for(let i=0;i<part.bars;i++)$('start').add(new Option(part.tape?tapeClock(i*240/part.bpm):'Bar '+(i+1),i))
-  $('start').value=segment.start;newLoop();openDialog($('loops'))
+  $('start').value=Math.min(part.bars-1,Math.round(segment.start));newLoop();openDialog($('loops'))
 }
 $('start').onchange=newLoop
 $('bars').onchange=loopInfo
@@ -771,6 +779,7 @@ document.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase()
   if(e.target.matches('select')&&(['arrowleft','arrowright','arrowdown','arrowup'].includes(key)||keyboardFocus&&key===' '))return
   if(keyboardFocus&&e.target.matches('button,a')&&key===' ')return
+  if(key==='escape'&&!$('syncPanel').hidden)return closeSync()
   if(key==='escape'&&document.body.classList.contains('focusMode'))return focusMode(false)
   if(e.target.matches('[type=range]')&&key.startsWith('arrow'))return
   const actions={' ':toggle,r:restart,t:()=>switchView(!tab),f:fullscreen,m:()=>$(part.tape?'tapeMix':'mix').click(),
@@ -805,7 +814,7 @@ function tapes(action,key,value){
 }
 // Local recordings have an exact seconds grid. No fabricated tempo or notes.
 function tapeClock(t){
- const s=Math.max(0,Math.floor(t))
+ const s=Math.max(0,Math.floor(t+1e-7))
  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
 }
 function songPrefs(){
@@ -878,76 +887,103 @@ function stretchTape(ctx,tracks,start,end,offset,base,rate){
  schedule();timer=setInterval(schedule,75)
 }
 
-// Match user-supplied tab patterns to local pitch estimates and beat positions.
-// Only repeat whole supplied groups, preserving the supplied section order.
-function alignTab(tab,song){
- const step=60/tab.bpm
- if(!(step>.2&&step<2)||tab.patterns.length>64||tab.sections.length>64)throw Error('Invalid tab')
- const beats=song.beats||[],duration=song.duration
- const grid=Array.from({length:Math.ceil(duration/step)+5},(_,i)=>i*step)
- // Use measured beats where the local tracker is following the tab tempo.
- if(beats.length>5){
-  let j=0
-  for(let i=0;i<grid.length;i++){
-   while(j+1<beats.length&&Math.abs(beats[j+1]-grid[i])<Math.abs(beats[j]-grid[i]))j++
-   if(Math.abs(beats[j]-grid[i])<step*.38)grid[i]=beats[j]
-  }
- }
- const at=b=>{const i=Math.floor(b);return (grid[i]??i*step)+(b-i)*((grid[i+1]??(i+1)*step)-(grid[i]??i*step))}
- const N=Math.round(duration/(4*step))
- if(N<1||N>1500)throw Error('Check song length')
- const tuning=song.drop?dropD:standard
- const hist=Array.from({length:N},()=>new Map())
- for(const e of song.guide||[]){
-  const bar=hist[Math.floor(e.start/(4*step))]
-  if(bar)for(const n of e.notes){
-   const key=tuning[n.s]+n.f
-   bar.set(key,(bar.get(key)||0)+Math.min(.45,e.seconds))
-  }
- }
- const scores=tab.patterns.map(pattern=>{
-  const keys=new Set()
-  for(const [beat,notes] of pattern){
-   if(!Number.isFinite(beat)||beat<0||beat>=4||notes.length>6)throw Error('Invalid beat')
-   for(const [s,f] of notes){
-    if(!Number.isInteger(s)||s<0||s>5||!Number.isInteger(f)||f<0||f>24)throw Error('Invalid fret')
-    keys.add(standard[s]+f)
-   }
-  }
-  return hist.map(h=>{
-   let match=0,total=0
-   for(const [key,v] of h){if(keys.has(key))match+=v;total+=v}
-   return total?match/total-.035*keys.size:0
-  })
- })
- let paths=new Map([[0,{score:0,seq:[]}]])
- for(const [label,group,max] of tab.sections){
-  if(!group.length||group.length>64||!Number.isInteger(max)||max>64)throw Error('Invalid group')
-  const next=new Map()
-  for(const [i,state] of paths){
-   let score=state.score,end=i
-   for(let r=1;r<=max&&end+group.length<=N;r++){
-    for(const p of group)score+=scores[p][end++]
-    const value=score-.012*r*r
-    if(!next.has(end)||next.get(end).score<value)next.set(end,{score:value,seq:[...state.seq,{label,group,r}]})
-   }
-  }
-  paths=next
- }
- const best=paths.get(N)
- if(!best)throw Error('The guide does not fit this recording')
- const result=[]
- let bar=0
- for(const {group,r} of best.seq)for(let i=0;i<r;i++)for(const p of group){
-  const pattern=tab.patterns[p]
-  for(const [k,[b,notes]] of pattern.entries()){
-   const start=at(4*bar+b)
-   if(start<duration)result.push({start,seconds:Math.min(duration,at(4*bar+(pattern[k+1]?.[0]??4)))-start,notes:notes.map(([s,f])=>({s,f}))})
-  }
-  bar++
- }
- return result
+function syncPrefs(id){
+ try{return JSON.parse(localStorage.getItem('rk-sync-'+id)||'{}')||{}}catch{return {}}
 }
+function closeSync(){
+ $('syncPanel').hidden=true
+ $('syncToggle').setAttribute('aria-expanded','false')
+ if(part.listen){part.listen=false;part.routeMix?.()}
+}
+function mixAmount(song,name){
+ if(song.listen)return name==='guitar'?1:0
+ return song.isolated&&song.isolated!==name?0:(song.mix[name]??1)
+}
+function tapeSegment(song,start,bars){
+ const cut=region(song,start,bars)
+ const first=start*4
+ if(song.ticks?.length)cut.grid=song.ticks.filter(t=>t.at>=first&&t.at<first+cut.beats).map(t=>({...t,at:t.at-first}))
+ return cut
+}
+function configureSync(result,song,prefs){
+ const chart=part.chart
+ const scope=$('syncScope'),panel=$('syncPanel'),shift=$('syncOffset')
+ const prefsKey='rk-sync-'+song.id
+ const offsets=prefs.offsets??={}
+ const baseTuning=result.drop?dropD:standard
+ const tune=$('syncTuning'),weak=$('syncWeak')
+ let enabled=result.events.length>0
+ const savePrefs=()=>{
+  try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}
+  catch{message('Timing updated for this session only.',3200)}
+ }
+ function refresh(){
+  const nextTune=chart?standard:tune.value==='drop'?dropD:tune.value==='standard'?standard:baseTuning
+  const mapped=mappedGuide(result,offsets,part.bpm,part.duration,!weak.checked)
+  if(nextTune!==baseTuning){
+   mapped.events=mapped.events.filter(e=>{
+    e.notes=e.notes.map(n=>({...n,f:n.f+baseTuning[n.s]-nextTune[n.s]}))
+    return e.notes.every(n=>n.f>=0&&n.f<=24)
+   })
+  }
+  part.tuning=nextTune
+  part.ticks=mapped.ticks
+  part.events=enabled?mapped.events:[]
+  segment=tapeSegment(part,segment.start,segment.bars)
+  $('guide43').disabled=!result.events.length
+  $('guide43').setAttribute('aria-pressed',enabled)
+  $('free43').setAttribute('aria-pressed',!enabled)
+  document.body.classList.toggle('noNotes',!part.events.length)
+  clearScore(band.position());formatLabel();resize()
+  set('syncSource',(chart?'Attached tab':result.source==='legacy'?'Previous estimate':'Auto estimate')+' · '+(nextTune===dropD?'Drop D':'E standard'))
+  const low=chart&&result.events.length<.55*result.total
+  set('syncHint',!mapped.events.length?'No clear matches. Check the guide or use Free Play.':
+   low?'Weak match. Check that the tab is for this recording.':
+   !chart?'Fingering is estimated. Attach a rhythm guide from Songs for exact string choices.':
+   'Move notes earlier if they arrive late. Changes save with this take.')
+ }
+ scope.replaceChildren(new Option('Entire song','all'))
+ for(const [i,s] of result.sections.entries())scope.add(new Option(tapeClock(s.start)+' · '+s.name,'s'+i))
+ $('syncScopeLabel').hidden=!result.sections.length
+ function display(){
+  const ms=offsets[scope.value]||0
+  shift.value=ms
+  $('syncValue').value=(ms>0?'+':'')+ms+' ms'
+ }
+ function update(v){
+  offsets[scope.value]=clamp(v,-2000,2000)
+  display();savePrefs();refresh()
+ }
+ scope.onchange=display
+ shift.oninput=()=>update(+shift.value)
+ $('syncEarlier').onclick=()=>update(+shift.value-25)
+ $('syncLater').onclick=()=>update(+shift.value+25)
+ $('syncReset').onclick=()=>update(0)
+ const listen=$('syncListen')
+ listen.hidden=!part.audio.guitar
+ listen.onclick=()=>{
+  part.listen=!part.listen;part.routeMix()
+  listen.setAttribute('aria-pressed',part.listen)
+  listen.textContent=part.listen?'Restore mix':'Hear guitar only'
+ }
+ $('syncClose').onclick=()=>{closeSync();$('syncToggle').focus()}
+ $('syncToggle').onclick=()=>{
+  if(!panel.hidden){closeSync();return}
+  panel.hidden=false;$('syncToggle').setAttribute('aria-expanded','true')
+  listen.setAttribute('aria-pressed','false');listen.textContent='Hear guitar only'
+ }
+ $('syncTuningLabel').hidden=!!chart
+ tune.options[0].text='Auto · '+(result.drop?'Drop D':'E')
+ tune.value=prefs.tuning||'auto'
+ tune.onchange=()=>{prefs.tuning=tune.value;savePrefs();refresh()}
+ $('syncWeakLabel').hidden=!result.events.some(e=>e.weak)
+ weak.checked=prefs.weak??false
+ weak.onchange=()=>{prefs.weak=weak.checked;savePrefs();refresh()}
+ $('guide43').onclick=()=>{enabled=true;refresh()}
+ $('free43').onclick=()=>{enabled=false;closeSync();refresh()}
+ display();refresh()
+}
+
 function cueFor(song){
  const saved=localStorage.getItem('stage-cue-'+song.id)
  return saved===null?0:Number(saved)
@@ -1008,9 +1044,9 @@ function setupTapes(){
    if(!confirm(tape?'Delete “'+tape.title+'” and its saved edits from this browser?':'Remove “'+(pref[id]?.name||name)+'” from this browser?'))return
    stop();audition.stop()
    if(tape){
-    if(job?.id===id)job.cancel()
+    cancelMatch();if(job?.id===id)job.cancel()
     try{
-     await tapes('delete',id);localStorage.removeItem('stage-tab-'+id);localStorage.removeItem('stage-cue-'+id);row.remove()
+     await tapes('delete',id);invalidate(id);localStorage.removeItem('rk-sync-'+id);localStorage.removeItem('rk-mix-'+id);localStorage.removeItem('stage-tab-'+id);localStorage.removeItem('stage-cue-'+id);row.remove()
      if(part.tape?.id===id){band.pause();selectSong(songs.find(s=>!pref[s.id]?.removed)||songs[0],'rhythm');showSongs()}
     }catch{alert('Could not delete this recording.')}
    }else{pref[id]={...pref[id],removed:true};storePrefs()}
@@ -1024,7 +1060,8 @@ function setupTapes(){
   if(!part.tape)return regular(count)
   count=false // Time sections are not a measured musical tempo.
   const ctx=this.ctx,at=ctx.currentTime+.055
-  const p=Math.max(0,this.playing?this.position(at):this.frozen)%segment.beats
+  const elapsed=Math.max(0,this.playing?this.position(at):this.frozen)
+  const p=elapsed%segment.beats
   this.silence(this.playing?at:ctx.currentTime)
   const seconds=60/part.bpm
   const start=segment.start*4*seconds,end=start+segment.beats*seconds
@@ -1034,7 +1071,7 @@ function setupTapes(){
   if(count)this.nodes.click=this.node(sound.buffer([clickBar(ctx.sampleRate,part.bpm)],ctx.sampleRate),at,0,.6,false)
   for(const [name,buf] of Object.entries(part.audio)){
    const level=ctx.createGain();level.connect(sound.out)
-   level.gain.value=part.isolated&&part.isolated!==name?0:(part.mix[name]??1)
+   level.gain.value=mixAmount(part,name)
    const track={level,buf,at:base}
    this.nodes[name==='mix'?'original':'stem_'+name]=track
    tracks.push(track)
@@ -1046,7 +1083,7 @@ function setupTapes(){
    src.start(base,start+p*seconds)
   }
   if(rate!==1)stretchTape(ctx,tracks,start,end,p*seconds,base,rate)
-  this.zero=base-p*this.period;this.playing=true
+  this.zero=base-elapsed*this.period;this.playing=true
  }
  async function decode(song){
   const ctx=new OfflineAudioContext(2,1,44100)
@@ -1066,12 +1103,13 @@ function setupTapes(){
   let solo=''
   const levels=[]
   function routeMix(){
+   part.isolated=solo
    for(const {name,button} of levels){
     button.setAttribute('aria-pressed',solo===name)
-    band.volume(name==='mix'?'original':'stem_'+name,solo&&solo!==name?0:part.mix[name])
+    band.volume(name==='mix'?'original':'stem_'+name,mixAmount(part,name))
    }
-   part.isolated=solo
   }
+  part.routeMix=routeMix
   for(const name of Object.keys(part.audio)){
    const row=document.createElement('div');row.className='stemLevel'
    const title=name==='mix'?'Recording':name[0].toUpperCase()+name.slice(1)
@@ -1093,48 +1131,87 @@ function setupTapes(){
    slider.oninput();rack.append(row)
   }
  }
- $('tapeMix').onclick=()=>openDialog($('tapeMixer'),false)
- async function play(song,useStems,withNotes=true){
-  const token=++loading
-  audition.stop();stop();warn('Loading recording…','fileError')
+ $('tapeMix').onclick=()=>{closeSync();openDialog($('tapeMixer'),false)}
+ let matching
+ function cancelMatch(){
+  loading++;matching?.abort();matching=null
+ }
+ async function play(song,useStems){
+  cancelMatch()
+  const token=loading
+  matching=new AbortController()
+  const signal=matching.signal
+  audition.stop();stop()
+  const state=$('fileError')
+  state.classList.add('matching')
+  warn('Opening recording…','fileError')
+  const entry=jobs.find(j=>j.song===song)
+  const notify=p=>{
+   if(token!==loading)return
+   const msg=(chart?'Matching tab':'Checking guitar notes')+' · '+p+'%'
+   if(entry&&!entry.pending&&job?.id!==song.id)entry.info.textContent=msg
+   warn(msg,'fileError')
+  }
+  let chart=null
   try{
    const audio={}
-   if(useStems&&song.stems){for(const name of names)audio[name]=await unpack(song.stems[name])}
+   if(useStems&&song.stems){for(const name of names){
+    audio[name]=await unpack(song.stems[name])
+    if(signal.aborted)return
+   }}
    else audio.mix=await decode(song)
    if(!dlg.open||token!==loading)return
-   const chart=JSON.parse(localStorage.getItem('stage-tab-'+song.id)||'null')
+   const raw=localStorage.getItem('stage-tab-'+song.id)
+   if(raw)chart=checkTab(JSON.parse(raw))
+   const prefs=syncPrefs(song.id)
    const duration=Object.values(audio)[0].duration,bars=Math.max(1,Math.round(duration*(chart?.bpm||song.tempo||120)/240))
+   // The playback clock measures the original file. No quantization of
+   // onsets, rests, cue point or offset to integer bars.
    const bpm=bars*240/duration,scale=bpm/60
-   const guide=chart?alignTab(chart,song):withNotes?song.guide||[]:[]
-   const events=guide.map(e=>({at:e.start*scale,len:e.seconds*scale,notes:e.notes}))
+   let result,issue=''
+   try{
+    notify(0)
+    result=await followRecording(song,audio,chart,'auto',signal,notify)
+   }catch(e){
+    if(signal.aborted)return
+    result={source:'legacy',events:[],drop:false,sections:[],total:0,pulses:[]}
+    issue=e.message+' · Free Play available.'
+   }
+   if(!dlg.open||token!==loading)return
+   if(!chart&&!result.events.length&&song.guide?.length&&result.source==='legacy'){
+    result.events=song.guide;result.drop=song.drop;issue='Matcher unavailable. Using previous estimate.'
+   }
+   if(!result.events.length&&!issue)issue=chart?'No clear matches. Check the attached guide.':'Free Play · No clear guitar notes yet.'
+   if(result.events.length&&!prefs.weak&&result.events.every(e=>e.weak))issue='Uncertain notes hidden. Review them under Sync.'
+   if(chart&&result.events.length&&result.events.length<.55*result.total)issue='Partial tab match. Check the guitar under Sync.'
    const sections=[]
-   if(song.cuts?.length){
+   if(result.sections.length){
+    for(const {name,start} of result.sections){
+     const i=Math.round(start*scale/4)
+     if(i<bars&&i>(sections.at(-1)?.[1]??-1))sections.push([tapeClock(start)+' · '+name,i,start])
+    }
+    if(sections[0]?.[1]>0)sections.unshift(['0:00',0,0])
+   }else if(song.cuts?.length){
     for(const t of [0,...song.cuts]){
      const i=Math.round(t*scale/4)
-     if(i<bars&&i>(sections.at(-1)?.[1]??-1))sections.push([tapeClock(i*4/scale),i])
+     if(i<bars&&i>(sections.at(-1)?.[1]??-1))sections.push([tapeClock(t),i,t])
     }
-   }else for(let i=0;i<bars;i+=6)sections.push([tapeClock(i*4/scale),i])
+   }
+   if(!sections.length)for(let i=0;i<bars;i+=6)sections.push([tapeClock(i*4/scale),i])
    let mix={}
    try{mix=JSON.parse(localStorage.getItem('rk-mix-'+song.id)||'{}')}catch{}
    if(audio.guitar&&mix.guitar==null)mix.guitar=.15
    percent=100
-   choose({tape:song,chart,audio,mix,title:song.title,part:'Tapeout',events,bars,bpm,sections,tuning:!chart&&song.drop?dropD:standard},0,bars)
+   choose({tape:song,chart,audio,mix,title:song.title,part:'Tapeout',events:[],duration,bars,bpm,sections,tuning:standard},0,bars)
    band.frozen=cueBeat();painted=-1
-   const mapped=events
-   const mode=enabled=>{
-    part.events=enabled?mapped:[]
-    segment=region(part,segment.start,segment.bars)
-    $('guide43').setAttribute('aria-pressed',enabled)
-    $('free43').setAttribute('aria-pressed',!enabled)
-    document.body.classList.toggle('noNotes',!enabled)
-    clearScore(band.position());formatLabel();resize()
-   }
-   $('guide43').disabled=!mapped.length
-   $('guide43').onclick=()=>mode(true)
-   $('free43').onclick=()=>mode(false)
-   mode(!!mapped.length)
-   mixer();setSongUrl(null);dlg.close();warn('','fileError')
-  }catch(e){warn('Recording could not open. '+e.message,'fileError')}
+   mixer();configureSync(result,song,prefs)
+   setSongUrl(null);dlg.close();warn('','fileError')
+   if(issue)message(issue,6000)
+  }catch(e){if(token===loading)warn('Recording could not open. '+e.message,'fileError')}
+  finally{
+   if(entry&&job?.id!==song.id&&!entry.pending)entry.update()
+   if(token===loading||!dlg.open)state.classList.remove('matching')
+  }
  }
  const local='http://127.0.0.1:49176'
  let connectedMac=false
@@ -1193,7 +1270,7 @@ function setupTapes(){
    if(signal.aborted)return
    const next={...song,guide:meta.guide,drop:meta.drop,tempo:meta.tempo,cuts:meta.cuts,beats:meta.beats,stems,ready43:true}
    await tapes('put',null,next)
-   Object.assign(song,next);entry.update()
+   await invalidate(song.id);Object.assign(song,next);entry.update()
   }catch(e){
    if(!signal.aborted){
     info.textContent=(e.name==='QuotaExceededError'?'Storage full':e instanceof TypeError?'Mac disconnected':e.message)+' · Free Play available'
@@ -1232,19 +1309,34 @@ function setupTapes(){
      const f=file.files[0];if(!f)return
      if(f.size>100000)throw Error('Select a RiffKit rhythm JSON file.')
      const tab=JSON.parse(await f.text())
-     if(!alignTab(tab,song).length)throw Error('No notes')
-     localStorage.setItem(tabKey,JSON.stringify(tab));update();box.hidden=true
+     checkTab(tab);cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id)
+     localStorage.setItem(tabKey,JSON.stringify(tab));update();box.hidden=true;box.previousElementSibling.setAttribute('aria-expanded','false')
     }catch(e){alert('Could not attach guide. '+e.message)}
    }
    file.click()
   })
-  const detach=action(box,'Remove guide',()=>{localStorage.removeItem(tabKey);update()})
+  const detach=action(box,'Remove guide',()=>{cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id);localStorage.removeItem(tabKey);update()})
+  const exportGuitar=action(box,'Save guitar WAV',()=>{
+   const pcm=song.stems?.guitar
+   if(!pcm)return
+   const header=new DataView(new ArrayBuffer(44))
+   const word=(i,s)=>{for(let n=0;n<s.length;n++)header.setUint8(i+n,s.charCodeAt(n))}
+   const int=(i,v)=>header.setUint32(i,v,true),short=(i,v)=>header.setUint16(i,v,true)
+   word(0,'RIFF');int(4,pcm.size+36);word(8,'WAVEfmt ');int(16,16);short(20,1);short(22,2)
+   int(24,44100);int(28,44100*4);short(32,4);short(34,16);word(36,'data');int(40,pcm.size)
+   const a=document.createElement('a')
+   a.download=song.title+' - guitar.wav';a.href=URL.createObjectURL(new Blob([header,pcm],{type:'audio/wav'}))
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+  })
   const retry=action(box,'Retry analysis',()=>{entry.queue();connectMac()})
   function update(){
    info.textContent=[tapeClock(song.duration),song.tempo?Math.round(song.tempo)+' BPM':'',song.ready43?(song.drop?'Drop D?':'E standard?'):'',song.guide?.length?'Rhythm guide':'Free Play'].filter(Boolean).join(' · ')
    detach.hidden=!localStorage.getItem(tabKey)
-   if(!detach.hidden)info.textContent=tapeClock(song.duration)+' · E standard · Attached guide'
+   attach.textContent=detach.hidden?'Attach rhythm guide':'Replace guide'
+   if(!detach.hidden)info.textContent=tapeClock(song.duration)+' · E standard · Tab attached'
+   else if(song.stems)info.textContent=tapeClock(song.duration)+' · Auto estimate'
    if(cueFor(song))info.textContent+=' · Start '+tapeClock(cueFor(song))
+   exportGuitar.hidden=!song.stems?.guitar
    retry.hidden=!!song.ready43
   }
   const entry={row,song,info,update,retry,queue(){
@@ -1271,7 +1363,7 @@ function setupTapes(){
   }catch{warn('Could not open local recordings.','fileError')}
  }
  list.addEventListener('click',e=>{if(!e.target.closest('.tapeSong'))stop()},true)
- dlg.addEventListener('close',()=>{loading++;stop()})
+ dlg.addEventListener('close',()=>{cancelMatch();stop()})
  window.addEventListener('pageshow',e=>{if(e.persisted&&!job)refresh()})
  refresh()
 }
