@@ -27,8 +27,8 @@ import {styles,profiles,selectBeat,beatCount,preview,loadKit} from './drums.js?v
 import {clamp} from './pulse.js?v=22'
 import {inspect,Transport,guitarTone,wav} from './sound.js?v=28'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
-import {installBackup} from './local-backup.js?v=27'
-import {availableRiffName,saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=27'
+import {installBackup} from './local-backup.js?v=51'
+import {availableRiffName,saveTake,list,remove,retrieve,renameTake,fillScore,setTuning} from './library.js?v=51'
 
 import {MAX_SONG,analyzeInWorker,compose,canDouble,partner,planSong,startGuide,duration,letter} from './song.js?v=28'
 const $=id=>document.getElementById(id)
@@ -1392,7 +1392,18 @@ async function library(songs=false){
   const canBuild=entries.some(e=>!e.song)
   $('content').innerHTML=entries.length?(songs?'':'<div id="libraryAlongPanel"><button type="button" class="driveSwitch" id="libraryAlong" role="switch" aria-label="Play along" aria-checked="false"><span>Play along</span></button><div class="riffGrouping"  role="group" aria-label="Group riffs by"><span>Group by</span><button type="button" id="groupBpm">BPM</button><button type="button" id="groupTuning">Tuning</button></div></div>'):
     '<p>'+(songs?'Choose saved riffs in Riffs, build a song and save it here.':'Record and save a riff to find it here. Select saved riffs to build a song.')+'</p><button class="primary" id="backHome">'+(take?'Back to mix':'Back to studio')+'</button>'
-  if($('backHome'))$('backHome').onclick=closeDialog
+  if($('backHome')){
+    $('backHome').onclick=closeDialog
+    const recover=document.createElement('button')
+    recover.className='outline';recover.id='recoverFolder'
+    recover.innerHTML=icon('FolderOpen')+'Restore from folder'
+    recover.onclick=()=>{
+      closeDialog()
+      $('backupSettings').click()
+      $('restoreFolder').click()
+    }
+    $('backHome').before(recover)
+  }
   const rows=document.createElement('div')
   rows.className='savedList'
   const error=document.createElement('p')

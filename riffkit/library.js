@@ -182,7 +182,7 @@ export async function insert(project,restoredFrom=null){
     const check=d.get(project.id)
     check.onsuccess=()=>{
       if(check.result)return
-      a.put(project);d.put(next);changed=true
+      a.add(project);d.add(next);changed=true
     }
     return check
   })

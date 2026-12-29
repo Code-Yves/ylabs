@@ -1,6 +1,7 @@
 import {folderQueue} from './folder.js?v=27'
-import * as store from './library.js?v=27'
+import * as store from './library.js?v=51'
 import {makeBackup,inspectBackup,restoreBackup} from './backup.js?v=27'
+import {collectBackups,loadFolder} from './folder-restore.js?v=51'
 const $=id=>document.getElementById(id)
 const showMessage=(id,msg='',error=false)=>{
   $(id).textContent=msg;$(id).hidden=!msg;$(id).dataset.error=String(error)
@@ -34,7 +35,7 @@ export function installBackup(idle){
   $('retryFolder').onclick=()=>folders.retry()
   function controls(){
     $('folderSetup').hidden=!window.showDirectoryPicker
-    $('folderInfo').textContent=folders.name?'Saving new versions to “'+folders.name+'” until you leave this page. Restore a version using Restore from file.':folderHelp
+    $('folderInfo').textContent=folders.name?'Saving new versions to “'+folders.name+'” until you leave this page. Use Restore from folder to load existing backups.':folderHelp
     $('pickFolder').hidden=!!folders.name
     $('stopFolder').hidden=$('saveFolder').hidden=!folders.name
     $('retryFolder').hidden=!folders.failed
@@ -42,6 +43,9 @@ export function installBackup(idle){
     $('saveFolder').disabled=folders.busy||!localCount||folders.failed
     $('makeFile').disabled=busy||!localCount
     $('restoreFile').disabled=busy
+    $('restoreFolder').disabled=busy||folders.busy
+    $('pickFolder').disabled=$('retryFolder').disabled=busy
+    $('saveFolder').disabled||=busy
     $('closeBackup').disabled=busy
   }
   async function refresh(){
@@ -57,6 +61,8 @@ export function installBackup(idle){
     if($('getFile').hasAttribute('href'))URL.revokeObjectURL($('getFile').href)
     $('getFile').removeAttribute('href')
     file=null;restore=null
+    $('skippedBackups').hidden=true
+    $('skippedBackups').querySelector('ul').replaceChildren()
     $('fileReady').hidden=true;$('fileActions').hidden=false
     fileMsg()
   }
@@ -99,10 +105,11 @@ export function installBackup(idle){
   // Leave the chooser unrestricted. iOS Files may grey out custom extensions.
   // Check the file header, project shape and checksum before offering restore.
   const chooser=document.createElement('input')
-  chooser.type='file';chooser.hidden=true;chooser.setAttribute('aria-label','Choose a RiffKit backup')
+  chooser.type='file';chooser.multiple=true;chooser.hidden=true;chooser.setAttribute('aria-label','Choose a RiffKit backup')
   panel.append(chooser)
   $('restoreFile').onclick=()=>{chooser.value='';chooser.click()}
   chooser.onchange=()=>{
+    if(chooser.files.length>1)return batchRestore(Array.from(chooser.files))
     const item=chooser.files[0]
     if(!item)return
     fileJob(async()=>{
@@ -121,6 +128,65 @@ export function installBackup(idle){
     fileMsg('Restored '+count(result.count,'recording')+' on this device. '+result.skipped+' already here.'+
       (result.copies?' '+count(result.copies,'alternate version')+' kept.':''))
   })
+  // Keep restore completely separate from the optional write-only backup queue.
+  const directory=document.createElement('input')
+  directory.type='file';directory.hidden=true;directory.multiple=true
+  const supportsFolder='webkitdirectory' in directory
+  if(supportsFolder)directory.webkitdirectory=true
+  directory.setAttribute('aria-label','Choose a folder of RiffKit backups')
+  panel.append(directory)
+  let nativePicker=!!window.showDirectoryPicker&&window.top===window
+  if(!nativePicker&&!supportsFolder)$('restoreFolder').textContent='Restore multiple files'
+  directory.onchange=()=>{if(directory.files.length)batchRestore(Array.from(directory.files))}
+  $('restoreFolder').onclick=async()=>{
+    if(busy||folders.busy)return
+    if(!nativePicker){directory.value='';directory.click();return}
+    try{
+      const handle=await window.showDirectoryPicker({id:'riffkit-restore',mode:'read'})
+      if(panel.open)batchRestore(null,handle)
+    }catch(e){
+      if(e.name==='AbortError')return
+      nativePicker=false
+      fileMsg('Choose Restore from folder again to use the browser’s file picker.',true)
+    }
+  }
+  function batchRestore(files,handle){
+    return fileJob(async()=>{
+      resetFile()
+      const controller=new AbortController(),signal=controller.signal
+      const bar=$('folderProgress'),stop=$('stopLoading'),fail=$('skippedBackups')
+      $('fileActions').hidden=true;$('folderLoading').hidden=false
+      stop.disabled=false;bar.removeAttribute('value')
+      stop.onclick=()=>{controller.abort();stop.disabled=true;fileMsg('Finishing the current file…')}
+      fileMsg('Looking for .riffkit backups…')
+      try{
+        const input=files?{files}:await collectBackups(handle,signal)
+        const r=await loadFolder(input,store,(n,m,info)=>{
+          if(signal.aborted)return
+          bar.max=m;bar.value=n
+          fileMsg('Restoring '+n+' of '+m+' files · '+totals(info.riffs,info.songs))
+        },signal)
+        let note='Restored '+totals(r.riffs,r.songs)+'.'
+        if(r.stopped)note='Stopped. '+note
+        if(r.skipped)note+=' '+r.skipped+' already in your library.'
+        if(r.copies)note+=' '+count(r.copies,'alternate version')+' kept.'
+        if(r.errors.length){
+          note+=' '+count(r.errors.length,'item')+' could not be read.'
+          const ul=fail.querySelector('ul')
+          for(const name of r.errors){
+            const li=document.createElement('li');li.textContent=name;ul.append(li)
+          }
+          fail.hidden=false
+        }
+        if(r.full)note+=' Out of local space. Free space and select the folder again to continue.'
+        if(!r.total&&!r.stopped&&!r.errors.length)note='No .riffkit backups found. Choose the folder with your editable recordings.'
+        fileMsg(note,!!r.errors.length)
+      }finally{
+        $('fileActions').hidden=false;$('folderLoading').hidden=true
+        directory.value='';chooser.value='';stop.onclick=null
+      }
+    })
+  }
   store.watchEdits(({id,removed})=>{
     if(folders.name&&!removed)folders.add([id])
     if(panel.open)refresh()

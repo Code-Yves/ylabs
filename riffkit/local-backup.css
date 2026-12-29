@@ -34,3 +34,11 @@
   #backupPanel .backupButtons{margin-top:7px}
   #backupSettings{padding-inline:8px;font-size:.86rem;gap:6px}
 }
+
+#backupPanel #restoreFolder{flex-basis:100%;gap:9px;margin-top:2px}
+#backupPanel #restoreFolder svg,#recoverFolder svg{color:var(--orange)}
+#recoverFolder{margin-bottom:10px;justify-content:center;gap:8px;width:100%}
+#folderLoading:not([hidden]){display:flex;align-items:center;gap:15px;margin-top:12px}
+#folderProgress{flex:1;min-width:0;height:10px;accent-color:var(--orange)}
+#skippedBackups ul{padding-left:20px;max-height:128px;overflow:auto}
+#skippedBackups li{overflow-wrap:anywhere}

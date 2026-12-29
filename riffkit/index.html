@@ -16,9 +16,9 @@
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="console.css?v=22">
 <link rel="stylesheet" href="amp-panel.css?v=24">
-<script type="module" src="./app.js?v=29"></script>
+<script type="module" src="./app.js?v=51"></script>
 <link rel="stylesheet" href="editors.css?v=22">
-<link rel="stylesheet" href="local-backup.css?v=20">
+<link rel="stylesheet" href="local-backup.css?v=51">
 <link rel="stylesheet" href="studio23.css?v=23">
 <link rel="stylesheet" href="studio24.css?v=25">
 <link rel="stylesheet" href="studio26.css?v=27">
@@ -330,6 +330,11 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
     <div id="fileActions" class="backupButtons">
       <button class="primary" id="makeFile"><i data-icon="Download"></i>Back up to file</button>
       <button class="outline" id="restoreFile">Restore from file</button>
+      <button class="outline" id="restoreFolder"><i data-icon="FolderOpen"></i>Restore from folder</button>
+    </div>
+    <div id="folderLoading" hidden>
+      <progress aria-label="Restoring folder" id="folderProgress"></progress>
+      <button id="stopLoading" class="plain">Stop</button>
     </div>
     <div id="fileReady" hidden>
       <p id="fileDescription" class="caption"></p>
@@ -341,6 +346,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
       </div>
     </div>
     <p class="backupMessage" id="fileMessage" role="status" hidden></p>
+    <details id="skippedBackups" hidden><summary>Couldn’t load these files</summary><ul></ul></details>
     <details id="folderSetup" hidden>
       <summary>Auto-backup to a folder</summary>
       <p class="caption" id="folderInfo">Choose a local folder. While this page stays open, each new save or rename writes an editable file there.</p>
