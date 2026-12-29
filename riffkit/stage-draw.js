@@ -124,10 +124,23 @@ export class Board{
     this.line(this.hit,t+5*k,this.hit,h-t-5*k,cream,3*k)
   }
   row(s){return this.h*(.805-.116*s)}
-  grid(beat){
+  grid(beat,segment){
     const {h,w,tab,scale:k,dx,hit}=this
-    for(let i=Math.floor(beat*2)-2;i<=beat*2+9;i++){
-      const diff=i/2-beat
+    const lines=[]
+    if(segment.grid?.length){
+      const grid=segment.grid,cycle=segment.beats
+      for(let lap=Math.max(0,Math.floor((beat-1)/cycle));lap<=Math.floor((beat+4)/cycle);lap++){
+        const from=beat-lap*cycle
+        let lo=0,hi=grid.length
+        while(lo<hi){const mid=(lo+hi)>>1;if(grid[mid].at<from-2)lo=mid+1;else hi=mid}
+        for(let j=lo;j<grid.length&&grid[j].at<from+4;j++){
+          const {at,count}=grid[j]
+          lines.push([count*2,at-from])
+          if(grid[j+1]&&grid[j+1].at-at<1.6)lines.push([count*2+1,(at+grid[j+1].at)/2-from])
+        }
+      }
+    }else for(let i=Math.floor(beat*2)-2;i<=beat*2+9;i++)lines.push([i,i/2-beat])
+    for(const [i,diff] of lines){
       if(tab){
         const x=hit+diff*dx
         if(x<=.187*w||x>=w*.852)continue
@@ -178,11 +191,17 @@ export class Board{
     const {g,w,h,tab,scale:k}=this
     if(!g||!w||!h)return
     g.drawImage(this.base,0,0,w,h)
-    this.grid(beat)
+    this.grid(beat,segment)
     const loop=segment.beats,first=Math.max(0,Math.floor((beat-(tab?1.1:.26))/loop)),last=Math.floor((beat+(tab?4.2:3))/loop)
     for(let cycle=last;cycle>=first;cycle--){
       const rel=beat-loop*cycle
-      for(let i=segment.events.length-1;i>=0;i--){
+      let lo=0,hi=segment.events.length
+      while(lo<hi){
+        const mid=(lo+hi)>>1
+        if(segment.events[mid].at<=rel+(tab?4.15:3))lo=mid+1
+        else hi=mid
+      }
+      for(let i=lo-1;i>=0;i--){
         const e=segment.events[i],delta=e.at-rel
         if(delta<(tab?-1.05:-.255))break
         if(delta>(tab?4.15:3))continue
@@ -201,3 +220,4 @@ export class Board{
     }
   }
 }
+
