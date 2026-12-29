@@ -98,6 +98,15 @@ export class Score{
     if(this.picks.has(closest)||Math.abs(delta)>window)return
     const event=this.region.events[closest%this.n]
     let valid=judge(samples,rate,event.pitches)
+    // A slide is one pick. The attack window can catch its starting fret
+    // or the motion towards the destination before the pitch settles.
+    if(!valid&&event.slide&&event.pitches.length===1){
+      const targetFret=event.notes[0].f
+      const from=event.slide==='/'?Math.max(0,targetFret-2):Number(event.slide.slice(0,-1))
+      const f=detectPitch(samples,rate)
+      const semitones=f?12*Math.log2(f/hz(event.pitches[0])):-Infinity
+      valid=semitones>=from-targetFret-.5&&semitones<=.5
+    }
     // Judge the initial pick. A fast whole-step bend may already be
     // moving through the intervening pitches during the attack window.
     if(!valid&&event.bend&&event.pitches.length===1){
