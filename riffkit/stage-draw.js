@@ -2,11 +2,60 @@ import {pitchName,mod} from './stage-chart.js?v=29'
 const C=['#ff8158','#ffcb62','#79e1b5','#76c8ff','#ba9cfa','#fa96b9']
 const orange='#ff6a32',cream='#fff2d3'
 
+// AudioContext.currentTime advances in blocks. Move continuously between
+// blocks using the display timestamp, gently locking the phase to the audio.
+// This clock is visual only. Picking and playback use the original clock.
+export class MotionClock{
+  position(player,stamp){
+    if(!player.playing||player.ctx.state!=='running'){
+      this.last=null
+      return player.position()
+    }
+    const {request,period,zero}=player
+    if(stamp==null)return this.last!=null&&this.request===request?this.beat:player.position()
+    const raw=player.ctx.currentTime-(player.delay||0)
+    const elapsed=(stamp-this.last)/1000
+    const fresh=this.last==null||this.request!==request
+    let next=raw
+    if(fresh){
+      // Hold the selected cue while the audio hardware starts up.
+      this.floor=player.waitCount?-Infinity:player.frozen
+      this.previous=null
+    }else if(elapsed>=0&&elapsed<.16){
+      // A tempo change is queued ahead of the audible playhead. Both
+      // timelines meet at the beat where the new sources start.
+      if(this.period!==period){
+        const pivot=(zero-this.zero)/(this.period-period)
+        this.previous={zero:this.zero,period:this.period,until:zero+pivot*period}
+      }
+      const predicted=this.phase+elapsed
+      const error=raw-predicted
+      if(Math.abs(error)<.095){
+        const limit=elapsed*.045
+        next=predicted+Math.max(-limit,Math.min(limit,error*elapsed/.20))
+      }
+    }
+    this.request=request
+    this.last=stamp
+    this.phase=next
+    this.zero=zero
+    this.period=period
+    if(this.previous&&next>=this.previous.until)this.previous=null
+    const active=this.previous||this
+    this.beat=Math.max(this.floor,(next-active.zero)/active.period)
+    return this.beat
+  }
+}
+
 // Each view is a different projection of exactly the same beat coordinate.
 // Cache the stationary strings and rails at display resolution.
 export class Board{
   constructor(canvas){
     this.canvas=canvas;this.base=document.createElement('canvas')
+    this.base.setAttribute('aria-hidden','true')
+    this.base.style.pointerEvents='none'
+    canvas.before(this.base)
+    canvas.style.willChange='transform'
     this.ctx=canvas.getContext('2d');this.static=this.base.getContext('2d')
   }
   resize(tab,tuning){
@@ -19,15 +68,18 @@ export class Board{
     this.pixel=Math.min(devicePixelRatio||1,2,Math.sqrt(4900000/(w*h)))
     this.labels=tuning.map(pitchName)
     if(this.labels[5]===this.labels[0]||this.labels[5]==='E')this.labels[5]=this.labels[5].toLowerCase()
-    for(const ctx of [this.ctx,this.static]){
-      ctx.canvas.width=Math.round(w*this.pixel)
-      ctx.canvas.height=Math.round(h*this.pixel)
-      ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
-      ctx.textAlign='center';ctx.textBaseline='middle'
-    }
+    this.layer(this.static,this.pixel)
+    this.layer(this.ctx,Math.min(this.pixel,Math.sqrt(2400000/(w*h))))
     this.g=this.static
     if(tab)this.table();else this.stage()
     this.g=this.ctx
+  }
+  layer(ctx,pixel){
+    const {w,h}=this
+    ctx.canvas.width=Math.round(w*pixel)
+    ctx.canvas.height=Math.round(h*pixel)
+    ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
+    ctx.textAlign='center';ctx.textBaseline='middle'
   }
   line(x,y,u,v,col,weight=1){
     const g=this.g
@@ -158,11 +210,14 @@ export class Board{
     const {g,tab,hit,scale:k}=this,c=C[s]
     const y=tab?this.row(s):this.level(delta),x=tab?hit+this.dx*delta:this.lane(s,y)
     const factor=tab?1:.553+.59*(y/hit)
-    const a=k*factor,active=Math.abs(delta)<.107
-    const w=(tab?(muted?38:51):84)*a,h=(tab?43:52)*a,r=(tab?10:13)*a
+    const a=k*factor
     if(tab&&(x<=.19*this.w||x>=.85*this.w))return
+    // Ease the approach and release so rapid notes do not flicker on the line.
+    const opacity=tab?Math.min(1,.32+Math.max(0,delta+.17)*6,(x/this.w-.19)*31,(.85-x/this.w)*31)
+      :Math.min(1,y/(33*k),1+(delta+.075)*6)
+    if(opacity<=0)return
     g.save()
-    g.globalAlpha=tab?(delta<-.10?.32:1):Math.min(1,Math.max(0,y/(29*k)),Math.max(0,1+(delta+.09)*6.7))
+    g.globalAlpha=opacity
     if(len>.57){
       if(tab){
         const to=Math.min(x+(len-.11)*this.dx,this.w*.847)
@@ -174,23 +229,40 @@ export class Board{
         this.line(x,y,tx,top,c+'bd',2*a)
       }
     }
-    if(active)this.glow(x,y,w*1.41,h*1.52,c+'ad')
-    this.rect(x-w/2-2*a,y-h/2,w+4*a,h+5*a,r+2*a,'#040403')
-    this.rect(x-w/2,y-h/2,w,h,r,c,active?'#fffdf3':'#100e0e',a*1.9)
-    this.rect(x-w/2+2*a,y-h/2+2*a,w-4*a,h-5*a,r-2*a,null,'#ffffff78',a)
-    if(active)this.rect(x-w/2-5*a,y-h/2-5*a,w+10*a,h+10*a,r+5*a,null,c,2.3*a)
-    this.text(f,x,y+1.4*a,a*(tab?(muted?24:f>9?27:30):36),'#120e0b')
+    // Keep the type at a fixed point size. Transform the whole tile as one
+    // unit instead of creating a new font at every depth on the highway.
+    g.translate(x,y)
+    g.scale(a,a)
+    const half=(tab?(muted?19:25.5):42),t=tab?21.5:26,radius=tab?10:13
+    const light=Math.min(1,(.15-Math.abs(delta))*10)
+    if(light>0){
+      g.globalAlpha=opacity*light
+      this.glow(0,0,half*2.82,t*3.04,c+'ad')
+      this.rect(-half-5,-t-5,2*half+10,2*t+10,radius+5,null,c,2.3)
+      g.globalAlpha=opacity
+    }
+    this.rect(-half-2,-t,2*half+4,2*t+5,radius+2,'#040403')
+    this.rect(-half,-t,2*half,2*t,radius,c,'#100e0e',1.9)
+    if(light>0){
+      g.globalAlpha=opacity*light
+      this.rect(-half,-t,2*half,2*t,radius,null,'#fffdf3',1.9)
+      g.globalAlpha=opacity
+    }
+    this.rect(-half+2,-t+2,2*half-4,2*t-5,radius-2,null,'#ffffff78',1)
+    this.text(f,0,1.4,tab?(muted?24:f>9?27:30):36,'#120e0b')
     if(muted||bend){
-      const mx=tab?x:x+w/2+16*a,my=tab?y-h/2-9*a:y
-      this.rect(mx-19*a,my-11*a,38*a,22*a,5*a,'#181614',c,1.3*a)
-      this.text(bend?'B'+bend:'PM',mx,my+.45*a,15*a,c)
+      const mx=tab?0:half+16,my=tab?-t-9:0
+      this.rect(mx-19,my-11,38,22,5,'#181614',c,1.3)
+      this.text(bend?'B'+bend:'PM',mx,my+.45,15,c)
     }
     g.restore()
   }
   draw(segment,beat,flash){
     const {g,w,h,tab,scale:k}=this
     if(!g||!w||!h)return
-    g.drawImage(this.base,0,0,w,h)
+    // Only the transparent overlay changes. A full board blit also used to
+    // accumulate trails in the translucent areas outside the strings.
+    g.clearRect(0,0,w,h)
     this.grid(beat,segment)
     const loop=segment.beats,first=Math.max(0,Math.floor((beat-(tab?1.1:.26))/loop)),last=Math.floor((beat+(tab?4.2:3))/loop)
     for(let cycle=last;cycle>=first;cycle--){
