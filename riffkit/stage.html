@@ -9,7 +9,7 @@
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=45"></script>
+<script type="module" src="stage.js?v=46"></script>
 <style>
 #parts .heading{display:flex;align-items:center;gap:10px}
 #parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
@@ -113,6 +113,33 @@ body footer #chapters button{font-size:13px}
 body .stat{font-size:clamp(13px,1vw,16px)}
 body #volSlot{max-width:50px}
 }
+#syncPanel{position:absolute;right:1.6%;top:4%;width:clamp(230px,20vw,290px);z-index:5;color:#f8f6f3;background:linear-gradient(145deg,#292827,#151515);border:1px solid #504d49;border-radius:14px;padding:12px 15px 16px;box-shadow:0 10px 36px #000a;font:14px/1.4 DM,system-ui;max-height:92%;overflow:auto}
+#syncPanel strong{font-size:18px;letter-spacing:-.025em}
+#syncPanel .syncRow,#syncPanel label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#syncPanel label{font-size:13px;color:#e6e1d9;margin-top:9px}
+#syncPanel button,#syncPanel select{min-height:32px;font-size:13px;border-radius:7px;background:#373532;border:1px solid #504f4b;padding:5px 9px;white-space:nowrap}
+#syncPanel select{appearance:auto;max-width:73%;text-overflow:ellipsis}
+#syncPanel button:hover{border-color:#ff8b52}
+#syncPanel #syncClose,#syncPanel #syncReset{background:none;border:0;padding:0 4px;color:#e2dcd6}
+#syncPanel #syncClose{font-size:24px}
+#syncPanel #syncReset{font-size:12px;min-height:25px}
+#syncPanel #syncListen{width:100%;margin:12px 0 3px}
+#syncPanel button[aria-pressed=true],#syncToggle[aria-expanded=true]{color:#18120d;background:#ff965b}
+#syncPanel input[type=range]{display:block;accent-color:#ff874f;width:100%;margin:10px 0 0}
+#syncPanel #syncWeakLabel{justify-content:flex-start;gap:9px;cursor:pointer}
+#syncPanel #syncWeak{margin:0;width:15px;height:15px;accent-color:#ff8752}
+#syncPanel output{font-weight:700;font-variant-numeric:tabular-nums;color:#ffa169}
+#syncPanel .scale,#syncHint,#syncSource{color:#cbc5be;font-size:12px}
+#syncPanel #syncHint:not(:empty){border-top:1px solid #45413e;margin-top:12px;padding-top:10px}
+#syncPanel #syncScopeLabel{margin-bottom:11px}
+body:has(#syncPanel:not([hidden])) .stat.right{visibility:hidden}
+body.tape #mode43{margin-right:0}
+body.tape #syncToggle{padding:0 .7em}
+body.tape #partRack{max-width:10em}
+#parts .matching{color:#ffaf84}
+@media(max-width:975px){body.tape #partRack{display:none}}
+@media(max-width:800px){body.tape .controls .rack{max-width:9em}}
+
 </style>
 
 </head>
@@ -127,7 +154,7 @@ body #volSlot{max-width:50px}
       <i data-icon="ListMusic"></i>
       <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
     </button>
-    <a id="stageTapeout" href="./tapeout.html?v=43" title="Record and trim audio for Stage">Tapeout</a>
+    <a id="stageTapeout" href="./tapeout.html?v=46" title="Record and trim audio for Stage">Tapeout</a>
   </div>
   <div class="switch" role="group" aria-label="Note view">
     <button id="stage" aria-pressed="true" title="Stage view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</button>
@@ -149,6 +176,18 @@ body #volSlot{max-width:50px}
   <div id="count" role="status" hidden></div>
   <div id="notice" role="status" hidden></div>
   <div id="summary" hidden></div>
+  <aside id="syncPanel" aria-labelledby="syncHeading" hidden>
+    <div class="syncRow"><strong id="syncHeading">Note sync</strong><button id="syncClose" aria-label="Close note sync">×</button></div>
+    <div id="syncSource"></div>
+    <button id="syncListen" aria-pressed="false">Hear guitar only</button>
+    <label id="syncScopeLabel">Adjust<select id="syncScope" aria-label="Timing adjustment scope"></select></label>
+    <div class="syncRow"><button id="syncEarlier" title="Notes 25 ms earlier">−25 ms</button><output id="syncValue" for="syncOffset">0 ms</output><button id="syncLater" title="Notes 25 ms later">+25 ms</button></div>
+    <input id="syncOffset" aria-label="Note offset in milliseconds" type="range" min="-2000" max="2000" step="5" value="0">
+    <div class="syncRow scale"><span>Earlier</span><button id="syncReset">Reset</button><span>Later</span></div>
+    <label id="syncTuningLabel">Tuning<select id="syncTuning"><option value="auto">Auto</option><option value="standard">E standard</option><option value="drop">Drop D</option></select></label>
+    <label id="syncWeakLabel"><input type="checkbox" id="syncWeak">Show uncertain notes</label>
+    <div id="syncHint" role="status"></div>
+  </aside>
 </main>
 <footer>
   <nav id="chapters" aria-label="Jump to section" hidden></nav>
@@ -170,6 +209,7 @@ body #volSlot{max-width:50px}
     <label class="rack drums" id="kitRack"><i data-icon="Drum"></i><select id="kit" aria-label="Drum sound">
       <option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option>
     </select><i data-icon="ChevronDown"></i></label>
+    <button id="syncToggle" hidden class="key" aria-expanded="false" aria-controls="syncPanel" title="Check guide and adjust note timing">Sync</button>
     <button id="tapeMix" hidden class="key">Mix</button><button id="mix" title="Amp and backing mix (M)" aria-label="Mix"><i data-icon="SlidersHorizontal"></i></button>
   </div>
 </footer>
@@ -177,7 +217,7 @@ body #volSlot{max-width:50px}
   <div class="heading"><h2 id="partsTitle">Stage songs</h2>
     <button id="recordTape" aria-controls="adding" aria-expanded="false">+ Add song</button><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <div id="songPicker">
-    <div id="adding" hidden><a href="./tapeout.html?v=43">Record in Tapeout</a><a href="./tapeout.html?v=43&amp;import=1">Import MP3 / WAV</a></div>
+    <div id="adding" hidden><a href="./tapeout.html?v=46">Record in Tapeout</a><a href="./tapeout.html?v=46&amp;import=1">Import MP3 / WAV</a></div>
     <div id="songList" role="group" aria-label="Songs"></div>
     <div id="macHelp" hidden><span id="macState">For automatic analysis, </span> <a href="./mac.html" target="_blank" rel="noopener">Set up Mac helper</a> <button id="reconnect">Reconnect</button></div>
   </div><p class="error" id="fileError" role="alert" hidden></p>
