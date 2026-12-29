@@ -1,4 +1,4 @@
-import {checkTab,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=48'
+import {checkTab,isTimed,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=49'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
 import {tones,defaultAmp} from './amp.js?v=28'
 import {styles,profiles,beatCount} from './drums.js?v=28'
@@ -12,8 +12,8 @@ import {defaultMix} from './stage-production.js?v=32'
 import {songs as drills,phrase} from './stage-songs.js?v=32'
 import {faultline} from './stage-faultline.js?v=33'
 import {region,standard,dropD,clamp,mod,mapTrack,parseMidi,parseXML} from './stage-chart.js?v=29'
-import {Score,calibration,PickReader} from './stage-score.js?v=33'
-import {Board,MotionClock} from './stage-draw.js?v=47'
+import {Score,calibration,PickReader} from './stage-score.js?v=49'
+import {Board,MotionClock} from './stage-draw.js?v=49'
 import {Player} from './stage-player.js?v=33'
 
 const songs=[faultline,...drills]
@@ -134,7 +134,11 @@ function formatLabel(){
   $('speed').title=pct+' · '+bpm+' BPM'
   set('title',labelFor(part))
   if(part.tape){
-    set('subtitle',(part.events.length?(part.chart?(part.chart.excerpt===true?'Clip tab · E standard':'Tab · E standard'):('Auto · '+(part.tuning[0]===38?'Drop D':'E standard'))):'Free Play')+((part.chart?.bpm||part.tape.tempo)?' · '+Math.round((part.chart?.bpm||part.tape.tempo)*percent/100)+' BPM':''))
+    const source=isTimed(part.chart)?'Timed tab':part.chart?.excerpt===true?'Clip tab':part.chart?'Tab':'Auto'
+    const tempo=part.chart?.bpm||part.tape.tempo
+    const label=part.events.length?source+' · '+(part.tuning[0]===38?'Drop D':'E standard'):'Free Play'
+    set('subtitle',label+(tempo?' · '+Math.round(tempo*percent/100)+' BPM':''))
+    if(tempo)$('speed').title=pct+' · '+Math.round(tempo*percent/100)+' BPM'
     document.title=part.title+' · RiffKit Stage'
     $('part').title=part.title;$('part').setAttribute('aria-label','Choose song · '+part.title)
     return
@@ -962,7 +966,7 @@ function configureSync(result,song,prefs){
   $('free43').setAttribute('aria-pressed',!enabled)
   document.body.classList.toggle('noNotes',!part.events.length)
   clearScore(band.position());formatLabel();resize()
-  set('syncSource',(chart?'Attached tab':result.source==='legacy'?'Previous estimate':'Auto estimate')+' · '+(nextTune===dropD?'Drop D':'E standard'))
+  set('syncSource',(isTimed(chart)?'Timed tab':chart?'Attached tab':result.source==='legacy'?'Previous estimate':'Auto estimate')+' · '+(nextTune===dropD?'Drop D':'E standard'))
   const low=chart&&result.events.length<.55*result.total
   set('syncHint',!mapped.events.length?'No clear matches. Check the guide or use Free Play.':
    low?'Weak match. Check that the tab is for this recording.':
@@ -1190,7 +1194,7 @@ function setupTapes(){
    else audio.mix=await decode(song)
    if(!dlg.open||token!==loading)return
    const raw=localStorage.getItem('stage-tab-'+song.id)
-   if(raw)chart=checkTab(JSON.parse(raw))
+   if(raw)chart=checkTab(JSON.parse(raw),song)
    const prefs=syncPrefs(song.id)
    const duration=Object.values(audio)[0].duration,bars=Math.max(1,Math.round(duration*(chart?.bpm||song.tempo||120)/240))
    // The playback clock measures the original file. No quantization of
@@ -1198,7 +1202,7 @@ function setupTapes(){
    const bpm=bars*240/duration,scale=bpm/60
    let result,issue=''
    try{
-    notify(0)
+    if(!isTimed(chart))notify(0)
     result=await followRecording(song,audio,chart,'auto',signal,notify)
    }catch(e){
     if(signal.aborted)return
@@ -1337,8 +1341,10 @@ function setupTapes(){
      const f=file.files[0];if(!f)return
      if(f.size>100000)throw Error('Select a RiffKit rhythm JSON file.')
      const tab=JSON.parse(await f.text())
-     checkTab(tab);cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id)
-     localStorage.setItem(tabKey,JSON.stringify(tab));update();box.hidden=true;box.previousElementSibling.setAttribute('aria-expanded','false')
+     checkTab(tab,song)
+     localStorage.setItem(tabKey,JSON.stringify(tab))
+     cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id)
+     update();box.hidden=true;box.previousElementSibling.setAttribute('aria-expanded','false')
     }catch(e){alert('Could not attach guide. '+e.message)}
    }
    file.click()
@@ -1362,9 +1368,9 @@ function setupTapes(){
    detach.hidden=!localStorage.getItem(tabKey)
    attach.textContent=detach.hidden?'Attach rhythm guide':'Replace guide'
    if(!detach.hidden){
-    let clip=false
-    try{clip=JSON.parse(localStorage.getItem(tabKey))?.excerpt===true}catch{}
-    info.textContent=tapeClock(song.duration)+(clip?' · Clip tab attached':' · E standard · Tab attached')
+    let tab
+    try{tab=JSON.parse(localStorage.getItem(tabKey))}catch{}
+    info.textContent=tapeClock(song.duration)+(isTimed(tab)?' · Timed tab attached':tab?.excerpt===true?' · Clip tab attached':' · E standard · Tab attached')
    }
    else if(song.stems)info.textContent=tapeClock(song.duration)+' · Auto estimate'
    if(cueFor(song))info.textContent+=' · Start '+tapeClock(cueFor(song))
