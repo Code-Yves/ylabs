@@ -9,7 +9,7 @@
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=44"></script>
+<script type="module" src="stage.js?v=45"></script>
 <style>
 #parts .heading{display:flex;align-items:center;gap:10px}
 #parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
@@ -95,6 +95,24 @@ body.tape .speed select{min-width:6.2em}
 @media(max-width:1100px){body.tape #bar{display:none}body.tape .controls .space{display:none}body.tape .controls{justify-content:space-between}}
 @media(max-width:820px){body.tape #partRack{display:none}body.tape #mode43{margin:0}body.tape #mode43 button{padding:6px}}
 @media(max-width:600px){body.tape .controls{flex-wrap:wrap;overflow:auto}body.tape .speed{display:flex}}
+@media(min-width:900px){
+body:not(.focusMode){grid-template-rows:68px minmax(0,1fr) 84px}
+body.albumView:not(.focusMode){grid-template-rows:68px minmax(0,1fr) 106px}
+body header{font-size:clamp(13px,1.02vw,16px)}
+body #part b{font-size:1.15em}
+body #part small{font-size:.83em}
+body #stageTapeout{font-size:13px;padding:8px 11px}
+body .switch{padding:3px;border-radius:10px}
+body .switch button{min-height:34px;padding:0 .9em}
+body footer,body footer .controls,body.tape footer .controls,body.focusMode footer .controls{font-size:clamp(13px,1vw,16px)}
+body footer .controls{gap:.8vw;padding-bottom:3px}
+body footer .controls :is(.key,.rack){height:40px;min-height:40px;border-radius:8px}
+body footer .circle{width:46px;min-height:46px}
+body footer #mode43 button{min-height:34px}
+body footer #chapters button{font-size:13px}
+body .stat{font-size:clamp(13px,1vw,16px)}
+body #volSlot{max-width:50px}
+}
 </style>
 
 </head>
