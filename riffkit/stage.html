@@ -8,143 +8,8 @@
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" as="image" href="assets/stage.webp">
 <link rel="stylesheet" href="studio11.css?v=21">
-<link rel="stylesheet" href="stage.css?v=33">
-<script type="module" src="stage.js?v=50"></script>
-<style>
-#parts .heading{display:flex;align-items:center;gap:10px}
-#parts #recordTape{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;padding:10px 14px;border-radius:9px;background:#ff8952;color:#171310;text-decoration:none;font:700 16px DM,system-ui;white-space:nowrap}
-#parts #recordTape:hover{background:#ffaf84}
-@media(max-width:470px){#parts #partsTitle{font-size:19px}#parts #recordTape{font-size:14px;padding:8px}#parts .heading{gap:5px}}
-#part{min-width:0}
-#stageTapeout{flex:none;display:inline-flex;align-items:center;gap:7px;margin-left:.7vw;background:#ff905b;color:#21130d;padding:.62em .8em;border-radius:8px;font:700 clamp(13px,1vw,18px)/1.1 DM,system-ui;text-decoration:none;white-space:nowrap}
-#stageTapeout:before{content:"";width:.62em;height:.62em;background:currentColor;border-radius:50%}
-#stageTapeout:hover,#stageTapeout:focus-visible{background:#ffb38b}
-@media(max-width:920px){#stageTapeout{padding:8px 6px;font-size:12px;gap:4px}}
-@media(max-width:759px){#stageTapeout{position:fixed;right:10px;top:66px;z-index:6}}
-
-#parts{width:min(820px,96vw)}
-#songList .songChoice{grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px}
-.songTools,.process,.stemLevel{display:flex;gap:7px;align-items:center}
-.songTools button,.process button,.stemLevel button{color:#eee;background:#303030;border:1px solid #ffffff30;border-radius:7px;padding:8px;font-size:14px;min-height:34px}
-.songTools .removeSong{color:#ffa38b}
-#songList .songTitle{min-width:0;overflow-wrap:anywhere}
-#songList .songTitle b{white-space:normal}
-.analysis{grid-column:2/-1;color:#ddd;font-size:14px}
-.analysis summary{color:#ffad80;cursor:pointer}
-.process{flex-wrap:wrap;margin:10px 0}
-.process select{padding:6px;background:#161616;border-radius:5px}
-.analysis p{color:#ffca9d;margin:6px 0}
-#tapeMixer{width:min(94vw,530px)}
-.stemLevel{margin:12px 0}
-.stemLevel span{width:82px;text-transform:capitalize}
-.stemLevel input{flex:1;min-width:0;accent-color:#ff8750}
-.stemLevel output{width:48px;text-align:right}
-.stemLevel button{width:76px;justify-content:center}
-body.tape #mix,body.tape #recordTip,body.noNotes .stat{display:none!important}
-body.tape #bar{white-space:nowrap}
-body.tape #chapters{overflow-x:auto}
-body.tape #chapters button{min-width:64px}
-#songList .runTape{background:#ff935d;color:#18110c;justify-content:center;font-weight:700}
-@media(max-width:690px){
- #songList .songChoice{grid-template-columns:auto minmax(0,1fr) auto}
- .songTools{grid-column:2/-1;justify-content:flex-end}
-}
-#parts{width:min(670px,95vw);padding:22px}
-#parts .heading{margin-bottom:18px}
-#parts #partsTitle{font:700 23px/1.2 Space,DM,sans-serif;letter-spacing:-.03em}
-#parts #recordTape,#parts .runTape,#parts .more,#adding a,#parts #reconnect,#parts .songTools button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;height:36px;padding:0 14px;border-radius:8px;font:700 14px/1 DM,system-ui;white-space:nowrap;border:1px solid #ffffff20;text-decoration:none}
-#parts #recordTape,#parts .runTape{background:#ff925c;color:#20130e}
-#parts #recordTape:hover,#parts .runTape:hover{background:#ffb58f}
-#parts .more{background:transparent;color:#eee;font-size:20px;width:36px;padding:0}
-#parts .more:hover,#adding a:hover,#parts .songTools button:hover{background:#47413c}
-#parts .songChoice{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;gap:10px;padding:10px 12px;border-radius:12px;margin:0;align-items:center}
-#parts #songList{display:grid;gap:8px}
-#parts .preview{width:36px;height:36px;min-height:36px;min-width:36px;font-size:14px}
-#parts .songTitle{min-height:38px;padding:0}
-#parts .songTitle b{font:700 16px/1.25 DM,system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
-#parts .songTitle small,#parts #macHelp{font:400 13px/1.4 DM,system-ui;color:#ccc7c1}
-#parts .songTools{grid-column:2/-1;display:flex;flex-wrap:wrap;justify-content:flex-end}
-#parts .songTools button{font-size:13px;min-height:32px;height:32px}
-#parts .guideTools{flex-basis:100%;display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;border-top:1px solid #ffffff1f;padding-top:9px;margin-top:2px}
-#parts .songTools .saveSong{color:#ffb386;border-color:#ff945e77}
-#parts [hidden]{display:none!important}
-#adding small{width:100%;font-size:13px;color:#c7c4c2}
-#adding{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-#adding a,#parts #reconnect{background:#333;color:white}
-#macHelp{margin:12px 0 0}
-#macHelp a{color:#ffac7b}
-#parts #reconnect{margin-left:6px;font-size:12px;height:30px;min-height:30px}
-#parts progress{display:block;height:4px;width:100%;accent-color:#ff935d}
-#mode43{display:flex;gap:5px;margin-right:10px}
-#mode43 button,.stemLevel button{border-radius:7px;font-size:13px;background:#292929;padding:7px 10px;color:#eee}
-#mode43 button[aria-pressed=true],.stemLevel button[aria-pressed=true]{background:#ff945e;color:#17120d}
-#mode43 button:disabled{opacity:.45}
-@media(max-width:560px){#parts{padding:12px}#parts .songChoice{gap:6px;padding:8px;grid-template-columns:34px minmax(0,1fr) auto auto}#parts .runTape,#parts #recordTape{padding:0 9px}#parts #partsTitle{font-size:19px}#mode43{gap:2px}#mode43 button{padding:5px}.stemLevel button{width:55px;padding:4px}}
-
-#mode43[hidden]{display:none!important}
-body{grid-template-columns:minmax(0,1fr)}
-body>header,body>main,body>footer,#barRail,#chapters,.controls{min-width:0;max-width:100%}
-body.tape #barRail.long{gap:min(.2vw,2px);overflow:hidden}
-body.tape #barRail.long button{gap:0;min-width:0;flex:1 1 0;grid-template-columns:repeat(4,minmax(0,1fr))}
-body.tape #barRail.long i{min-width:0}
-body.tape .controls{gap:clamp(5px,.7vw,14px);padding-inline:.35vw;font-size:clamp(13px,1.16vw,19px)}
-body.tape .controls .rack{min-width:0;flex:0 1 auto}
-body.tape .controls .rack select{min-width:0;max-width:13em;text-overflow:ellipsis}
-body.tape #partRange{max-width:10em}
-body.tape #mode43,body.tape .speed,body.tape #tapeMix{flex:none}
-body.tape #mode43 button{font-size:.96em;white-space:nowrap}
-body.tape #bar{margin:0;padding-left:.7em}
-body.tape .speed select{min-width:6.2em}
-@media(max-width:1100px){body.tape #bar{display:none}body.tape .controls .space{display:none}body.tape .controls{justify-content:space-between}}
-@media(max-width:820px){body.tape #partRack{display:none}body.tape #mode43{margin:0}body.tape #mode43 button{padding:6px}}
-@media(max-width:600px){body.tape .controls{flex-wrap:wrap;overflow:auto}body.tape .speed{display:flex}}
-@media(min-width:900px){
-body:not(.focusMode){grid-template-rows:68px minmax(0,1fr) 84px}
-body.albumView:not(.focusMode){grid-template-rows:68px minmax(0,1fr) 106px}
-body header{font-size:clamp(13px,1.02vw,16px)}
-body #part b{font-size:1.15em}
-body #part small{font-size:.83em}
-body #stageTapeout{font-size:13px;padding:8px 11px}
-body .switch{padding:3px;border-radius:10px}
-body .switch button{min-height:34px;padding:0 .9em}
-body footer,body footer .controls,body.tape footer .controls,body.focusMode footer .controls{font-size:clamp(13px,1vw,16px)}
-body footer .controls{gap:.8vw;padding-bottom:3px}
-body footer .controls :is(.key,.rack){height:40px;min-height:40px;border-radius:8px}
-body footer .circle{width:46px;min-height:46px}
-body footer #mode43 button{min-height:34px}
-body footer #chapters button{font-size:13px}
-body .stat{font-size:clamp(13px,1vw,16px)}
-body #volSlot{max-width:50px}
-}
-#syncPanel{position:absolute;right:1.6%;top:4%;width:clamp(230px,20vw,290px);z-index:5;color:#f8f6f3;background:linear-gradient(145deg,#292827,#151515);border:1px solid #504d49;border-radius:14px;padding:12px 15px 16px;box-shadow:0 10px 36px #000a;font:14px/1.4 DM,system-ui;max-height:92%;overflow:auto}
-#syncPanel strong{font-size:18px;letter-spacing:-.025em}
-#syncPanel .syncRow,#syncPanel label{display:flex;align-items:center;justify-content:space-between;gap:6px}
-#syncPanel label{font-size:13px;color:#e6e1d9;margin-top:9px}
-#syncPanel button,#syncPanel select{min-height:32px;font-size:13px;border-radius:7px;background:#373532;border:1px solid #504f4b;padding:5px 9px;white-space:nowrap}
-#syncPanel select{appearance:auto;max-width:73%;text-overflow:ellipsis}
-#syncPanel button:hover{border-color:#ff8b52}
-#syncPanel #syncClose,#syncPanel #syncReset{background:none;border:0;padding:0 4px;color:#e2dcd6}
-#syncPanel #syncClose{font-size:24px}
-#syncPanel #syncReset{font-size:12px;min-height:25px}
-#syncPanel #syncListen{width:100%;margin:12px 0 3px}
-#syncPanel button[aria-pressed=true],#syncToggle[aria-expanded=true]{color:#18120d;background:#ff965b}
-#syncPanel input[type=range]{display:block;accent-color:#ff874f;width:100%;margin:10px 0 0}
-#syncPanel #syncWeakLabel{justify-content:flex-start;gap:9px;cursor:pointer}
-#syncPanel #syncWeak{margin:0;width:15px;height:15px;accent-color:#ff8752}
-#syncPanel output{font-weight:700;font-variant-numeric:tabular-nums;color:#ffa169}
-#syncPanel .scale,#syncHint,#syncSource{color:#cbc5be;font-size:12px}
-#syncPanel #syncHint:not(:empty){border-top:1px solid #45413e;margin-top:12px;padding-top:10px}
-#syncPanel #syncScopeLabel{margin-bottom:11px}
-body:has(#syncPanel:not([hidden])) .stat.right{visibility:hidden}
-body.tape #mode43{margin-right:0}
-body.tape #syncToggle{padding:0 .7em}
-body.tape #partRack{max-width:10em}
-#parts .matching{color:#ffaf84}
-@media(max-width:975px){body.tape #partRack{display:none}}
-@media(max-width:800px){body.tape .controls .rack{max-width:9em}}
-
-</style>
-
+<link rel="stylesheet" href="stage.css?v=51">
+<script type="module" src="stage.js?v=51"></script>
 </head>
 <body>
 <header>
@@ -153,11 +18,7 @@ body.tape #partRack{max-width:10em}
       <svg class="icon" viewBox="0 0 24 24"><path d="M21 12H3m8-8-8 8 8 8"/></svg>
       <svg class="mark" viewBox="0 0 46 42"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span>
     </a>
-    <button id="part" aria-label="Choose song" aria-haspopup="dialog" aria-controls="parts" title="Choose song">
-      <i data-icon="ListMusic"></i>
-      <span><b id="title">Iron Pulse</b><small id="subtitle">Rhythm guitar · E standard</small></span><i data-icon="ChevronDown"></i>
-    </button>
-    <a id="stageTapeout" href="./tapeout.html?v=50" title="Record and trim audio for Stage">Tapeout</a>
+    <div id="part"><span><b id="title">Faultline</b><small id="subtitle">Drop D · 112 BPM</small></span></div>
   </div>
   <div class="switch" role="group" aria-label="Note view">
     <button id="stage" aria-pressed="true" title="Stage view (T)"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</button>
@@ -179,18 +40,6 @@ body.tape #partRack{max-width:10em}
   <div id="count" role="status" hidden></div>
   <div id="notice" role="status" hidden></div>
   <div id="summary" hidden></div>
-  <aside id="syncPanel" aria-labelledby="syncHeading" hidden>
-    <div class="syncRow"><strong id="syncHeading">Note sync</strong><button id="syncClose" aria-label="Close note sync">×</button></div>
-    <div id="syncSource"></div>
-    <button id="syncListen" aria-pressed="false">Hear guitar only</button>
-    <label id="syncScopeLabel">Adjust<select id="syncScope" aria-label="Timing adjustment scope"></select></label>
-    <div class="syncRow"><button id="syncEarlier" title="Notes 25 ms earlier">−25 ms</button><output id="syncValue" for="syncOffset">0 ms</output><button id="syncLater" title="Notes 25 ms later">+25 ms</button></div>
-    <input id="syncOffset" aria-label="Note offset in milliseconds" type="range" min="-2000" max="2000" step="5" value="0">
-    <div class="syncRow scale"><span>Earlier</span><button id="syncReset">Reset</button><span>Later</span></div>
-    <label id="syncTuningLabel">Tuning<select id="syncTuning"><option value="auto">Auto</option><option value="standard">E standard</option><option value="drop">Drop D</option></select></label>
-    <label id="syncWeakLabel"><input type="checkbox" id="syncWeak">Show uncertain notes</label>
-    <div id="syncHint" role="status"></div>
-  </aside>
 </main>
 <footer>
   <nav id="chapters" aria-label="Jump to section" hidden></nav>
@@ -202,7 +51,7 @@ body.tape #partRack{max-width:10em}
     <label class="key speed"><select id="speed" aria-label="Practice speed"></select><i data-icon="ChevronDown"></i></label>
     <div id="bar">Bar 1 <span>/ 4</span></div>
     <div class="space"></div>
-    <div id="mode43" hidden><button id="guide43">Rhythm</button><button id="free43">Free Play</button></div><div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
+    <div id="roleSwitch" class="switch" role="group" aria-label="Practice part">
       <button id="rhythm" aria-pressed="true">Rhythm</button>
       <button id="lead" aria-pressed="false">Lead</button>
     </div>
@@ -212,19 +61,9 @@ body.tape #partRack{max-width:10em}
     <label class="rack drums" id="kitRack"><i data-icon="Drum"></i><select id="kit" aria-label="Drum sound">
       <option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option>
     </select><i data-icon="ChevronDown"></i></label>
-    <button id="syncToggle" hidden class="key" aria-expanded="false" aria-controls="syncPanel" title="Check guide and adjust note timing">Sync</button>
-    <button id="tapeMix" hidden class="key">Mix</button><button id="mix" title="Amp and backing mix (M)" aria-label="Mix"><i data-icon="SlidersHorizontal"></i></button>
+    <button id="mix" title="Amp and backing mix (M)" aria-label="Mix"><i data-icon="SlidersHorizontal"></i></button>
   </div>
 </footer>
-<dialog id="parts" aria-labelledby="partsTitle">
-  <div class="heading"><h2 id="partsTitle">Stage songs</h2>
-    <button id="recordTape" aria-controls="adding" aria-expanded="false">+ Add song</button><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
-  <div id="songPicker">
-    <div id="adding" hidden><a href="./tapeout.html?v=50">Record in Tapeout</a><a href="./tapeout.html?v=50&amp;import=1">Import audio</a><small>MP3, WAV or FLAC · Drop a saved RiffKit song here to open it.</small></div>
-    <div id="songList" role="group" aria-label="Songs"></div>
-    <div id="macHelp" hidden><span id="macState">For automatic analysis, </span> <a href="./mac.html" target="_blank" rel="noopener">Set up Mac helper</a> <button id="reconnect">Reconnect</button></div>
-  </div><p class="error" id="fileError" role="alert" hidden></p>
-</dialog>
 <dialog id="loops" aria-labelledby="loopsTitle">
   <div class="heading"><h2 id="loopsTitle">Practice loop</h2><button class="close" aria-label="Close"><i data-icon="X"></i></button></div>
   <label class="row">Starting bar<select id="start"></select></label>
@@ -255,9 +94,9 @@ body.tape #partRack{max-width:10em}
     <p id="guideCal" role="status">Play one muted strum per click. The first four clicks are a count-in, then play eight times.</p>
   </details>
   <details><summary>How to play</summary>
-    <p>Open the song list from the title. Play a preview or choose Rhythm or Lead to practise. Switch parts at the bottom of the stage. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line. A B2 tag means bend up two semitones from the displayed fret.</p>
+    <p>Choose Rhythm or Lead at the bottom of the stage. Connect your guitar for scoring. Each colour is a string. Numbers are frets, 0 means open, and PM means palm mute. Play aligned numbers together when they touch the bright line. A B2 tag means bend up two semitones from the displayed fret.</p>
     <p>Accuracy counts strums matching both timing and pitch. Chords are estimated from the root and a defining interval. With one pickup, identical pitches on different strings sound alike. The streak resets on a missed target.</p>
-    <p>In the full song, click a section name to jump there or choose a section from the bottom menu to loop it. The four-bar drills also let you change the drum groove. Your part goes quiet when you connect a guitar. Turn on Guide guitar to hear it again. Adjust the other guitar separately in the mix.</p>
+    <p>In the full song, click a section name to jump there or choose a section from the bottom menu to loop it. Your part goes quiet when you connect a guitar. Turn on Guide guitar to hear it again. Adjust the other guitar separately in the mix.</p>
     <p>Space plays or pauses. R restarts. T switches views. F toggles full screen. M opens the mixer. Use + and − for speed, and the left and right keys to jump between bars.</p>
   </details>
 </dialog>
@@ -272,5 +111,5 @@ body.tape #partRack{max-width:10em}
   <div class="row choice"><select id="groove" aria-label="Drum style"></select><select id="beat" aria-label="Drum beat"></select></div>
   <div class="knobs" id="shell"></div></div>
 </dialog>
-<dialog id="tapeMixer"><div class="heading"><h2>Recording mix</h2><button class="close" aria-label="Close">×</button></div><div id="tapeRack"></div><small>The guitar track includes rhythm and lead. Individual levels appear after Mac analysis.</small></dialog>
-</body></html>
+</body>
+</html>
