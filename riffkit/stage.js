@@ -1,3 +1,4 @@
+import {linkedGuide,installGuide,undoGuide,songTag,readPortableSong,readSongTag,restoreSettings} from './stage-portable.js?v=50'
 import {checkTab,isTimed,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=49'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
 import {tones,defaultAmp} from './amp.js?v=28'
@@ -27,6 +28,12 @@ function load(key,v,lo=0,hi=100){
 }
 const save=(key,val)=>{try{localStorage.setItem('riffkit-'+key,String(val))}catch{}}
 const initialUrl=new URL(location.href)
+let guideLink=initialUrl.hash.startsWith('#guide1.')?initialUrl.hash:''
+if(guideLink){
+  // Keep the sealed payload out of bookmarks and subsequent navigation.
+  initialUrl.hash='#songs'
+  try{history.replaceState(history.state,'',initialUrl)}catch{}
+}
 const linkedSong=songs.find(song=>song.id===initialUrl.searchParams.get('song'))
 let incoming={}
 try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||{};sessionStorage.removeItem('riffkit-to-stage')}catch{}
@@ -1077,7 +1084,7 @@ function setupTapes(){
    if(tape){
     cancelMatch();if(job?.id===id)job.cancel()
     try{
-     await tapes('delete',id);invalidate(id);localStorage.removeItem('rk-sync-'+id);localStorage.removeItem('rk-mix-'+id);localStorage.removeItem('stage-tab-'+id);localStorage.removeItem('stage-cue-'+id);row.remove()
+     await tapes('delete',id);invalidate(id);localStorage.removeItem('rk-sync-'+id);localStorage.removeItem('rk-mix-'+id);localStorage.removeItem('stage-tab-'+id);localStorage.removeItem('stage-cue-'+id);localStorage.removeItem('stage-guide-undo-'+id);row.remove()
      if(part.tape?.id===id){band.pause();selectSong(songs.find(s=>!pref[s.id]?.removed)||songs[0],'rhythm');showSongs()}
     }catch{alert('Could not delete this recording.')}
    }else{pref[id]={...pref[id],removed:true};storePrefs()}
@@ -1248,6 +1255,63 @@ function setupTapes(){
  const local='http://127.0.0.1:49176'
  let connectedMac=false
  const jobs=[]
+ let pendingLink=null
+ async function openLinked(entry,chart){
+  if(!dlg.open||!entry.row.isConnected)return
+  installGuide(entry.song,chart)
+  pendingLink=null
+  for(const j of jobs)j.update()
+  warn('','fileError')
+  await play(entry.song,true)
+  if(part.tape?.id===entry.song.id&&!dlg.open)message('Timed tab ready · Press Play',3200)
+ }
+ async function applyLink(hash){
+  const ticket=loading
+  warn('Finding your recording…','fileError')
+  try{
+   const {found,chart}=await linkedGuide(hash,items)
+   if(!dlg.open||ticket!==loading)return
+   if(found.length===1){
+    const entry=jobs.find(j=>j.song===found[0])
+    if(entry)await openLinked(entry,chart)
+   }else{
+    pendingLink={found,chart}
+    for(const j of jobs)j.update()
+    warn('More than one copy matches. Choose a highlighted recording to apply the guide.','fileError')
+   }
+  }catch(e){if(ticket===loading)warn(e.message||'Open the original guide link again.','fileError')}
+ }
+ // A portable song can open directly. Never run separation on an already
+ // isolated guitar file, and never overwrite a song with the same name.
+ async function dropSong(file){
+  const {song,settings}=await readPortableSong(file)
+  restoreSettings(song.id,settings)
+  try{await tapes('put',null,song)}catch(e){
+   for(const k of ['stage-tab-','rk-sync-','rk-mix-','stage-cue-'])localStorage.removeItem(k+song.id)
+   throw e
+  }
+  items.push(song);render(song)
+  if(!song.ready43&&localStorage.getItem('rk-mac'))connectMac()
+  return song
+ }
+ const isFile=e=>e.dataTransfer?.types.includes('Files')
+ window.addEventListener('dragover',e=>{if(isFile(e))e.preventDefault()})
+ window.addEventListener('drop',async e=>{
+  if(!isFile(e))return
+  e.preventDefault()
+  if(Array.from(document.querySelectorAll('dialog[open]')).some(d=>d!==dlg))return
+  showSongs()
+  const files=e.dataTransfer.files
+  if(files.length!==1)return warn('Drop one saved song at a time.','fileError')
+  const ticket=loading
+  warn('Opening song…','fileError')
+  try{
+   const song=await dropSong(files[0])
+   if(ticket!==loading||!dlg.open)return
+   warn('','fileError')
+   if(song.ready43||localStorage.getItem('stage-tab-'+song.id))await play(song,true)
+  }catch(e){warn(e.message,'fileError')}
+ })
  const adding=$('adding')
  $('recordTape').onclick=()=>{adding.hidden=!adding.hidden;$('recordTape').setAttribute('aria-expanded',String(!adding.hidden))}
  dlg.addEventListener('close',()=>{adding.hidden=true;$('recordTape').setAttribute('aria-expanded','false')})
@@ -1326,6 +1390,32 @@ function setupTapes(){
   }
   const box=tools(row,song.id,song.title,song)
   const tabKey='stage-tab-'+song.id
+  const exportSong=action(box,'Save song',async()=>{
+   exportSong.disabled=true
+   try{
+    const filename=song.title.replace(/[\\/:*?"<>|]/g,'-').slice(0,96)+'.flac'
+    let dest
+    if(window.showSaveFilePicker)try{
+     dest=await window.showSaveFilePicker({id:'riffkit-songs',suggestedName:filename,
+      types:[{description:'RiffKit song',accept:{'audio/flac':['.flac']}}]})
+    }catch(e){if(e.name==='AbortError')return;if(e.name!=='SecurityError')throw e}
+    const {saveFlac}=await import('./stage-flac.js?v=50')
+    const output=await saveFlac(song.wav,songTag(song),p=>{exportSong.textContent=p+'%'})
+    if(dest){
+     const writer=await dest.createWritable()
+     try{await writer.write(output);await writer.close()}
+     catch(e){await writer.abort().catch(()=>{});throw e}
+    }else{
+     const a=document.createElement('a')
+     a.download=filename;a.href=URL.createObjectURL(output)
+     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+    }
+    info.textContent=(dest?'Saved':'Download started')+' · FLAC · '+(output.size/1e6).toFixed(1)+' MB'
+    setTimeout(()=>{if(!entry.pending&&job?.id!==song.id)update()},4000)
+   }catch(e){warn('Could not save song. '+e.message,'fileError')}
+   finally{exportSong.disabled=false;exportSong.textContent='Save song'}
+  })
+  exportSong.title='Save the original stereo recording with its guide and settings in one FLAC file'
   action(box,'Start time',()=>{
    const input=prompt('Start at (seconds)',cueFor(song))
    if(input===null)return
@@ -1343,13 +1433,18 @@ function setupTapes(){
      const tab=JSON.parse(await f.text())
      checkTab(tab,song)
      localStorage.setItem(tabKey,JSON.stringify(tab))
+     localStorage.removeItem('stage-guide-undo-'+song.id)
      cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id)
      update();box.hidden=true;box.previousElementSibling.setAttribute('aria-expanded','false')
     }catch(e){alert('Could not attach guide. '+e.message)}
    }
    file.click()
   })
-  const detach=action(box,'Remove guide',()=>{cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id);localStorage.removeItem(tabKey);update()})
+  const detach=action(box,'Remove guide',()=>{cancelMatch();invalidate(song.id);localStorage.removeItem('rk-sync-'+song.id);localStorage.removeItem(tabKey);localStorage.removeItem('stage-guide-undo-'+song.id);update()})
+  const undo=action(box,'Undo guide change',()=>{
+   try{undoGuide(song.id);cancelMatch();invalidate(song.id);update()}
+   catch(e){warn(e.message,'fileError')}
+  })
   const exportGuitar=action(box,'Save guitar WAV',()=>{
    const pcm=song.stems?.guitar
    if(!pcm)return
@@ -1362,7 +1457,19 @@ function setupTapes(){
    a.download=song.title+' - guitar.wav';a.href=URL.createObjectURL(new Blob([header,pcm],{type:'audio/wav'}))
    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
   })
+  const advanced=document.createElement('div')
+  advanced.className='guideTools'
+  advanced.hidden=true
+  const toggleGuide=action(box,'Guide tools ▾',()=>{
+   advanced.hidden=!advanced.hidden
+   toggleGuide.setAttribute('aria-expanded',String(!advanced.hidden))
+   toggleGuide.textContent=advanced.hidden?'Guide tools ▾':'Guide tools ▴'
+  })
+  toggleGuide.setAttribute('aria-expanded','false')
+  advanced.append(attach,detach,undo,exportGuitar)
   const retry=action(box,'Retry analysis',()=>{entry.queue();connectMac()})
+  box.append(box.querySelector('.removeSong'),advanced)
+  exportSong.classList.add('saveSong')
   function update(){
    info.textContent=[tapeClock(song.duration),song.tempo?Math.round(song.tempo)+' BPM':'',song.ready43?(song.drop?'Drop D?':'E standard?'):'',song.guide?.length?'Rhythm guide':'Free Play'].filter(Boolean).join(' · ')
    detach.hidden=!localStorage.getItem(tabKey)
@@ -1374,6 +1481,10 @@ function setupTapes(){
    }
    else if(song.stems)info.textContent=tapeClock(song.duration)+' · Auto estimate'
    if(cueFor(song))info.textContent+=' · Start '+tapeClock(cueFor(song))
+   undo.hidden=!localStorage.getItem('stage-guide-undo-'+song.id)
+   const linked=pendingLink?.found.includes(song)===true
+   row.classList.toggle('current',linked)
+   row.querySelector('.runTape').textContent=linked?'Use guide':'Play'
    exportGuitar.hidden=!song.stems?.guitar
    retry.hidden=!!song.ready43
   }
@@ -1382,7 +1493,10 @@ function setupTapes(){
    entry.pending=true;info.textContent='Waiting for Mac…'
   }}
   jobs.push(entry);update()
-  row.querySelector('.songTitle').onclick=row.querySelector('.runTape').onclick=()=>play(song,true)
+  row.querySelector('.songTitle').onclick=row.querySelector('.runTape').onclick=()=>{
+   if(pendingLink?.found.includes(song))return openLinked(entry,pendingLink.chart).catch(e=>warn(e.message,'fileError'))
+   return play(song,true)
+  }
   if(!song.ready43&&!connectedMac)$('macHelp').hidden=false
   list.prepend(row)
  }
@@ -1395,13 +1509,29 @@ function setupTapes(){
     if(matches.length===1)localStorage.setItem('stage-cue-'+matches[0].id,'30')
     localStorage.setItem('stage-cue-init45','1')
    }
+   for(const song of items){
+    if(!song.restorePortable)continue
+    try{
+     const saved=await readSongTag(song.wav,song.duration)
+     if(saved){
+      restoreSettings(song.id,saved)
+      if(saved.soloGuitar)song.soloGuitar=song.ready43=true
+     }
+     delete song.restorePortable
+     await tapes('put',null,song)
+    }catch{warn('Audio saved. The included settings could not be restored.','fileError')}
+   }
    items.sort((a,b)=>a.created-b.created).forEach(render)
+   if(guideLink){const hash=guideLink;guideLink='';await applyLink(hash)}
    if(initialUrl.searchParams.get('mac')==='1')localStorage.setItem('rk-mac','1')
    if(jobs.some(e=>!e.song.ready43)&&localStorage.getItem('rk-mac'))connectMac()
   }catch{warn('Could not open local recordings.','fileError')}
  }
  list.addEventListener('click',e=>{if(!e.target.closest('.tapeSong'))stop()},true)
- dlg.addEventListener('close',()=>{cancelMatch();stop()})
+ dlg.addEventListener('close',()=>{
+  cancelMatch();stop()
+  if(pendingLink){pendingLink=null;for(const j of jobs)j.update()}
+ })
  window.addEventListener('pageshow',e=>{if(e.persisted&&!job)refresh()})
  refresh()
 }
