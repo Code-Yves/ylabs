@@ -206,7 +206,7 @@ export class Board{
       }
     }
   }
-  tile(s,f,delta,len,muted,bend){
+  tile(s,f,delta,len,muted,bend,slide,vibrato){
     const {g,tab,hit,scale:k}=this,c=C[s]
     const y=tab?this.row(s):this.level(delta),x=tab?hit+this.dx*delta:this.lane(s,y)
     const factor=tab?1:.553+.59*(y/hit)
@@ -249,11 +249,13 @@ export class Board{
       g.globalAlpha=opacity
     }
     this.rect(-half+2,-t+2,2*half-4,2*t-5,radius-2,null,'#ffffff78',1)
-    this.text(f,0,1.4,tab?(muted?24:f>9?27:30):36,'#120e0b')
-    if(muted||bend){
+    const label=slide?slide+f:String(f)
+    const size=slide?Math.min(tab?25:32,(tab?66:110)/label.length):tab?(muted?24:f>9?27:30):36
+    this.text(label,0,1.4,size,'#120e0b')
+    if(muted||bend||vibrato){
       const mx=tab?0:half+16,my=tab?-t-9:0
       this.rect(mx-19,my-11,38,22,5,'#181614',c,1.3)
-      this.text(bend?'B'+bend:'PM',mx,my+.45,15,c)
+      this.text(bend?'B'+bend:vibrato?'~':'PM',mx,my+.45,vibrato?21:15,c)
     }
     g.restore()
   }
@@ -277,7 +279,7 @@ export class Board{
         const e=segment.events[i],delta=e.at-rel
         if(delta<(tab?-1.05:-.255))break
         if(delta>(tab?4.15:3))continue
-        for(const n of e.notes)this.tile(n.s,n.f,delta,e.len,e.muted,e.bend)
+        for(const n of e.notes)this.tile(n.s,n.f,delta,e.len,e.muted,e.bend,e.slide,e.vibrato)
       }
     }
     if(flash){
