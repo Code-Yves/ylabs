@@ -514,7 +514,7 @@ function tapes(action,key,value){
 const panel=byId('review'),canvas=byId('waveView'),info=byId('cutInfo'),save=byId('approve')
 let activeTake,autoWrite;let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
 const stageParams=new URLSearchParams(location.search)
-stageParams.set('v','43')
+stageParams.set('v','46')
 const importing43=stageParams.has('import');stageParams.delete('import')
 const stageURL='./stage.html?'+stageParams.toString()+'#songs'
 byId('returnStage').onclick=()=>location.assign(stageURL)
