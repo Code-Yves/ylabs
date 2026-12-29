@@ -1,4 +1,4 @@
-import {checkTab,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=46'
+import {checkTab,followRecording,mappedGuide,invalidate} from './stage-sync.js?v=48'
 import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
 import {tones,defaultAmp} from './amp.js?v=28'
 import {styles,profiles,beatCount} from './drums.js?v=28'
@@ -134,7 +134,7 @@ function formatLabel(){
   $('speed').title=pct+' · '+bpm+' BPM'
   set('title',labelFor(part))
   if(part.tape){
-    set('subtitle',(part.events.length?(part.chart?'Tab · E standard':('Auto · '+(part.tuning[0]===38?'Drop D':'E standard'))):'Free Play')+((part.chart?.bpm||part.tape.tempo)?' · '+Math.round((part.chart?.bpm||part.tape.tempo)*percent/100)+' BPM':''))
+    set('subtitle',(part.events.length?(part.chart?(part.chart.excerpt===true?'Clip tab · E standard':'Tab · E standard'):('Auto · '+(part.tuning[0]===38?'Drop D':'E standard'))):'Free Play')+((part.chart?.bpm||part.tape.tempo)?' · '+Math.round((part.chart?.bpm||part.tape.tempo)*percent/100)+' BPM':''))
     document.title=part.title+' · RiffKit Stage'
     $('part').title=part.title;$('part').setAttribute('aria-label','Choose song · '+part.title)
     return
@@ -1176,7 +1176,7 @@ function setupTapes(){
   const entry=jobs.find(j=>j.song===song)
   const notify=p=>{
    if(token!==loading)return
-   const msg=(chart?'Matching tab':'Checking guitar notes')+' · '+p+'%'
+   const msg=(chart?.excerpt===true?'Finding passage':chart?'Matching tab':'Checking guitar notes')+' · '+p+'%'
    if(entry&&!entry.pending&&job?.id!==song.id)entry.info.textContent=msg
    warn(msg,'fileError')
   }
@@ -1361,7 +1361,11 @@ function setupTapes(){
    info.textContent=[tapeClock(song.duration),song.tempo?Math.round(song.tempo)+' BPM':'',song.ready43?(song.drop?'Drop D?':'E standard?'):'',song.guide?.length?'Rhythm guide':'Free Play'].filter(Boolean).join(' · ')
    detach.hidden=!localStorage.getItem(tabKey)
    attach.textContent=detach.hidden?'Attach rhythm guide':'Replace guide'
-   if(!detach.hidden)info.textContent=tapeClock(song.duration)+' · E standard · Tab attached'
+   if(!detach.hidden){
+    let clip=false
+    try{clip=JSON.parse(localStorage.getItem(tabKey))?.excerpt===true}catch{}
+    info.textContent=tapeClock(song.duration)+(clip?' · Clip tab attached':' · E standard · Tab attached')
+   }
    else if(song.stems)info.textContent=tapeClock(song.duration)+' · Auto estimate'
    if(cueFor(song))info.textContent+=' · Start '+tapeClock(cueFor(song))
    exportGuitar.hidden=!song.stems?.guitar
