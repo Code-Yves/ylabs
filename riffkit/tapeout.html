@@ -106,7 +106,7 @@ dialog strong{color:white}dialog #closeHelp{margin:20px 0 0 auto;display:flex}
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
 </defs></svg>
 <main><button id="returnStage">Back to Stage songs</button>
-<div id="chooser43" hidden style="padding:28px;background:#242424;border-radius:16px"><h2>Import a song</h2><p>Choose an MP3 or WAV to review and trim.</p><input id="audio43" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" style="font-size:16px"></div><section class="plate" aria-label="Stereo audio recorder">
+<div id="chooser43" hidden style="padding:28px;background:#242424;border-radius:16px"><h2>Import a song</h2><p>Choose an MP3, WAV or FLAC to review and trim.</p><input id="audio43" type="file" accept=".mp3,.wav,.flac,audio/mpeg,audio/wav,audio/flac" style="font-size:16px"></div><section class="plate" aria-label="Stereo audio recorder">
 <i class="screw a"></i><i class="screw b"></i><i class="screw c"></i><i class="screw d"></i>
 <header>
 <div class="brand"><svg viewBox="0 0 52 42" aria-hidden="true"><rect x="1" y="3" width="50" height="36" rx="7" fill="#ff7340"/><path d="M10 39l3-6h26l3 6" fill="#242628"/><rect x="7" y="9" width="38" height="18" rx="9" fill="#232426"/><g fill="none" stroke="#ff7846" stroke-width="4"><circle cx="16.5" cy="18" r="4.5"/><circle cx="35.5" cy="18" r="4.5"/></g></svg><h1>Tapeout</h1><span class="model">RIFFKIT STAGE</span></div>
@@ -512,9 +512,9 @@ function tapes(action,key,value){
  })
 }
 const panel=byId('review'),canvas=byId('waveView'),info=byId('cutInfo'),save=byId('approve')
-let activeTake,autoWrite;let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
+let portable,activeTake,autoWrite;let full,frames,left,right,peaks=[],cutURL,reviewAudio=new Audio(),saving=false
 const stageParams=new URLSearchParams(location.search)
-stageParams.set('v','49')
+stageParams.set('v','50')
 const importing43=stageParams.has('import');stageParams.delete('import')
 const stageURL='./stage.html?'+stageParams.toString()+'#songs'
 byId('returnStage').onclick=()=>location.assign(stageURL)
@@ -545,7 +545,7 @@ function paintCut(){
   const el=byId(key+kind)
   el.max=(frames/RATE).toFixed(3);el.value=(v/RATE).toFixed(3)
  }
- info.textContent=((right-left)/RATE).toFixed(3)+' s selected · Add to Stage to keep this selection.'
+ info.textContent=((right-left)/RATE).toFixed(3)+' s selected · '+(portable?(left===0&&right===frames?'Restore the included RiffKit settings.':'Trimming will remove the saved guide.'):'Add to Stage to keep this selection.')
 }
 async function review(blob,n){
  full=blob;frames=n;peaks=[];left=0;right=n
@@ -607,7 +607,13 @@ save.onclick=async()=>{
  saving=save.disabled=rec.disabled=true
  info.textContent='Saving…'
  try{
-  await tapes('put',null,{...activeTake,title,wav:trimWav(full,left,right),duration:(right-left)/RATE})
+  const original=importing43&&left===0&&right===frames?file43.files[0]:null
+  const attached=original&&portable
+  const source=original&&(/\.flac$/i.test(original.name)||attached)
+   ?new Blob([await original.arrayBuffer()],{type:original.type}):trimWav(full,left,right)
+  const song={...activeTake,title,wav:source,duration:(right-left)/RATE}
+  if(attached)song.restorePortable=true
+  await tapes('put',null,song)
   unsaved=false;location.replace(stageURL)
  }catch{
   saving=save.disabled=rec.disabled=false
@@ -629,6 +635,8 @@ if(importing43){
    const ctx=new OfflineAudioContext(2,1,RATE)
    const audio=await ctx.decodeAudioData(await file.arrayBuffer())
    if(audio.duration>1800||audio.duration<.01)throw Error('Choose a song between 0.01 seconds and 30 minutes.')
+   // Keep Tapeout self-contained. Stage validates the tag on first open.
+   portable=new TextDecoder('latin1').decode(await file.slice(0,192000).arrayBuffer()).includes('RiffKit1.')
    const l=audio.getChannelData(0),r=audio.numberOfChannels===1?l:audio.getChannelData(1)
    const chunks=[]
    for(let i=0;i<audio.length;i+=RATE*5){
@@ -644,7 +652,7 @@ if(importing43){
    }
    const blob=buildWave(chunks,audio.length)
    objectURL=URL.createObjectURL(blob);player.src=objectURL
-   deck.done(file.name.replace(/\.(wav|mp3)$/i,'')+'.wav',audio.length)
+   deck.done(file.name.replace(/\.(wav|mp3|flac)$/i,'')+'.wav',audio.length)
    byId('chooser43').hidden=true
    await review(blob,audio.length)
   }catch(e){say('Could not import this audio. '+e.message,true);file43.disabled=false;file43.value=''}
