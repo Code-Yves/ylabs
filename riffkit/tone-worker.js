@@ -1,4 +1,4 @@
-import {processGuitars} from './reamp.js?v=28'
+import {processGuitars} from './reamp.js?v=53'
 self.onmessage=({data})=>{
   const rows=processGuitars(data,value=>self.postMessage(value))
   self.postMessage(rows,rows.map(row=>row.buffer))

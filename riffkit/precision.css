@@ -1,0 +1,20 @@
+/* Same number entry on the amp, mixer and Stage. Keep the hit area
+   independent of the small number printed under each dial. */
+.rk-cell{position:relative}
+.rk-cell .rk-reading[role=button]{cursor:text;min-width:40px;text-align:center;touch-action:manipulation;border-radius:4px}
+.rk-cell .rk-reading[role=button]:is(:hover,:focus-visible){color:#ffc09e;text-decoration:underline;text-underline-offset:3px}
+.rk-cell:has(.rk-entry) .rk-reading{visibility:hidden}
+.rk-cell input.rk-entry{
+  position:absolute;z-index:6;bottom:-5px;left:50%;transform:translateX(-50%);box-sizing:border-box;
+  appearance:none;width:62px;height:29px;padding:1px;border:1px solid #fe8653;border-radius:7px;
+  background:#141313;color:#fff4ec;font:500 16px/1.2 DM,sans-serif;text-align:center;
+  box-shadow:0 2px 10px #000a;outline:none;user-select:text;-webkit-user-select:text
+}
+.rk-cell.rk-fine .rk-pot{outline:1px solid #ffab7b;outline-offset:1px}
+.rk-cell .rk-reading,.time,#loopTitle,#barNo,#recDb{font-variant-numeric:tabular-nums}
+.rk-hint{font-variant-numeric:tabular-nums}
+#listenSlot .rk-cell,#volSlot .rk-cell{overflow:visible}
+#listenSlot .rk-cell input.rk-entry,#volSlot .rk-cell input.rk-entry{bottom:-3px;width:50px;height:25px}
+@media(prefers-reduced-motion:reduce){
+  .rk-dial *,.driveSwitch,.transportKey,.cover,.cover *{transition:none!important}
+}

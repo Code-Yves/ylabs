@@ -1,5 +1,5 @@
 import {recordBuffers} from './stage-record.js?v=52'
-import {Transport} from './sound.js?v=28'
+import {Transport} from './sound.js?v=53'
 import {estimatedDelay} from './meters.js?v=23'
 
 // Phase is measured on the Web Audio clock. Frame rate never drives
@@ -15,6 +15,7 @@ export class Player{
   get ctx(){return this.sound.ctx}
   async wake(){
     const ctx=await this.sound.wake(this.session)
+    if(this.master)this.sound.masterLevel.gain.value=this.master
     this.delay=estimatedDelay(ctx)
     return ctx
   }
@@ -108,7 +109,7 @@ export class Player{
   node(buffer,at,offset,amount,loop){
     const src=this.ctx.createBufferSource(),level=this.ctx.createGain()
     src.buffer=buffer;src.loop=loop
-    src.connect(level);level.connect(this.sound.out)
+    src.connect(level);level.connect(loop&&this.master?this.sound.studioOut:this.sound.out)
     level.gain.setValueAtTime(0,at)
     level.gain.linearRampToValueAtTime(amount,at+.004)
     src.onended=()=>{src.disconnect();level.disconnect()}

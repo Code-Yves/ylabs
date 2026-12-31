@@ -76,23 +76,41 @@ function withName(d,item,write){
   req.onsuccess=()=>write(availableRiffName(req.result,item.name,item.id))
   return req
 }
-export async function saveTake(take){
+// Compare both the audio revision and separately editable list metadata.
+// Do the check in the same write transaction, even across browser tabs.
+export function versionFor(item){
+  return item?{id:item.id,date:item.date,name:item.name,tuning:item.tuning,manualTuning:!!item.manualTuning}:null
+}
+export function sameVersion(current,expected){
+  const stamp=versionFor(current)
+  return !!stamp&&!!expected&&Object.entries(versionFor(expected)).every(([k,v])=>stamp[k]===v)
+}
+export function projectSource(take){
+  if(!take.song)return packRiff(take)
+  const {raw,analysis,leadSource,...project}=take
+  // Recreate the tone from the stored dry lead, just as in the editor.
+  if(leadSource&&project.leadFX)project.lead=leadSource
+  return project
+}
+export async function saveTake(take,expected=null){
   const timing=riffTiming(take)
-  let chosen
-  await run('readwrite',(a,d)=>withName(d,take,name=>{
-    chosen=name
-    // Save the full source and the edit list once. The arranged buffers
-    // are rebuilt when opened, so edits never duplicate minutes of audio.
-    if(take.song){
-      const {raw,analysis,leadSource,...project}=take
-      // Only one lead channel on disk and in backups. Render its effects
-      // from this source at preview/open time, exactly like the rhythm track.
-      if(leadSource&&project.leadFX)project.lead=leadSource
-      a.put(project)
-    }else a.put(packRiff({...take,name}))
-    const {rate,settings,id,date}=take
-    return d.put({tuning:take.tuning,manualTuning:!!take.manualTuning,timing,name,id,date,song:!!take.song,bars:take.barCut?.bars,len:take.raw.length/rate,style:settings.simpleBeat?'Simple beat':settings.style,bpm:settings.bpm||Math.round(take.analysis.bpm)})
-  }))
+  let chosen,conflict=false
+  await run('readwrite',(a,d)=>{
+    const commit=()=>withName(d,take,name=>{
+      chosen=name
+      a.put(projectSource({...take,name}))
+      const {rate,settings,id,date}=take
+      return d.put({tuning:take.tuning,manualTuning:!!take.manualTuning,timing,name,id,date,song:!!take.song,bars:take.barCut?.bars,len:take.raw.length/rate,style:settings.simpleBeat?'Simple beat':settings.style,bpm:settings.bpm||Math.round(take.analysis.bpm)})
+    })
+    if(!expected)return commit()
+    const check=d.get(take.id)
+    check.onsuccess=()=>{
+      if(sameVersion(check.result,expected))commit()
+      else conflict=true
+    }
+    return check
+  })
+  if(conflict)throw new DOMException('The saved recording changed in another tab.','VersionError')
   saved({id:take.id})
   return chosen
 }

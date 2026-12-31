@@ -70,6 +70,9 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
   const rows=layout(t.song),names=sectionNames(rows),bpm=t.song.bpm
   const old=t.solo,prev=soloResult(t)
   let info,draft,kill,timer,frame,closed=false,begin,end,position=0,playing=false
+  // The two most recent ideas are enough for a level-matched A/B.
+  // Keep the audio in this dialog only. The saved score is never edited.
+  let other=prev?.line.events.length?prev:null
   let seed=Math.floor(Math.random()*4294967296)
   const ready=sound.wake(false).then(()=>true,()=>false)
   dialog('Generate lead','<div id="composer">'+
@@ -79,7 +82,7 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
     '<div id="noteStrip"><canvas id="soloPlot" height="162" width="1080"></canvas><i id="soloCursor" hidden></i>'+
     '<progress id="soloProgress" max="1" value="0"></progress></div>'+
     '<div class="audition"><button class="plain" id="hearSolo" aria-label="Play lead" disabled>'+icon('Play')+'</button>'+
-    '<span id="soloTime"></span><button class="plain" id="withoutSolo" aria-pressed="false" disabled>'+icon('Volume2')+' Lead</button></div></div>'+
+    '<span id="soloTime"></span><button id="compareLead" class="plain" hidden title="Switch between the last two ideas">Previous</button><button class="plain" id="withoutSolo" aria-pressed="false" disabled>'+icon('Volume2')+' Lead</button></div></div>'+
     '<div class="leadFields">'+field('Key','Key',icon)+field('Tuning','Tuning',icon)+'</div>'+
     (t.lead?'<small>Your recorded take stays available in the song.</small>':'')+
     '<div class="leadActions"><button id="trySolo" class="outline">'+icon('RefreshCw')+' Regenerate</button>'+
@@ -112,7 +115,8 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
     }
     $('soloCursor').style.left=(position/(end-begin)*100)+'%'
     const bar=Math.floor(position*bpm/240)+1
-    $('soloTime').textContent='Bar '+bar+' of '+Math.round((end-begin)*bpm/240)+' · '+bpm+' BPM'
+    const label='Bar '+bar+' of '+Math.max(1,Math.round((end-begin)*bpm/240))+' · '+bpm+' BPM'
+    if($('soloTime').textContent!==label)$('soloTime').textContent=label
   }
   function play(){
     if(!draft)return
@@ -141,7 +145,11 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
     })
   }
   function schedule(again=false){
+    if(draft)other=draft
     stop();clearTimeout(timer);kill?.abort();draft=null
+    $('compareLead').hidden=!other
+    $('compareLead').disabled=false
+    $('compareLead').textContent='Previous'
     if(again)seed=(seed+0x9e3779b9)>>>0
     const controller=kill=new AbortController(),signal=controller.signal
     const p=$('soloProgress'),k=+$('genKey').value
@@ -162,14 +170,10 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
         const result=await perform(t,{info,options,signal,progress:x=>{if(!signal.aborted)p.value=x}})
         const awake=await ready
         if(signal.aborted||closed)return
-        info=result.info;draft=result
+        info=result.info
         $('genKey').options[0].text='Auto · '+keyName(info)
         $('genTuning').options[0].text='Auto · '+info.tuning
-        $('soloStatus').textContent=keyName(draft.idea)+' · '+draft.idea.name
-        $('soloBars').textContent=draft.line.events.length+' notes'
-        plot();$('soloPlot').style.opacity=1
-        p.hidden=true
-        $('soloCursor').hidden=$('useSolo').disabled=$('hearSolo').disabled=$('withoutSolo').disabled=false
+        showIdea(result)
         if(awake&&sound.ctx.state==='running')play()
       }catch(e){
         if(signal.aborted||closed)return
@@ -177,11 +181,45 @@ export function generateDialog({t,sound,dialog,close,icon,playBand,restore,keep}
       }
     },70)
   }
+  function showIdea(result){
+    draft=result
+    const idea=result.idea
+    $('genStyle').value=idea.style
+    $('genLevel').value=String(idea.level)
+    $('genPart').value=String(draft.line.scope)
+    $('genKey').value=idea.key>=0?String(idea.tonic+(idea.bright?12:0)):'-1'
+    $('genTuning').value=idea.autoTuning?'':idea.name
+    $('soloStatus').textContent=keyName(idea)+' · '+idea.name
+    $('soloBars').textContent=draft.line.events.length+' notes'
+    plot();$('soloPlot').style.opacity=1
+    $('soloProgress').hidden=true
+    $('soloCursor').hidden=$('useSolo').disabled=$('hearSolo').disabled=$('withoutSolo').disabled=false
+    $('compareLead').hidden=!other
+    renderTime()
+  }
+  $('compareLead').onclick=()=>{
+    if(!other)return
+    clearTimeout(timer);kill?.abort()
+    const current=draft,previous=other,wasPlaying=playing
+    other=current
+    const row=rows[previous.line.scope]
+    const from=row?row.start*240/bpm:0,to=row?(row.start+row.bars)*240/bpm:t.raw.length/t.rate
+    const same=from===begin&&to===end
+    if(!same){stop();position=0}
+    else cancelAnimationFrame(frame)
+    begin=from;end=to
+    showIdea(previous)
+    const b=$('compareLead')
+    b.textContent=b.textContent==='Previous'?'Latest':'Previous'
+    if(!wasPlaying)return
+    if(!same)play()
+    else playBand(draft,begin+position,$('withoutSolo').getAttribute('aria-pressed')==='true',{begin,end})
+  }
   $('withoutSolo').onclick=e=>{
     const b=e.currentTarget,m=b.getAttribute('aria-pressed')!=='true'
     b.setAttribute('aria-pressed',m)
     b.innerHTML=icon(m?'VolumeX':'Volume2')+(m?' Band only':' Lead')
-    if(playing)play()
+    if(playing)playBand(draft,begin+position,m,{begin,end})
   }
   $('hearSolo').onclick=async()=>{
     if(playing)return stop()

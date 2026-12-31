@@ -2,7 +2,7 @@ import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
 import {tones,defaultAmp} from './amp.js?v=28'
 import {styles,profiles,beatCount} from './drums.js?v=28'
 import {roomDefault} from './drum-room.js?v=28'
-import {knob} from './knobs.js?v=25'
+import {knob} from './knobs.js?v=53'
 import {estimatedDelay} from './meters.js?v=23'
 import {outputChoices,route} from './output.js'
 import {clickBar} from './song.js?v=28'
@@ -11,7 +11,8 @@ import {faultline} from './stage-faultline.js?v=33'
 import {region,clamp,mod} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=33'
 import {Board,MotionClock} from './stage-draw.js?v=51'
-import {Player} from './stage-player.js?v=52'
+import {Player} from './stage-player.js?v=53'
+import {followOutput} from './session-output.js?v=53'
 
 // A temporary lead practice session can only come from the same-origin
 // song editor. No song import, network transfer or additional library entry.
@@ -71,6 +72,8 @@ function warn(t,where='audioError'){
 }
 const band=new Player(text=>{message(text);transport()},error=>message(error,6000))
 const sound=band.sound
+if(lesson)band.master=lesson.master
+const trackOutput=followOutput(sound,text=>{warn(text);message(text,6000)},incoming.sink)
 const vol=knob('volSlot','volume','Volume',load('output-level',100),{reset:100})
 vol.oninput=()=>{sound.setOutputLevel(vol.value);save('output-level',vol.value)}
 sound.setOutputLevel(vol.value)
@@ -524,7 +527,11 @@ async function latency(){
 }
 $('output').onchange=async()=>{
   stopCalibration()
-  try{await route(band.ctx,$('output').value);warn('');await latency()}
+  if(connected&&$('monitor').checked){
+    $('monitor').checked=false;monitor()
+    message('Check the new output before turning the live amp back on.',4500)
+  }
+  try{await route(band.ctx,$('output').value);trackOutput(band.ctx.sinkId);warn('');await latency()}
   catch(e){warn(e.message);await updateRoute()}
 }
 function detect(time,c){
@@ -649,7 +656,6 @@ async function connect(id){
     $('monitor').checked=isSolo(candidate.label)&&(candidate.channels===1||channel===1)&&load('auto-monitor',1,0,1)===1
     $('guide').checked=false;levels()
     inputUI();monitor();clearScore(band.position())
-    if(incoming.sink&&ctx.setSinkId&&!ctx.sinkId)try{await route(ctx,incoming.sink)}catch{warn('Previous output unavailable. Using system output.')}
     await Promise.all([updateRoute(),latency()])
     if(!connected)return
     message($('monitor').checked?'Guitar connected · Live amp on':'Guitar connected · Monitoring off',2300)

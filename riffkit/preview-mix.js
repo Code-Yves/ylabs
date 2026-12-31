@@ -1,12 +1,12 @@
 import {cleanChannel} from './amp.js?v=28'
 import {align,timeMap,timedAnalysis} from './timing.js?v=23'
 import {canDouble,compose,partner} from './song.js?v=28'
-import {processGuitars,leadInput} from './reamp.js?v=28'
+import {processGuitars,leadInput} from './reamp.js?v=53'
 import {rhythmTrack} from './rhythm-track.js?v=28'
 import {strength,finishBass,linkBass} from './finish.js?v=28'
 import {bassEvents,bassTrack} from './bass.js?v=28'
 import {studioBalance,mixGains,headroom} from './master.js?v=28'
-import {ceiling} from './sound.js?v=28'
+import {ceiling} from './sound.js?v=53'
 
 // Share timing, alternate takes and doubling with the editor. All offsets
 // refer to the selected clip, never to the full take behind a saved cut.

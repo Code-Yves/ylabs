@@ -1,0 +1,175 @@
+/* The studio rack sits on a shared centre line with the header. */
+#recLevel .meter{position:relative;border-radius:3px;overflow:hidden;background:#070707}
+#recLevel .meter::after{
+  content:"";position:absolute;top:0;bottom:0;width:2px;background:#fee1ac;
+  left:clamp(0px,calc(var(--peak,0%) - 2px),calc(100% - 2px));box-shadow:0 0 3px #ffb36a
+}
+#recLevel.hot :is(#levelNote,#recDb){color:#ff9174}
+#recLevel.hot .meter::after{background:#ff6345}
+#recLevel #recordPeak{transition:none;background:linear-gradient(90deg,#58af87,#88dbac 71%,#feb868 83%,#ff5334 97%)}
+#beatStrip #recLevel{min-height:18px;line-height:1.2}
+#recLevel .time{font-size:.8rem}
+#beatStrip #levelNote{max-width:59%}
+#seek #head{left:0;will-change:transform}
+#seek,#scrub{cursor:crosshair}
+#player #save{position:relative}
+#save[data-dirty]::after{content:"";position:absolute;width:8px;height:8px;right:-2px;top:-2px;border-radius:50%;background:#ffe2a2;box-shadow:0 0 0 2px #191817,0 0 7px 1px #ff90408c}
+#player #save:not([data-dirty]):enabled{background:#30251f;color:#ffb180;border-color:#835133}
+#player #save:enabled:hover{background:#ff8251;color:#15100e}
+#save:disabled{cursor:wait}
+#recoveryCopy{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:14px}
+#downloadIssue{color:#ffb08a;overflow-wrap:anywhere}
+#navigation :is(#library,#songs,#openStage){border-radius:8px;min-height:36px}
+#navigation :is(#library,#songs,#openStage):hover,.deckBar .actions button.plain:hover{color:#ffae82}
+#navigation #output[aria-expanded=true],.deckBar #loop[aria-pressed=true]{color:#ff9864}
+#player #trackName:focus{background:#101010;box-shadow:inset 0 -2px #fb884d}
+#player #leadPanel :is(#leadSaved,#leadDeck),#player .deckHead{min-width:0}
+#player #leadDeck #leadText small{overflow-wrap:anywhere;white-space:normal}
+#player #leadPanel #leadSaved:has(#leadAmp){column-gap:12px}
+#leadSaved #leadMute,#leadSaved #leadRemove{min-height:36px;width:36px}
+#leadSaved #leadRemove:hover{color:#ff906b}
+#player .deckBar :is(#restart,#loop){border-radius:7px}
+#player .deckBar #loop[aria-pressed=true]{background:#ff8a5216}
+#player .deckBar #clock{font-size:.84rem;letter-spacing:.01em}
+#player .deckBar #clock,#soloTime{white-space:nowrap}
+#modal :is(.savedList,.scroll,#content),#preferences{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#55514f #171717}
+@media(min-width:1050px){
+  body .wrap{width:min(calc(100% - 80px),clamp(1100px,86vw,1350px))}
+  body main.wrap{padding-top:clamp(12px,1.8vh,22px)}
+  #player{padding:clamp(18px,2.25vh,26px) clamp(20px,2.2vw,34px)}
+  #player .trackDetails{margin:3px 0 12px;min-height:23px}
+  #player .deckBar{margin:10px 0 0}
+  #player .playPanel,#player #songDrums{margin-top:12px;padding-top:12px;gap:12px}
+  #player .editorPots{margin-top:13px}
+  #player[data-editor=song] .playPanel{gap:10px}
+  #player[data-editor=song] .editorHeader{display:contents}
+  #player[data-editor=song] .playPanel{grid-template-columns:minmax(370px,1fr) max-content max-content}
+  #player[data-editor=song] .mixTone{grid-column:1;grid-row:1;max-width:432px}
+  #player[data-editor=song] .mixTone .ampSelect .select{flex-basis:168px;min-width:132px}
+  #player[data-editor=song] #doubleTrack{grid-column:2;grid-row:1}
+  #player[data-editor=song] .editorSwitches{grid-column:3;grid-row:1}
+  #player[data-editor=song] #doubleOptions{grid-column:1;grid-row:2}
+  #player[data-editor=song] #studioInfo{grid-row:2;grid-column:2/-1;width:auto;max-width:none}
+  #player[data-editor=song] .playPanel:has(#doubleOptions[hidden]) #studioInfo{
+    position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap
+  }
+  #player[data-editor=song] .playPanel :is(#doubleTrack,.editorSwitches button,#mixDistortion){padding-inline:12px;height:40px;min-height:40px;font-size:.88rem;gap:8px}
+  #player #leadPanel #leadDeck:not(.recording){padding:10px 15px;gap:9px 12px}
+  #player #leadPanel #leadDeck:has(#leadSaved:not([hidden])) #leadSaved{
+    padding-left:clamp(18px,2vw,32px);border-left:1px solid #393635;flex-wrap:nowrap;gap:12px
+  }
+  #player #leadDeck #leadText{flex:1;min-width:0}
+  #player #leadDeck #leadActions button,#player #leadDeck #leadChoice select{font-size:.865rem;min-height:38px;height:38px;padding-block:6px}
+  #player #leadDeck #leadActions button{padding-inline:12px}
+  #player #songDrums{grid-template-columns:minmax(210px,4fr) 1.5fr 1.5fr;gap:0}
+  #player #songDrums .soundRow .select{max-width:240px}
+  #player #songDrums .soundRow{justify-content:start;grid-template-columns:auto minmax(0,240px)}
+  #player #songDrums #drumGain{border-left:1px solid #3b3939}
+  #player[data-editor=song] .seek{height:clamp(82px,10vh,116px)}
+  #songMap{margin-top:18px}
+  #songMap .mapHead{margin-bottom:11px}
+  #ampPanel #homeKnobs,#backing #rhythmKnobs{padding-inline:clamp(3px,.65vw,12px)}
+  #groove .stylesLabel{margin:16px 0 10px}
+  #groove .covers{gap:clamp(10px,1.1vw,18px)}
+  #groove .cover{height:clamp(102px,13.8vh,168px);min-height:0;aspect-ratio:auto}
+}
+@media(min-width:1050px) and (max-height:900px){
+  body #home{min-height:clamp(122px,17vh,152px)}
+  body #home .intro{padding-block:14px}
+  #home #studioTitle{font-size:clamp(42px,6vh,54px)}
+  #home #description:empty{margin:0;height:10px;min-height:0}
+  #home #mainActions button{height:42px;min-height:42px}
+  #ampPanel,#backing,#indicators{margin-top:10px}
+  #ampPanel,#backing{padding-block:11px;row-gap:8px}
+  #ampPanel #homeKnobs,#backing #rhythmKnobs,#backing #rhythmKnobs .potSlot,#player .editorPots :is(#mixKnobs,.potSlot),#songDrums .potSlot{--dial:clamp(61px,7.9vh,70px)}
+  #indicators{padding-block:8px}
+  #indicators #guitarTuner{height:80px}
+  #groove .stylesLabel{margin:12px 0 9px}
+}
+@media(max-width:760px){
+  #player #leadPanel #leadDeck #leadSaved{gap:6px;justify-content:space-around}
+  #recLevel .time{min-width:48px}
+  #recLevel{gap:6px}
+  #player .deckBar #clock{font-size:.76rem}
+  #leadSaved .leadVoice{max-width:min(180px,50vw)}
+}
+#composer .audition #compareLead{margin-left:auto;padding:4px 10px;background:#2b2927;border-radius:7px;color:#ffbc95}
+#composer #compareLead:not([hidden])+#withoutSolo{margin-left:0}
+#composer #compareLead:not([hidden]):hover{background:#423329}
+@media(max-width:510px){
+  #composer .audition{display:grid;grid-template-columns:38px 1fr auto;gap:4px}
+  #composer .audition #compareLead:not([hidden]){grid-row:2;grid-column:1/-1;width:100%}
+  #composer .audition #soloTime{font-size:.76rem}
+}
+#channelStrip{display:contents}
+@media(min-width:1150px){
+  #player[data-editor=song] #channelStrip{
+    --pot:clamp(60px,5vw,74px);
+    display:grid;align-items:center;grid-template-columns:minmax(0,7fr) minmax(325px,4fr);
+    gap:12px;padding:11px 0 0;margin-top:12px;border-top:1px solid #393837
+  }
+  #player[data-editor=song] #channelStrip :is(.potSlot,#mixKnobs){--dial:var(--pot)}
+  #player[data-editor=song] #channelStrip .editorPots{margin:0;gap:9px}
+  #player[data-editor=song] #channelStrip :is(#songDrums,.editorPots) .rk-key,
+  #player[data-editor=song] #channelStrip :is(#muteG,#muteD){font-size:.84rem}
+  #player[data-editor=song] #channelStrip #enhanceSlot .rk-key{font-size:.785rem}
+  #player[data-editor=song] #channelStrip #songDrums{
+    grid-template-columns:1fr 1fr minmax(156px,1.9fr);align-items:center;
+    margin:0;padding:0 0 0 7px;border:0;border-left:1px solid #3b3939
+  }
+  #player[data-editor=song] #channelStrip #songDrums #drumGain{border-left:0}
+  #player[data-editor=song] #channelStrip #songDrums .soundRow{grid-row:1;grid-column:3;grid-template-columns:minmax(0,1fr);padding:0 0 0 9px;gap:7px}
+  #player[data-editor=song] #channelStrip #songDrums label{font-size:.855rem;gap:6px}
+  #player[data-editor=song] #channelStrip #songDrums select{height:40px;font-size:.84rem;padding-left:10px;padding-right:22px}
+  #player[data-editor=song] #channelStrip #songDrums .select .icon{right:7px;width:14px}
+  #player[data-editor=song] #channelStrip:has(#enhanceSlot[hidden]):has(#bassControl[hidden]) .editorPots{grid-template-columns:4fr 1.5fr}
+  #player[data-editor=song] #channelStrip:has(:is(#enhanceSlot,#bassControl)[hidden]){grid-template-columns:minmax(0,6fr) minmax(325px,4fr)}
+  #player[data-editor=song] #channelStrip:has(:is(#enhanceSlot,#bassControl)[hidden]) .editorPots{grid-template-columns:4fr 2fr}
+  #player[data-editor=song] #channelStrip #mixKnobs .rk-key span{display:none}
+  #songMap .mapHead h2{font-size:1.28rem}
+  #player[data-editor=song] .trackDetails{margin-bottom:5px}
+  #player[data-editor=song] #seekHome .seek{margin-top:10px}
+  #player[data-editor=song] #leadPanel #leadDeck:not(.recording){padding-block:10px}
+  #player[data-editor=riff] .editorPots{margin-top:12px}
+  #player[data-editor=riff] #trimHost{margin-top:8px}
+  #player[data-editor=riff] #clipWave{height:clamp(84px,10.7vh,112px)}
+  body[data-mode=player] #groove #mixRhythm{margin-top:14px;padding-block:11px}
+}
+@media(min-width:1050px) and (max-height:820px){
+  body #player{padding-block:14px}
+  #player[data-editor=song] #channelStrip{--pot:60px}
+  #player[data-editor=song] .trackDetails{margin-bottom:0}
+  #player .trackDetails{margin-block:0 6px}
+  #player #seekHome .seek{margin-top:6px;height:75px}
+  #player .playPanel{padding-top:8px;margin-top:8px}
+  #player .deckBar{margin-top:7px}
+  #player[data-editor=song] #leadPanel #leadDeck:not(.recording){padding-block:7px}
+  #player[data-editor=song] #leadPanel :is(#leadSlot,#leadRoomSlot){--dial:54px}
+  #player[data-editor=song] #channelStrip{margin-top:9px;padding-top:6px}
+  body #groove .cover{height:clamp(90px,12.5vh,105px)}
+  body #groove .stylesLabel{margin-block:8px}
+  #player[data-editor=riff] #clipWave{height:76px}
+  #player[data-editor=riff] #trimHost{margin-block:4px}
+  #player[data-editor=riff] .editorPots{margin-top:7px}
+  #player[data-editor=song] #channelStrip .levelsRow .potSlot,#player #mixKnobs,#mixRhythm .potSlot{--dial:60px}
+  #songMap{margin-top:10px}
+  #songMap .mapHead{margin-bottom:6px}
+}
+@media(min-width:1050px) and (max-height:760px){
+  body main.wrap{padding-block:8px 10px}
+  body #home{min-height:114px}
+  body #home .intro{padding-block:10px}
+  #ampPanel,#backing,#indicators{margin-top:8px}
+  #ampPanel,#backing{padding-block:8px}
+}
+@media(min-width:1200px){
+  #player #leadPanel #leadDeck:has(#leadChoice:not([hidden])):has(#leadLesson:not([hidden])):not(.recording){
+    grid-template-columns:max-content max-content minmax(0,1fr) max-content
+  }
+  #player #leadPanel #leadDeck:has(#leadChoice:not([hidden])):has(#leadLesson:not([hidden])):not(.recording) #leadSaved{grid-column:4}
+  #player #leadPanel #leadDeck:has(#leadChoice:not([hidden])):has(#leadLesson:not([hidden])):not(.recording) #leadText{
+    display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+    grid-column:3;grid-row:1/3;padding-left:10px;min-width:0
+  }
+  #player #leadPanel #leadDeck #leadText :is(strong,small){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}

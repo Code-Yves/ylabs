@@ -12,7 +12,8 @@ export function verticalDial(input,defaultValue,snap=0){
     input.value=snap?Math.round(value/snap)*snap:+value.toFixed(5)
     if(before!==input.value)input.dispatchEvent(new Event('input',{bubbles:true}))
   }
-  if(precise&&read){
+  const editable=read&&!read.hidden
+  if(editable){
     // Edit the number in place. Keep an uncommitted value out of the
     // real-time graph, and run one offline render when the edit commits.
     read.setAttribute('role','button');read.tabIndex=0
@@ -21,21 +22,23 @@ export function verticalDial(input,defaultValue,snap=0){
     const edit=()=>{
       if(input.disabled||drag||cell.querySelector('.rk-entry'))return
       const field=document.createElement('input')
-      Object.assign(field,{className:'rk-entry',type:'text',inputMode:'decimal',value:input.value,maxLength:7})
-      field.setAttribute('aria-label',input.getAttribute('aria-label')+' percent')
+      Object.assign(field,{className:'rk-entry',type:'text',inputMode:+input.min<0?'text':precise?'decimal':'numeric',value:input.value,maxLength:7})
+      field.setAttribute('aria-label',input.getAttribute('aria-label')+' value')
       let cancel=false
       field.enterKeyHint='done'
       field.onkeydown=e=>{
         e.stopPropagation()
         if(e.key==='Escape'||e.key==='Enter'){
-          e.preventDefault();cancel=e.key==='Escape';field.blur()
+          e.preventDefault();cancel=e.key==='Escape';field.returnFocus=true;field.blur()
         }
       }
       field.onblur=()=>{
         const before=input.value,text=field.value.trim().replace(',','.')
         field.remove()
-        if(cancel||input.disabled||!/^([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(text))return
-        set(+text)
+        if(field.returnFocus)read.focus({preventScroll:true})
+        if(cancel||input.disabled||!/^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)$/.test(text))return
+        const value=+text
+        set(Math.max(+input.min,Math.min(+input.max,value)))
         if(before!==input.value)change()
       }
       cell.append(field);field.focus();field.select()
@@ -45,7 +48,16 @@ export function verticalDial(input,defaultValue,snap=0){
       if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();edit()}
     })
   }
-  if(snap||precise)input.addEventListener('keydown',e=>{
+  input.addEventListener?.('keydown',e=>{
+    if(e.key==='Escape'&&drag){
+      e.preventDefault();e.stopPropagation()
+      const {id,initial}=drag
+      set(initial)
+      end({type:'cancel',pointerId:id})
+      if(dial.hasPointerCapture?.(id))dial.releasePointerCapture(id)
+      return
+    }
+    if(!snap&&!precise)return
     const up=e.key==='ArrowUp'||e.key==='ArrowRight'
     if(!up&&e.key!=='ArrowDown'&&e.key!=='ArrowLeft')return
     e.preventDefault()
@@ -53,7 +65,7 @@ export function verticalDial(input,defaultValue,snap=0){
     set(snap?snap*(up?Math.floor(n)+1:Math.ceil(n)-1):n+(up?1:-1)*(e.shiftKey?.1:1))
     if(before!==input.value)change()
   })
-  dial.title='Drag up or down. Hold for fine control. Double-tap to reset.'
+  dial.title='Drag vertically · Shift for fine control · Double-click to reset · Esc to cancel'
   input.setAttribute?.('aria-description',precise?'Drag vertically. Hold for fine control, or tap the value to type. Shift and arrows change by a tenth.':'Drag vertically. Hold for fine control. Double-tap to reset.')
   function show(){
     if(!hint)return
@@ -145,7 +157,10 @@ export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',r
     field.setAttribute('aria-label',title+' in BPM')
     line.append(field,' BPM');host.append(line)
     field.onfocus=()=>field.select()
-    field.onkeydown=e=>{if(e.key==='Enter')field.blur()}
+    field.onkeydown=e=>{
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();field.value=input.value;field.blur()}
+      else if(e.key==='Enter')field.blur()
+    }
     field.onchange=()=>{
       if(field.value!=='')input.value=field.value
       field.value=input.value

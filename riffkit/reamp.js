@@ -1,3 +1,4 @@
+import {Filter} from './filters.js'
 import {Reverb} from './effects.js?v=25'
 import {ampDefault} from './compression.js'
 import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=28'
@@ -44,6 +45,23 @@ export function processGuitars(settings,progress){
   const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null)
   return crossfeed(left,right,settings)
 }
+// Narrow only the low side information of a mastered guitar pair.
+// Filtering in both directions keeps the pick and the bass in time.
+// The mid channel (including a mono fold-down) is unchanged below the knee.
+export function focusPair(left,right,rate,amount){
+  if(!amount)return
+  const side=new Float32Array(left.length)
+  const forward=new Filter(rate,'lp',112),reverse=new Filter(rate,'lp',112)
+  for(let i=0;i<side.length;i++)side[i]=forward.tick(.5*(left[i]-right[i]))
+  for(let i=side.length-1;i>=0;i--){
+    const change=.69*amount*reverse.tick(side[i])
+    const l=left[i]-change,r=right[i]+change
+    // One gain for both channels keeps loud accents from shifting sideways.
+    const peak=Math.max(Math.abs(l),Math.abs(r))
+    const gain=peak>.9?(.9+.07*Math.tanh((peak-.9)/.07))/peak:1
+    left[i]=l*gain;right[i]=r*gain
+  }
+}
 function crossfeed(left,right,settings){
   const {studioMix,rate,soloSpans=[]}=settings
   const alternate=soloSpans.length?studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)):null
@@ -76,8 +94,9 @@ function crossfeed(left,right,settings){
       const a=left[i],b=right[i]
       const l=base?base[0][i]:a,r=base?(base[1]||base[0])[i]:a
       left[i]=l*(1-amount)+(.978*a+.022*b)*amount
-      right[i]=Math.max(-.97,Math.min(.97,(r*(1-amount)+(.032*a+.968*b)*amount)*norm))
+      right[i]=(r*(1-amount)+(.032*a+.968*b)*amount)*norm
     }
+    focusPair(left,right,rate,amount)
     return [left,right]
   }
   for(let i=0;i<left.length;i++){
@@ -111,7 +130,7 @@ function background(input,progress){
       try{resolve(processGuitars(input))}catch(error){reject(error)}
     }
     try{
-      worker=new Worker(new URL('tone-worker.js?v=28',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('tone-worker.js?v=53',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(typeof data==='number'){progress?.(data);return}
         worker.terminate();resolve(data)

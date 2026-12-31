@@ -29,7 +29,30 @@ export function ceiling(n){
   const a=Math.abs(n)
   return a<=.72?n:Math.sign(n)*(.72+.16*Math.tanh((a-.72)*6.25))
 }
-export function wav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lead=null,A=0){
+// The same encoder is used for a small synchronous recovery WAV and
+// cancellable full-length exports. Yield between chunks, never samples.
+export function wav(...args){
+  const stream=encodeWav(...args)
+  for(;;){
+    const part=stream.next()
+    if(part.done)return part.value
+  }
+}
+export async function exportWav(args,active,report){
+  const stream=encodeWav(...args)
+  let then=performance.now()
+  for(;;){
+    if(!active())return null
+    const part=stream.next()
+    if(part.done)return part.value
+    if(performance.now()-then<9)continue
+    report(part.value)
+    if(globalThis.scheduler?.yield)await scheduler.yield()
+    else await new Promise(resolve=>setTimeout(resolve,0))
+    then=performance.now()
+  }
+}
+function* encodeWav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lead=null,A=0){
   const level=type==='mix'?1-(1-headroom)*Number(studioMix):1
   const pair=Array.isArray(guitar)
   const first=pair?guitar[0]:guitar
@@ -40,11 +63,15 @@ export function wav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lea
   function i16(n){v.setUint16(offset,n,true);offset+=2}
   function i32(n){v.setUint32(offset,n,true);offset+=4}
   str('RIFF');i32(bytes+36);str('WAVEfmt ');i32(16);i16(1);i16(channels);i32(rate);i32(rate*channels*3);i16(channels*3);i16(24);str('data');i32(bytes)
-  for(let i=0;i<size;i++)for(let c=0;c<channels;c++){
-    const g=pair?guitar[c][i]:first[i]
-    const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+(lead?.[i]||0)*A):type==='lead'?(lead?.[i]||0):type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):type==='guitar'&&Math.abs(g)>.95?Math.sign(g)*(.95+.05*Math.tanh((Math.abs(g)-.95)*20)):g
-    const z=Math.round(clamp(n,-1,1)*8388607)
-    out[offset++]=z&255;out[offset++]=(z>>8)&255;out[offset++]=(z>>16)&255
+  for(let base=0;base<size;base+=32768){
+    const end=Math.min(base+32768,size)
+    for(let i=base;i<end;i++)for(let c=0;c<channels;c++){
+      const g=pair?guitar[c][i]:first[i]
+      const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+(lead?.[i]||0)*A):type==='lead'?(lead?.[i]||0):type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):type==='guitar'&&Math.abs(g)>.95?Math.sign(g)*(.95+.05*Math.tanh((Math.abs(g)-.95)*20)):g
+      const z=Math.round(clamp(n,-1,1)*8388607)
+      out[offset++]=z&255;out[offset++]=(z>>8)&255;out[offset++]=(z>>16)&255
+    }
+    yield end/size
   }
   return new Blob([buf],{type:'audio/wav'})
 }
@@ -89,6 +116,7 @@ export class Transport {
       studio.connect(this.masterLevel);this.masterLevel.connect(this.outputLevel)
     }
     if(this.ctx.state!=='running')await this.ctx.resume()
+    if(this.prepareOutput)await this.prepareOutput(this.ctx)
     return this.ctx
   }
   buffer(rows,rate){
@@ -101,22 +129,75 @@ export class Transport {
   }
   play(g,d,loop,offset=0,bass=null,studioMix=false,lead=null,startAt=null,previewGain=null){
     this.pause()
-    const ctx=this.ctx,at=startAt??ctx.currentTime+.022
-    if(studioMix)this.masterLevel.gain.value=(1-(1-headroom)*Number(studioMix))/headroom
-    this.nodes=[]
+    const at=startAt??this.ctx.currentTime+.022
     this.playing=true;this.loop=loop;this.pos=offset;this.start=at-offset;this.len=d.duration
-    for(const [index,buf] of [g,d,bass,lead].entries()){
+    this.sync([g,d,bass,lead],studioMix,at,offset,previewGain,false)
+  }
+  setLoop(on){
+    if(this.playing&&this.loop&&!on&&this.ctx.currentTime-this.start>=this.len){
+      this.start=this.ctx.currentTime-this.time()
+    }
+    this.loop=on
+    for(const n of this.nodes||[])n.source.loop=on
+  }
+  // Keep a running musical clock across mix changes. Only swap the
+  // changed buffers and crossfade them at the same song sample.
+  remix(g,d,bass,studioMix,lead,previewGain=null,region=null){
+    if(!this.playing)return
+    const now=this.ctx.currentTime,at=Math.max(now+.012,this.start)
+    const offset=at-this.start
+    if(!this.loop&&offset>=this.len-.012)return
+    if(Math.abs(d.duration-this.len)>.0001){
+      this.play(g,d,this.loop,offset%d.duration,bass,studioMix,lead,at,previewGain)
+      return
+    }
+    const pos=region?region.begin+(offset-region.begin)%(region.end-region.begin):offset%this.len
+    this.sync([g,d,bass,lead],studioMix,at,pos,previewGain,true)
+  }
+  sync(buffers,studioMix,at,offset,previewGain,swap){
+    const ctx=this.ctx,destination=studioMix?this.studioOut:this.out
+    if(studioMix){
+      const v=(1-(1-headroom)*Number(studioMix))/headroom
+      const level=this.masterLevel.gain
+      level.cancelScheduledValues(ctx.currentTime)
+      if(swap)level.setTargetAtTime(v,at,.008)
+      else level.value=v
+    }
+    const old=this.nodes||[]
+    this.nodes=[]
+    for(const [index,buf] of buffers.entries()){
+      const prior=old.find(n=>n.index===index)
+      if(prior&&prior.buf===buf&&prior.destination===destination){
+        this.nodes.push(prior)
+        continue
+      }
+      if(prior)this.release(prior,at,.012)
       if(!buf)continue
-      const source=ctx.createBufferSource(),level=ctx.createGain(),gain=!g?(previewGain??1):this.gains[index]
-      source.buffer=buf;source.loop=loop;source.connect(level);level.connect(studioMix?this.studioOut:this.out)
-      level.gain.setValueAtTime(0,at);level.gain.linearRampToValueAtTime(gain,at+.004)
-      const current={source,level,index,preview:previewGain!=null}
+      const source=ctx.createBufferSource(),level=ctx.createGain(),gate=ctx.createGain()
+      source.buffer=buf;source.loop=this.loop
+      source.connect(level);level.connect(gate);gate.connect(destination)
+      level.gain.value=buffers[0]?this.gains[index]:(previewGain??1)
+      gate.gain.setValueAtTime(0,at)
+      gate.gain.linearRampToValueAtTime(1,at+(swap?.012:.002))
+      const current={source,level,gate,index,buf,destination,preview:previewGain!=null,at,rise:swap?.012:.002}
       this.nodes.push(current)
       if(index===1)source.onended=()=>{
         if(this.playing&&this.nodes.includes(current)&&!this.loop){this.pause();this.pos=0;this.ended()}
       }
-      source.start(at,Math.min(offset,buf.duration-.001))
+      source.start(at,Math.max(0,Math.min(offset,buf.duration-1/(buf.sampleRate||44100))))
     }
+  }
+  release({source,gate,at,rise},when,duration){
+    source.onended=null
+    const g=gate.gain
+    // A rapid stop during the start ramp must never jump up to unity.
+    if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(when)
+    else{
+      g.cancelScheduledValues(when)
+      g.linearRampToValueAtTime(clamp((when-at)/rise,0,1),when)
+    }
+    g.linearRampToValueAtTime(0,when+duration)
+    try{source.stop(when+duration+.001)}catch{}
   }
   time(){
     if(!this.playing)return this.pos
@@ -131,12 +212,7 @@ export class Transport {
   }
   pause(){
     this.pos=this.time();this.playing=false
-    for(const {source,level} of this.nodes||[]){
-      const now=this.ctx.currentTime
-      source.onended=null;level.gain.cancelScheduledValues(now)
-      level.gain.setTargetAtTime(0,now,.002)
-      try{source.stop(now+.015)}catch{}
-    }
+    for(const n of this.nodes||[])this.release(n,this.ctx.currentTime,.005)
     this.nodes=[]
   }
 }

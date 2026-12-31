@@ -1,5 +1,5 @@
 import {folderQueue} from './folder.js?v=27'
-import * as store from './library.js?v=51'
+import * as store from './library.js?v=53'
 import {makeBackup,inspectBackup,restoreBackup} from './backup.js?v=27'
 import {collectBackups,loadFolder} from './folder-restore.js?v=51'
 const $=id=>document.getElementById(id)

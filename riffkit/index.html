@@ -16,13 +16,15 @@
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="console.css?v=22">
 <link rel="stylesheet" href="amp-panel.css?v=24">
-<script type="module" src="./app.js?v=52"></script>
+<script type="module" src="./app.js?v=53"></script>
 <link rel="stylesheet" href="editors.css?v=22">
 <link rel="stylesheet" href="local-backup.css?v=51">
 <link rel="stylesheet" href="studio23.css?v=23">
 <link rel="stylesheet" href="studio24.css?v=25">
 <link rel="stylesheet" href="studio26.css?v=27">
 <link rel="stylesheet" href="lead.css?v=52">
+<link rel="stylesheet" href="precision.css?v=53">
+<link rel="stylesheet" href="desk.css?v=53">
 <style>
 #openStage{display:none}
 @media(min-width:780px){
@@ -37,7 +39,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
   <button class="plain" id="homeBtn" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H4m7-7-7 7 7 7"/></svg>Home</button>
   <div class="brand" aria-label="RiffKit"><svg viewBox="0 0 46 42" aria-hidden="true"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span></div></div>
   <nav id="navigation">
-    <a id="openStage" href="stage.html?v=52" title="Open RiffKit Stage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</a>
+    <a id="openStage" href="stage.html?v=53" title="Open RiffKit Stage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</a>
     <button id="library" class="plain" aria-label="Riffs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Riffs</span></button>
     <button class="plain" id="songs" aria-label="Songs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Songs</span></button>
     <div class="routeNav"><button type="button" class="plain" id="songOutput" aria-label="Audio output" aria-expanded="false" aria-controls="outputMenu" title="Audio output"><i data-icon="Volume2"></i><span>Output</span><i data-icon="ChevronDown"></i></button>
@@ -140,7 +142,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
       <label class="trackTitle"><input id="trackName" type="text" aria-label="Riff name" maxlength="70" autocomplete="off" enterkeyhint="done" spellcheck="false"><i data-icon="Pencil"></i></label>
       <div class="actions mini">
         <button type="button" id="recordNew" class="outline" aria-label="Record new riff" hidden><span class="dot" aria-hidden="true"></span><span>New Riff</span></button>
-        <button id="save" class="plain clipAction" title="Save" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button>
+        <button id="save" aria-keyshortcuts="Meta+S Control+S" class="plain clipAction" title="Save" aria-label="Save"><i data-icon="Save"></i><span>Save</span></button>
         <button id="deleteRiff" class="plain" aria-label="Delete riff" title="Delete riff" hidden><i data-icon="Trash2"></i></button>
         <button id="export" class="outline" aria-label="Export" title="Export"><i data-icon="Download"></i></button>
       </div>
@@ -220,6 +222,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
       </div>
       </div>
     </div>
+    <div id="channelStrip">
     <div class="editorPots">
       <div class="ampPots" id="mixKnobs"></div>
       <div class="levelsRow">
@@ -230,8 +233,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
         <div id="enhanceSlot" class="potSlot" hidden></div>
       </div>
     </div>
-    <div id="songDrums" hidden>
-
+    <div id="songDrums" hidden></div>
     </div>
     <div id="drumStatus" class="caption" role="status" hidden>Updating drums…</div>
 
