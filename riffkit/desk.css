@@ -173,3 +173,57 @@
   }
   #player #leadPanel #leadDeck #leadText :is(strong,small){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+
+#home #mainActions{align-items:center}
+#mainActions #listenSlot{--dial:56px;flex:none;width:auto;margin-left:6px;padding-left:14px;border-left:1px solid #ffffff29}
+#mainActions #listenSlot .rk-cell{display:grid;grid-template-columns:var(--dial) max-content;grid-template-rows:1fr 1fr;column-gap:8px;justify-items:start;width:auto}
+#mainActions #listenSlot .rk-dial{grid-area:1/1/3/2;align-self:center}
+#mainActions #listenSlot .rk-key{display:block;grid-area:1/2;align-self:end;font-size:.9rem;line-height:1.3;color:var(--paper);font-weight:600}
+#mainActions #listenSlot .rk-reading{grid-area:2/2;margin:0;align-self:start;font-size:.83rem;line-height:1.5;color:#d9d3cf;text-align:left}
+#mainActions #listenSlot .rk-entry{right:0;left:auto;bottom:0;transform:none}
+#mainActions #listenSlot :is(.rk-pot,.rk-pointer){inset:14%}
+#mainActions #listenSlot .rk-pointer:after{height:30%}
+#mainActions #listenSlot .rk-sweep{inset:6%}
+#home #description:empty+#mainActions{margin-top:10px}
+@media(max-width:980px){
+  #mainActions #listenSlot{--dial:48px;padding-left:7px;margin-left:0}
+  #mainActions #listenSlot .rk-cell{column-gap:3px}
+}
+@media(max-width:680px){
+  #home #mainActions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto}
+  #mainActions #listenSlot{--dial:44px;padding-left:4px;border:0}
+  #mainActions #listenSlot .rk-key{font-size:.79rem}
+  #mainActions #listenSlot .rk-reading{font-size:.78rem}
+  #home #mainActions :is(#restartTake,#stop,#record,#jam){padding:0 4px;min-width:0;gap:5px}
+}
+@media(max-width:426px){
+  #mainActions #listenSlot{--dial:43px}
+  #mainActions #listenSlot .rk-cell{display:flex;flex-direction:column;align-items:center}
+  #mainActions #listenSlot .rk-key{font-size:.765rem;order:1;align-self:center}
+  #mainActions #listenSlot .rk-reading{display:none}
+  #home #mainActions #stop{font-size:.78rem;white-space:normal}
+}
+
+#navigation #songOutput,
+#navigation #songOutput:is(:hover,[aria-expanded=true]){
+  background:transparent;border-color:transparent;box-shadow:none
+}
+#navigation #songOutput:focus:not(:focus-visible){outline:none}
+#navigation #songOutput:focus-visible{outline:2px solid #ffa071;outline-offset:2px}
+#navigation #songOutput{font-size:.875rem;gap:6px;padding:0 3px}
+#navigation #songOutput:hover{color:#ffae82}
+#composer .audition #compareLead{margin-left:auto}
+
+#arrangeActions{display:flex;align-items:center;gap:12px;padding-left:16px;border-left:1px solid #413c37;margin-left:9px}
+#arrangeActions[hidden]{display:none}
+#pendingLength{color:#ffad82;font-size:.86rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+#arrangeActions button{min-height:36px;font-size:.9rem;font-weight:600}
+#applyArrangement{padding:6px 20px;border-radius:8px}
+#cancelArrangement{color:#d8d5d0}
+#cancelArrangement:hover{color:white}
+@media(max-width:1050px){
+  #songMap .mapHead{flex-wrap:wrap}
+  #arrangeActions{order:4;flex-basis:100%;justify-content:flex-end;margin:5px 0;border-left:none;padding:0}
+  #arrangeActions button{min-height:42px}
+  #pendingLength{margin-right:auto}
+}

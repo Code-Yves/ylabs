@@ -1,4 +1,4 @@
-import {route} from './output.js'
+import {route} from './output.js?v=54'
 
 // Only carry a deliberate output choice within this tab. Never persist
 // device identifiers in a project, a backup or across browser sessions.

@@ -1,6 +1,6 @@
 // Retain the native range for keyboard and assistive technology. Relative
 // motion keeps the setting steady on touch-down anywhere on the dial.
-export function verticalDial(input,defaultValue,snap=0){
+export function verticalDial(input,defaultValue,snap=0,travel=135){
   const dial=input.parentElement
   const cell=dial.closest('.rk-cell')
   const precise=!snap&&+input.step===.1
@@ -96,7 +96,7 @@ export function verticalDial(input,defaultValue,snap=0){
       show()
     }
     if(e.shiftKey)fine()
-    else timer=setTimeout(fine,350)
+    else if(travel===135||e.pointerType!=='mouse')timer=setTimeout(fine,350)
   })
   dial.addEventListener('pointermove',e=>{
     if(e.pointerId!==drag?.id)return
@@ -109,7 +109,7 @@ export function verticalDial(input,defaultValue,snap=0){
     // Integrate motion so changing speeds and reversing at an end stop
     // never cause a jump. Keep sub-step motion until it adds to a tick.
     const min=+input.min||0,max=+input.max||100,range=max-min
-    const distance=drag.fine?(precise?2000:500):135
+    const distance=drag.fine?(precise?2000:500):travel
     drag.value=Math.max(min,Math.min(max,drag.value+diff*range/distance))
     const before=input.value
     set(precise&&!drag.fine?Math.round(drag.value):drag.value)
@@ -134,7 +134,7 @@ export function verticalDial(input,defaultValue,snap=0){
 
 // Every continuous control shares the amp's gesture and scale. Native
 // range input remains available to the keyboard and screen readers.
-export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',reset=start,off=false,number=false,compact=false}={}){
+export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',reset=start,off=false,number=false,compact=false,travel=135}={}){
   const host=document.getElementById(slot)
   const label=document.createElement('div')
   label.className='rk-cell'+(compact?' compact':'')
@@ -179,6 +179,6 @@ export function knob(slot,id,title,start,{min=0,max=100,step=1,snap=0,unit='%',r
   }
   input.addEventListener('input',input.repaint)
   input.repaint()
-  verticalDial(input,()=>typeof reset==='function'?reset():reset,snap)
+  verticalDial(input,()=>typeof reset==='function'?reset():reset,snap,travel)
   return input
 }

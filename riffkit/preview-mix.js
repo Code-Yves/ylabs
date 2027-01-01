@@ -1,12 +1,12 @@
-import {cleanChannel} from './amp.js?v=28'
+import {cleanChannel} from './amp.js?v=54'
 import {align,timeMap,timedAnalysis} from './timing.js?v=23'
 import {canDouble,compose,partner} from './song.js?v=28'
-import {processGuitars,leadInput} from './reamp.js?v=53'
+import {processGuitars,leadInput} from './reamp.js?v=54'
 import {rhythmTrack} from './rhythm-track.js?v=28'
 import {strength,finishBass,linkBass} from './finish.js?v=28'
 import {bassEvents,bassTrack} from './bass.js?v=28'
-import {studioBalance,mixGains,headroom} from './master.js?v=28'
-import {ceiling} from './sound.js?v=53'
+import {studioBalance,mixGains,headroom} from './master.js?v=54'
+import {ceiling} from './sound.js?v=54'
 
 // Share timing, alternate takes and doubling with the editor. All offsets
 // refer to the selected clip, never to the full take behind a saved cut.
@@ -43,7 +43,7 @@ export function previewStems(project,settings,kit,bank,plan,guitar){
       }
     }
   }
-  const trim=studioBalance(guitar,drums,reference,rate,studio,project.lead)
+  const trim=studioBalance(guitar,drums,reference,rate,studio,project.lead,project.leadRight)
   const gains=mixGains(settings,trim,studio,!!bass,!!project.lead)
   return {guitar,drums,bass,gains,studio,scale:trim.scale}
 }
@@ -64,9 +64,9 @@ export function renderSaved({project,settings,kit,bank}){
   if(!g&&!d&&!b&&!a)throw Error('This mix is muted. Tap its name to adjust the levels.')
   const level=1-(1-headroom)*studio
   drums.forEach((row,c)=>{
-    const input=guitar[c]||guitar[0]
+    const input=guitar[c]||guitar[0],lead=c&&project.leadRight||project.lead
     for(let i=0;i<row.length;i++){
-      const mix=(input[i]||0)*g+row[i]*d+(bass?.[i]||0)*b+(project.lead?.[i]||0)*a
+      const mix=(input[i]||0)*g+row[i]*d+(bass?.[i]||0)*b+(lead?.[i]||0)*a
       row[i]=level*ceiling(mix)
     }
   })

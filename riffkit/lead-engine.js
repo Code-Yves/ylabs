@@ -1,10 +1,12 @@
 import {loadGuitar,pickupTrack} from './stage-guitar.js?v=52'
-import {Amp,cleanChannel,tones} from './amp.js?v=28'
+import {Amp,cleanChannel,tones} from './amp.js?v=54'
 import {Filter} from './filters.js'
 import {Reverb} from './effects.js?v=25'
-import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=52'
+import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=54'
 
+import {renderPerformance} from './lead-voice.js?v=54'
 export function renderLine(line,rate,bpm,frames,idea,bank,progress=()=>{}){
+  if(idea.version===2)return renderPerformance(line,rate,bpm,frames,idea,bank,progress).audio
   if(!bank||bank.length<14*3*18004)throw Error('Guitar samples did not load. Check your connection and retry.')
   const {amp,reverb}=idea.fx
   if(!(amp==='clean'||tones.some(t=>t.id===amp))||!(reverb>=0&&reverb<=100))throw Error('Choose a lead tone.')
@@ -22,7 +24,7 @@ export function renderLine(line,rate,bpm,frames,idea,bank,progress=()=>{}){
   const dry=pickupTrack({events:notes,solo:true,start:start/4},beat,count,rate,bank)
   progress(.21)
   const drive=hard?68:airy?43:56
-  const mic=new Amp(rate,amp,{drive,depth:51,reverb:0,compression:42,alternate:true})
+  const mic=new Amp(rate,amp,{drive,depth:51,reverb:0,compression:42,alternate:true,sustain:false})
   const air=new Reverb(rate,reverb)
   const neck=new Filter(rate,'lp',clean?5100:3970,.72)
   const high=new Filter(rate,'hp',128,.74)
@@ -75,6 +77,8 @@ export async function produce({raw,rate,bpm,frames,rows,parts,tuning,options,ide
     idea=writeLead(info,rows,bpm,options)
   }
   const line=follow(idea,rows)
-  const audio=renderLine(line,rate,bpm,frames,idea,await loading,progress)
-  return {idea,line,audio,info}
+  const bank=await loading
+  const tracks=idea.version===2?renderPerformance(line,rate,bpm,frames,idea,bank,progress):
+    {audio:renderLine(line,rate,bpm,frames,idea,bank,progress)}
+  return {idea,line,...tracks,info}
 }

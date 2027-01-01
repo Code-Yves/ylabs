@@ -1,6 +1,6 @@
 import {clamp,analyze} from './pulse.js?v=22'
-import {headroom} from './master.js?v=28'
-import {session,latencyTarget} from './capture.js?v=28'
+import {headroom} from './master.js?v=54'
+import {session,latencyTarget} from './capture.js?v=54'
 export function inspect(track,rate){
   return new Promise((resolve,reject)=>{
     let worker
@@ -13,7 +13,7 @@ export function inspect(track,rate){
     } catch {fallback()}
   })
 }
-export {guitarTone} from './amp.js?v=28'
+export {guitarTone} from './amp.js?v=54'
 export function mono(buffer) {
   const l=buffer.getChannelData(0)
   if(buffer.numberOfChannels===1)return l.slice()
@@ -52,11 +52,11 @@ export async function exportWav(args,active,report){
     then=performance.now()
   }
 }
-function* encodeWav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lead=null,A=0){
+function* encodeWav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lead=null,A=0,leadRight=null){
   const level=type==='mix'?1-(1-headroom)*Number(studioMix):1
   const pair=Array.isArray(guitar)
   const first=pair?guitar[0]:guitar
-  const size=first.length,channels=type==='lead'||type==='bass'||type==='original'||(type==='guitar'&&!pair)?1:2
+  const size=first.length,channels=(type==='lead'&&!leadRight)||type==='bass'||type==='original'||(type==='guitar'&&!pair)?1:2
   const bytes=size*channels*3,buf=new ArrayBuffer(44+bytes),v=new DataView(buf),out=new Uint8Array(buf)
   let offset=0
   function str(s){for(const c of s)v.setUint8(offset++,c.charCodeAt(0))}
@@ -67,7 +67,8 @@ function* encodeWav(guitar,drums,rate,G,D,type,bass=null,B=0,studioMix=false,lea
     const end=Math.min(base+32768,size)
     for(let i=base;i<end;i++)for(let c=0;c<channels;c++){
       const g=pair?guitar[c][i]:first[i]
-      const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+(lead?.[i]||0)*A):type==='lead'?(lead?.[i]||0):type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):type==='guitar'&&Math.abs(g)>.95?Math.sign(g)*(.95+.05*Math.tanh((Math.abs(g)-.95)*20)):g
+      const solo=((c&&leadRight)||lead)?.[i]||0
+      const n=type==='mix'?level*ceiling(g*G+drums[c][i]*D+(bass?.[i]||0)*B+solo*A):type==='lead'?solo:type==='bass'?bass[i]:type==='drums'?ceiling(drums[c][i]):type==='guitar'&&Math.abs(g)>.95?Math.sign(g)*(.95+.05*Math.tanh((Math.abs(g)-.95)*20)):g
       const z=Math.round(clamp(n,-1,1)*8388607)
       out[offset++]=z&255;out[offset++]=(z>>8)&255;out[offset++]=(z>>16)&255
     }

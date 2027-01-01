@@ -79,3 +79,47 @@ body.inLesson{overflow:hidden}
   }
   #leadDeck #leadText small{font-size:.79rem;white-space:normal}
 }
+
+#composer .styleHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:.91rem;color:#e0deda;font-weight:550}
+#composer #soloSkill{color:#bbb5ae;font-size:.85rem;font-weight:450}
+#genStyle,#listenMode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#genStyle button{align-items:flex-start;display:flex;flex-direction:column;position:relative;gap:5px;padding:10px 12px;min-width:0;min-height:60px;text-align:left;
+  background:linear-gradient(#302f2e,#242322);color:var(--paper);border:1px solid #484746;border-radius:9px;box-shadow:inset 0 1px #ffffff0b}
+#genStyle button::after{position:absolute;right:11px;top:16px;border-radius:50%;width:7px;height:7px;content:"";background:#484746;box-shadow:0 0 0 2px #161616,inset 0 1px 1px #ffffff3a}
+#genStyle button[aria-pressed=true]::after{background:#ffab58;box-shadow:0 0 0 2px #442819,0 0 9px 2px #ff7629aa,inset 1px 1px 2px #ffe2a0}
+#genStyle button[aria-pressed=true]{background:linear-gradient(#3d2c23,#30221d);border-color:#cf7146}
+#genStyle button:hover{border-color:#cd9777}
+#genStyle b{font-size:.97rem;font-weight:620}
+#composer #genStyle small{font-size:.81rem;line-height:1.2;font-weight:420;color:#c2bdb9}
+#composer #genStyle button[aria-pressed=true] small{color:#ffbf9d}
+#listenMode{margin-top:11px;border-radius:8px;gap:3px;padding:3px;background:#090909;border:1px solid #302f2e}
+#listenMode button{background:none;font-size:.865rem;font-weight:520;min-height:34px;border:0;padding:5px;color:#bcb9b5;border-radius:5px}
+#listenMode button:hover{color:white;background:#242223}
+#listenMode button[aria-pressed=true]{background:#35312f;color:#ffb087;box-shadow:0 1px 3px #0006}
+#listenMode[inert]{opacity:.6}
+#composer .audition #soloTime{font-size:.89rem}
+@media(max-height:765px){
+ #modal:has(#composer){padding-block:16px}
+ #modal:has(#composer) .modalTop{margin-bottom:8px}
+ #composer{gap:10px}
+ #composer #soloPlot{height:61px}
+ #composer #noteStrip{margin-block:6px}
+ #composer .field{gap:5px}
+ #composer .field select{height:38px;min-height:38px}
+ #composer #soloBox{padding-block:9px}
+}
+@media(max-width:510px){
+ #genStyle{gap:5px}
+ #genStyle button{padding:10px 6px}
+ #genStyle button::after{top:15px;right:7px;width:6px;height:6px}
+ #genStyle b{font-size:.88rem}
+ #composer #genStyle small{font-size:.76rem}
+ #composer .audition{display:flex;gap:8px}
+ #composer .audition #soloTime{font-size:.8rem}
+ #composer .audition #compareLead{font-size:.8rem;padding-inline:7px}
+}
+@media(max-width:380px){
+ #genStyle button::after{position:static;order:-1;margin-left:2px}
+ #composer #genStyle small{font-size:.74rem}
+ #composer .audition #compareLead{min-height:30px;margin-left:0}
+}

@@ -45,6 +45,55 @@ export function editSections(song,action){
   return updated
 }
 
+function sameArrangement(a,b){
+  // Slot numbers are rebuilt after edits. Only the musical order matters.
+  return a.groups.length===b.groups.length&&(a.transitions||'smooth')===(b.transitions||'smooth')&&
+    a.sections.length===b.sections.length&&a.sections.every((s,i)=>{
+      const t=b.sections[i]
+      return s.part===t.part&&s.riff===t.riff&&s.width===t.width&&s.loops===t.loops
+    })
+}
+
+// Keep uncommitted cards separate from playback. Never put PCM in the undo stack.
+// Added library clips extend the source, so undo only needs its previous length.
+export class ArrangementDraft{
+  constructor(){this.reset()}
+  reset(){this.history=[];this.commit()}
+  commit(){this.pending=null;this.checkpoint=null}
+  cancel(){
+    if(this.checkpoint)this.history=this.checkpoint
+    this.commit()
+  }
+  edit(base,action){
+    const old=this.pending||base,undo=action.type==='undo'
+    let next
+    if(undo){
+      const last=this.history.at(-1)
+      if(!last)return
+      const {sections,hiddenParts,transitions,sourceEnd,groupCount,barCount}=last
+      next={...old,sections,hiddenParts,transitions}
+      if(sourceEnd!=null){
+        next.source=old.source.slice(0,sourceEnd)
+        next.groups=old.groups.slice(0,groupCount)
+        next.barCount=barCount
+      }
+    }else{
+      next=action.type==='transitions'?{...old,transitions:action.value}:action.updated||editSections(old,action)
+      if(sameArrangement(old,next))return
+    }
+    this.checkpoint??=this.history.slice()
+    if(undo)this.history.pop()
+    else{
+      const entry={sections:old.sections,hiddenParts:old.hiddenParts,transitions:old.transitions}
+      if(next.source!==old.source)Object.assign(entry,{sourceEnd:old.source.length,groupCount:old.groups.length,barCount:old.barCount})
+      this.history.push(entry)
+      if(this.history.length>25)this.history.shift()
+    }
+    if(sameArrangement(base,next))this.cancel()
+    else this.pending=next
+  }
+}
+
 function picker(title,entries,chosen){
   const box=document.createElement('label'),label=document.createElement('span')
   const select=document.createElement('select')
@@ -142,7 +191,7 @@ function bindDrag(button,card,index,root,edit,play){
   }
 }
 
-export function drawArrangement(root,song,{edit,play,tints,icon}){
+export function drawArrangement(root,song,{edit,play,tints,icon,pending=false}){
   const label=i=>song.groups[i].name||'Riff '+letter(i)
   const riffs=includedRiffs(song).map(i=>[i,label(i)])
   const add=document.getElementById('addSection')
@@ -158,8 +207,8 @@ export function drawArrangement(root,song,{edit,play,tints,icon}){
     const riff=document.createElement('span')
     riff.className='sectionRiff';riff.textContent=label(s.riff)
     title.type='button';title.append(s.part,riff)
-    title.title=label(s.riff)+' · Play section · Drag to move'
-    title.setAttribute('aria-label','Play '+name+', '+label(s.riff)+', × '+s.loops)
+    title.title=label(s.riff)+(pending?' · Apply to play':' · Play section')+' · Drag to move'
+    title.setAttribute('aria-label',(pending?'Pending ':'Play ')+name+', '+label(s.riff)+', × '+s.loops)
     title.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight')
     bindDrag(title,card,i,root,edit,play)
     remove.className='removeSection';remove.type='button';remove.innerHTML=icon('X')

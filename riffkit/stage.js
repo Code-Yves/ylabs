@@ -1,18 +1,18 @@
-import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=28'
-import {tones,defaultAmp} from './amp.js?v=28'
+import {Capture,chooseChannel,isSolo,captureError} from './capture.js?v=54'
+import {tones,defaultAmp} from './amp.js?v=54'
 import {styles,profiles,beatCount} from './drums.js?v=28'
 import {roomDefault} from './drum-room.js?v=28'
-import {knob} from './knobs.js?v=53'
+import {knob} from './knobs.js?v=54'
 import {estimatedDelay} from './meters.js?v=23'
-import {outputChoices,route} from './output.js'
+import {outputChoices,route} from './output.js?v=54'
 import {clickBar} from './song.js?v=28'
 import {defaultMix} from './stage-production.js?v=32'
 import {faultline} from './stage-faultline.js?v=33'
 import {region,clamp,mod} from './stage-chart.js?v=29'
 import {Score,calibration,PickReader} from './stage-score.js?v=33'
 import {Board,MotionClock} from './stage-draw.js?v=51'
-import {Player} from './stage-player.js?v=53'
-import {followOutput} from './session-output.js?v=53'
+import {Player} from './stage-player.js?v=54'
+import {followOutput} from './session-output.js?v=54'
 
 // A temporary lead practice session can only come from the same-origin
 // song editor. No song import, network transfer or additional library entry.
@@ -39,7 +39,7 @@ else try{incoming=JSON.parse(sessionStorage.getItem('riffkit-to-stage')||'{}')||
 const values={
   amp:defaultAmp,style:styles[0],beat:0,kitTone:'metal',drive:82,depth:78,compression:50,reverb:0,drumPunch:50,double:30,
   drums:load('rhythm-volume',defaultMix.drums),bass:load('stage-bass',defaultMix.bass),
-  example:load('stage-example',defaultMix.rhythm),partner:load('stage-partner',defaultMix.lead),guitar:load('guitar-volume',35),
+  example:load('stage-example',defaultMix.rhythm),partner:load('stage-partner',defaultMix.lead),guitar:load('guitar-volume',54),
   ...faultline.rig,
   ...incoming,...linkedSong?.rig
 }
@@ -201,7 +201,7 @@ function monitor(){
 function control(group,id,label,opts={}){
   const slot=document.createElement('div')
   slot.id=id+'Pot';$(group).append(slot)
-  const input=knob(slot.id,id,label,values[id],opts)
+  const input=knob(slot.id,id,label,values[id],id==='guitar'?{...opts,travel:90,reset:54}:opts)
   input.oninput=()=>{
     values[id]=+input.value
     if(group==='levels'){
@@ -220,10 +220,14 @@ control('shell','double','Double kick',{step:10,snap:10,off:true})
 control('shell','drumPunch','Punch')
 control('shell','drumReverb','Reverb',{off:true})
 function clean(){
-  for(const id of ['drive','depth'])$(id).disabled=values.amp==='clean'
+  for(const id of ['drive','depth'])$(id).disabled=['clean','acoustic','combo'].includes(values.amp)
 }
 for(const t of tones)$('amp').add(new Option(t.title,t.id))
 $('amp').add(new Option('Clean electric','clean'))
+if(lesson){
+  $('amp').add(new Option('Blues combo','combo'))
+  $('amp').add(new Option('Steel acoustic','acoustic'))
+}
 $('amp').value=values.amp
 if(!$('amp').value)$('amp').value=values.amp=defaultAmp
 $('amp').onchange=()=>{values.amp=$('amp').value;clean();monitor();if(!part.sections)prepare()}

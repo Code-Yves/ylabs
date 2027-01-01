@@ -1,3 +1,4 @@
+import {StringSustain} from './sustain.js?v=54'
 import {Acoustic} from './acoustic.js?v=12'
 import {dynamics} from './compression.js'
 import {Filter} from './filters.js'
@@ -20,6 +21,7 @@ const allTones=[
   {id:'death',title:'Swedish death',ref:'Entombed',hint:'Grinding, chainsaw-like mids',cut:71,boost:8.3,drive:11.6,sat:4.7,asym:.09,sag:.22,gate:.0039,bass:5.8,mids:8,freq:1030,bite:1.8,pres:2.2,top:4280,depth:.096,out:.28},
   {id:'lead',title:'Singing lead',ref:'Van Halen',hint:'Smooth sustain and a short echo',cut:91,boost:4.8,drive:5.3,sat:3.15,asym:.16,sag:.38,gate:.00115,bass:2.7,mids:3.2,freq:820,bite:2.15,pres:-1.7,top:4180,depth:.21,out:.32},
   {id:'acoustic',title:'Acoustic',ref:'Steel-string simulation',hint:'Warm body and clear pick attack'},
+  {id:'combo',title:'Blues combo',ref:'Edge of breakup'},
   {id:'clean',title:'Clean electric',ref:'Clean electric',hint:'Distortion off · Open-back clean'},
   {id:'dry',title:'Original',ref:'Clean input',hint:'Unprocessed guitar'}
 ]
@@ -49,8 +51,8 @@ const rigs={
   industrial:{model:slo,cut:.58,boost:4.25,level:1.86,cab:.68,hz:112,mid:443,gain:1.88,bright:2.4}
 }
 export const hasDrive=id=>Object.hasOwn(rigs,id)||id==='heavy'
-export const cleanChannel=id=>id==='acoustic'||id==='dry'||id==='clean'
-const widthFor=mode=>mode==='clean'?.55:mode==='acoustic'?.62:hasDrive(mode)?1:0
+export const cleanChannel=id=>id==='combo'||id==='acoustic'||id==='dry'||id==='clean'
+const widthFor=mode=>(mode==='combo'||mode==='clean')?.55:mode==='acoustic'?.62:hasDrive(mode)?1:0
 export const driveDefaults={drive:82,depth:78}
 function knobs(options){
   const limit=v=>Math.max(0,Math.min(100,v))/100
@@ -329,15 +331,34 @@ class CleanElectric {
   }
 }
 
+// A parallel soft drive for the lead combo. Evaluate the valve twice
+// per sample and remove the bias from the asymmetric transfer.
+class BluesCombo extends CleanElectric{
+  constructor(rate,options){
+    super(rate,options)
+    this.prior=this.last=0
+    this.bias=Math.tanh(.143)
+  }
+  tick(touch,amount){
+    const now=Math.tanh(5.4*touch+.143)-this.bias
+    const mid=Math.tanh(2.7*(this.last+touch)+.143)-this.bias
+    const dirt=.25*(this.prior+2*mid+now)
+    this.last=touch;this.prior=now
+    return super.tick(.54*touch+.146*dirt,amount)
+  }
+}
+
 export class Amp {
   constructor(rate,id,options){
     const p=this.p=toneById(id)
     if(p.id==='dry')return
+    this.sustain=options?.sustain===false?null:new StringSustain(rate,cleanChannel(id))
     this.comp=new Compressor(rate,0)
     this.smoothAmount=coef(.006,rate)
     this.setCompression(options?.compression)
     this.amount=this.ampTarget
     this.verb=new Reverb(rate,options?.reverb)
+    if(p.id==='combo'){this.modern=new BluesCombo(rate,options);return}
     if(p.id==='clean'){this.modern=new CleanElectric(rate,options);return}
     if(p.id==='acoustic'){this.modern=new Acoustic(rate,options);return}
     if(rigs[p.id]){this.modern=new Studio(rate,id,options);return}
@@ -394,7 +415,18 @@ export class Amp {
       this.amount+=(this.ampTarget-this.amount)*this.smoothAmount
       if(Math.abs(this.ampTarget-this.amount)<1e-6)this.amount=this.ampTarget
     }
-    if(this.modern)return this.verb.tick(this.comp.tick(this.modern.tick(input,this.amount)))
+    if(this.sustain)input=this.sustain.tick(input)
+    if(this.modern){
+      let y=this.modern.tick(input,this.amount)
+      // A saturated head largely absorbs extra input gain. Recover
+      // some of the falling sustain at the cabinet, before room effects.
+      if(this.sustain&&this.sustain.driven){
+        const extra=.56*this.sustain.extra
+        const peak=Math.abs(y)
+        y*=1+extra*Math.max(0,1-peak/.84)
+      }
+      return this.verb.tick(this.comp.tick(y))
+    }
     const x=this.hi.tick(input)
     this.inputPeak=Math.max(Math.abs(x),this.inputPeak*this.gateHold)
     const target=Math.min(1,Math.max(0,(this.inputPeak-p.gate*.46)/(p.gate*1.3)))
