@@ -222,10 +222,16 @@ export function phrases({notes,rows,scope,bpm,seed,style,tonic,bright,tuning}){
       const shape=cycle%2===0||phase===0?pattern:books[style][(books[style].indexOf(pattern)+1)%books[style].length]
       const ticks=shape[reply*2],degrees=shape[reply*2+1]
       const shift=phase===2?(lift?2:1):phase===3?-1:0
+      // Let the downbeat ring before the answer. A sparse fourth bar
+      // leaves space for the rhythm part and the following pickup.
+      const held=phase===3||(!reply&&!lift&&quiet&&phase===0)
+      const breath=blues?.28:steel?.22:.16
       const targets=[]
       for(let i=0;i<ticks.length;i++){
         const t=ticks[i],prior=targets.at(-1)
         if(prior&&t-prior.t<gap-.001)continue
+        if(held&&i===1&&ticks.length>=4&&!last&&t<1.1)continue
+        if(phase===3&&i>1&&t>2.4)continue
         if(last&&t>2.6||quiet&&reply&&!last&&t>2.1)continue
         if(quiet&&b%4===2&&i===0&&row.bars>=4)continue
         const root=chords[(row.start+b)*2+(t>=2?1:0)].root
@@ -248,10 +254,12 @@ export function phrases({notes,rows,scope,bpm,seed,style,tonic,bright,tuning}){
       for(const [i,e] of targets.entries()){
         const next=targets[i+1]
         const room=(next?.t??4)-e.t
-        const rest=next?0:last?.09:blues?(reply?.64:.39):steel?(reply?.34:.08):reply?.39:.15
+        const breakHere=next&&room>=1&&!e.land&&i>0&&i%2&&next.accent
+        const rest=next?(breakHere?breath:0):last?.12:blues?(reply?.72:.42):steel?(reply?.45:.11):reply?.42:.18
         e.len=room-Math.min(room*.56,rest)
-        const emphasis=e.accent?.97:blues?.76:steel?.74:.82
-        e.velocity=clamp(emphasis+(roll()-.5)*.105+(lift?.045:quiet?-.035:0)+(e.land?.05:0),.64,1.09)
+        const emphasis=e.accent?.98:blues?.73:steel?.76:.80
+        const contour=next&&e.target<next.target?.02:!e.land&&reply?-.049:0
+        e.velocity=clamp(emphasis+contour+(roll()-.5)*.13+(lift?.045:quiet?-.035:0)+(e.land?.055:0),.60,1.10)
         plan.push(e)
       }
     }

@@ -1,6 +1,6 @@
 // Full-length, sample-aligned studio stems. All speeds are derived from
 // the originals. The live guitar never passes through the time stretcher.
-import {clickBar} from './song.js?v=28'
+import {clickBar} from './song.js?v=55'
 const rate=48000
 const tracks={drums:'drums',bass:'bass',guide:'rhythm',lead:'lead'}
 let loaded,decoder

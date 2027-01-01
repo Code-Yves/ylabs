@@ -1,4 +1,4 @@
-import {renderBand} from './band-render.js?v=53'
+import {renderBand} from './band-render.js?v=55'
 self.onmessage=async({data})=>{
   try{
     const result=await renderBand(data)

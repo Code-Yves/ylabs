@@ -4,7 +4,7 @@ import {rootNote} from './bass.js?v=28'
 import {tunings} from './tuner.js?v=23'
 import {pitchName,mod} from './stage-chart.js?v=29'
 
-import {phrases} from './lead-phrases.js?v=54'
+import {phrases} from './lead-phrases.js?v=55'
 export const styles={metal:'Metal',blues:'Blues',acoustic:'Acoustic'}
 const previous={melodic:'Melodic metal',heavy:'Heavy metal',blues:'Blues rock',shred:'Shred',space:'Atmospheric'}
 export const styleTitle=idea=>(idea.version===1?previous:styles)[idea.style]

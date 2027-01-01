@@ -1,4 +1,4 @@
-import {recordBuffers} from './stage-record.js?v=52'
+import {recordBuffers} from './stage-record.js?v=55'
 import {Transport} from './sound.js?v=54'
 import {estimatedDelay} from './meters.js?v=23'
 
@@ -55,7 +55,7 @@ export class Player{
       return
     }
     if(!this.worker&&!this.local)try{
-      this.worker=new Worker(new URL('stage-worker.js?v=32',import.meta.url),{type:'module'})
+      this.worker=new Worker(new URL('stage-worker.js?v=55',import.meta.url),{type:'module'})
       this.worker.onmessage=({data})=>finish(data)
       this.worker.onerror=e=>{
         e.preventDefault()
@@ -70,7 +70,7 @@ export class Player{
   }
   async fallback(id,finish){
     try{
-      const [{band,loadGuitar},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=32'),import('./drums.js?v=28'),import('./bass.js?v=28')])
+      const [{band,loadGuitar},{loadKit},{loadBass}]=await Promise.all([import('./stage-band.js?v=55'),import('./drums.js?v=55'),import('./bass.js?v=28')])
       const [kit,bank,pickups]=await Promise.all([loadKit(),loadBass(),loadGuitar()])
       if(id===this.job)finish({id,result:band(this.data,kit,bank,pickups,this.cache??={})})
     }catch(e){if(id===this.job)this.fail(e.message)}

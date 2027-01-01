@@ -21,6 +21,7 @@
 #downloadIssue{color:#ffb08a;overflow-wrap:anywhere}
 #navigation :is(#library,#songs,#openStage){border-radius:8px;min-height:36px}
 #navigation :is(#library,#songs,#openStage):hover,.deckBar .actions button.plain:hover{color:#ffae82}
+#navigation #output .icon{width:19px;height:19px}
 #navigation #output[aria-expanded=true],.deckBar #loop[aria-pressed=true]{color:#ff9864}
 #player #trackName:focus{background:#101010;box-shadow:inset 0 -2px #fb884d}
 #player #leadPanel :is(#leadSaved,#leadDeck),#player .deckHead{min-width:0}

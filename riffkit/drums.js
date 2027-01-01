@@ -385,9 +385,40 @@ function strikeBell(L,R,room,start,rate,event,wrap,seq,gap){
     gain*=j>=next?choke:decay
   }
 }
+// Additional close mics for Industrial metal. The transient and the
+// recorded hit share a start frame, velocity, choke and punch control.
+// Render the short metal resonances once per rate, never per drum hit.
+let machineKit
+function machine(rate){
+  if(machineKit?.rate===rate)return machineKit
+  const kick=new Float32Array(Math.round(.172*rate))
+  const steel=new Float32Array(Math.round(.135*rate))
+  const tau=Math.PI*2
+  let phase=0
+  for(let i=0;i<kick.length;i++){
+    const t=i/rate
+    phase+=tau/rate*(54+113*Math.exp(-t/.011)+620*Math.exp(-t/.0017))
+    const env=Math.min(1,t/.0007)*Math.exp(-t/.067)*Math.min(1,(kick.length-i)/(.038*rate))
+    // A short, saturated lower octave with a separate beater overtone.
+    kick[i]=env*(.10*Math.tanh(2.25*Math.sin(phase))+.041*Math.sin(2*phase))
+  }
+  let seed=132851,prev=0
+  for(let i=0;i<steel.length;i++){
+    const t=i/rate
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    const noise=seed/2147483648-1
+    const click=(noise-prev)*Math.exp(-t/.015)*.058
+    prev=noise
+    const plate=Math.sin(tau*t*1163)+.73*Math.sin(tau*t*1731)+.64*Math.sin(tau*t*2783)+.45*Math.sin(tau*t*3809)
+    const gate=Math.min(1,t/.0008,Math.max(0,(.135-t)/.045))
+    steel[i]=gate*(click+.033*plate*Math.exp(-t/.067)+.063*Math.sin(tau*t*193)*Math.exp(-t/.078))
+  }
+  return machineKit={rate,kick,steel}
+}
 export function render(events,length,sampleRate,[layout,data],tone='metal',studioMix=false,loop=false,controls={}){
   const seq={hat:0,tip:0,ride:0,crash:0,high:0,mid:0,low:0,foot:0,snare:0,ghost:0,kick:-1,open:0}
   const arena=tone==='arena',extra=kits[tone]
+  const iron=tone==='industrial'?machine(sampleRate):null
   const frames=Math.round(length*sampleRate)
   const music=tone!=='guide',period=loop?length:0
   const pre=loop?Math.min(frames,Math.round(.75*sampleRate)):0
@@ -422,6 +453,9 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
     // attack, a firmer kick tail and a more open snare leave the room intact.
     const snare=/^[adti]?s[0-3]$/.test(name),tom=/^(high|mid|low)/.test(name)
     const pitched=kick||snare||tom,shell=music&&pitched
+    const strike=iron&&(kick?iron.kick:snare?iron.steel:null)
+    const gateStart=strike?Math.round((snare?.092:.118)*sampleRate):limit
+    const gateRate=1/((snare?.059:.089)*sampleRate)
     const mic=shell?new ShellEQ(sampleRate,kick,tom,tone,level<.83):null
     const send=room&&(snare||tom)
     const cymbal=music&&!shell&&!/^(g|rim)/.test(name)
@@ -468,6 +502,17 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
         const crack=kick?.24+.38*snap:snare?.13+.34*snap:.12+.19*snap
         add=(weight-1)*mid-weight*bass+crack*(top-body)
         add=mic.tick(mid+add)-mid
+        if(strike){
+          // Gate only the direct shell sound, leaving the overheads and
+          // the adjustable room decay intact. Ghost notes stay acoustic.
+          const recorded=mid+add
+          const gate=1-.42*clamp((k-gateStart)*gateRate,0,1)
+          const trigger=k<strike.length?strike[k]*level*tail*(1+.28*impact):0
+          const grit=.18*Math.tanh(5.2*recorded)
+          // Match the kick and snare level to Modern metal without
+          // turning down shared cymbals, the room or the cowbell.
+          add=(kick?.71:.751)*(gate*(.84*recorded+grit)+trigger)-mid
+        }
         if(kick){
           // Centre low kick energy while preserving stereo beater detail.
           sub+=centre*(.5*(l-r)-sub)

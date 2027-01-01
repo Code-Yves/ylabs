@@ -2,9 +2,10 @@ import {loadGuitar,pickupTrack} from './stage-guitar.js?v=52'
 import {Amp,cleanChannel,tones} from './amp.js?v=54'
 import {Filter} from './filters.js'
 import {Reverb} from './effects.js?v=25'
-import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=54'
+import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=55'
 
-import {renderPerformance} from './lead-voice.js?v=54'
+import {loadTakes} from './lead-pick.js?v=55'
+import {renderPerformance} from './lead-voice.js?v=55'
 export function renderLine(line,rate,bpm,frames,idea,bank,progress=()=>{}){
   if(idea.version===2)return renderPerformance(line,rate,bpm,frames,idea,bank,progress).audio
   if(!bank||bank.length<14*3*18004)throw Error('Guitar samples did not load. Check your connection and retry.')
@@ -71,13 +72,12 @@ export function renderLine(line,rate,bpm,frames,idea,bank,progress=()=>{}){
 }
 
 export async function produce({raw,rate,bpm,frames,rows,parts,tuning,options,idea,info},progress){
-  const loading=loadGuitar()
   if(!idea){
     info??=analyseRiffs(raw,rate,bpm,rows,parts,tuning)
     idea=writeLead(info,rows,bpm,options)
   }
   const line=follow(idea,rows)
-  const bank=await loading
+  const bank=idea.version===2?await loadTakes(idea.fx.amp):await loadGuitar()
   const tracks=idea.version===2?renderPerformance(line,rate,bpm,frames,idea,bank,progress):
     {audio:renderLine(line,rate,bpm,frames,idea,bank,progress)}
   return {idea,line,...tracks,info}

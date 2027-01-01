@@ -3,10 +3,10 @@ import {cleanChannel} from './amp.js?v=28'
 import {rhythm} from './stage-rhythm.js?v=32'
 import {guidePair,leadPair,chordBed} from './stage-guitar.js?v=32'
 export {loadGuitar} from './stage-guitar.js?v=32'
-import {profiles,preview,arrange,render} from './drums.js?v=28'
+import {profiles,preview,arrange,render} from './drums.js?v=55'
 import {bassTrack} from './bass.js?v=28'
 import {finishBass,linkBass} from './finish.js?v=28'
-import {clickBar} from './song.js?v=28'
+import {clickBar} from './song.js?v=55'
 
 export const rate=44100
 // Compact fallback for missing samples and upper-register imports.

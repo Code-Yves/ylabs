@@ -1,6 +1,6 @@
-import {band,loadGuitar,plucks} from './stage-band.js?v=32'
+import {band,loadGuitar,plucks} from './stage-band.js?v=55'
 import {secondTake,leadPair} from './stage-guitar.js?v=32'
-import {loadKit} from './drums.js?v=28'
+import {loadKit} from './drums.js?v=55'
 import {loadBass} from './bass.js?v=28'
 
 // Give the right rhythm take and solo amp their own lanes. Safari versions
@@ -17,7 +17,7 @@ function lane(){
     if(serial)return null
     try{
       if(!other){
-        other=new Worker(new URL('stage-worker.js?v=32',import.meta.url),{type:'module'})
+        other=new Worker(new URL('stage-worker.js?v=55',import.meta.url),{type:'module'})
         other.onmessage=({data:{id,track}})=>{
           pending.get(id)?.(track);pending.delete(id)
         }

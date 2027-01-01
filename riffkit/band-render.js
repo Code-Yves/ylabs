@@ -1,4 +1,4 @@
-import {rhythmTrack} from './rhythm-track.js?v=28'
+import {rhythmTrack} from './rhythm-track.js?v=55'
 import {bassEvents,bassTrack,loadBass} from './bass.js?v=28'
 import {finishBass,strength} from './finish.js?v=28'
 import {cleanChannel} from './amp.js?v=28'
@@ -31,7 +31,7 @@ export function scheduleBand(input){
   const result=new Promise(resolve=>{finish=resolve})
   function end(value=null){worker?.terminate();worker=null;finish(value)}
   try{
-    worker=new Worker(new URL('./band-worker.js?v=53',import.meta.url),{type:'module'})
+    worker=new Worker(new URL('./band-worker.js?v=55',import.meta.url),{type:'module'})
     worker.onmessage=e=>end(e.data)
     worker.onerror=e=>{e.preventDefault();end()}
     worker.onmessageerror=()=>end()

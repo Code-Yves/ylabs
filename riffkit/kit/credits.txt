@@ -80,3 +80,6 @@ See amp-license.txt in this directory for license notices.
 Mounted cowbell
 Five isolated strikes generated with Sound for RiffKit. The samples
 are trimmed, equalized and level matched at 32 kHz in bell-samples.js.
+
+Generated lead guitar
+The metal, blues and acoustic lead sound banks contain isolated articulations edited from six original guitar stems generated with OpenAI Sound. The app fits these sounds to the notes of the lead locally. The separate bridge and treble recordings remain in use for legacy parts.

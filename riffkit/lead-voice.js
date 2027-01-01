@@ -1,43 +1,44 @@
 // Performance path for v2 scores. The centre is one played guitar, with
 // independent early reflections and a damped, tempo-aware stereo return.
-import {pickups} from './lead-pick.js?v=54'
-import {Amp,Room,tones} from './amp.js?v=54'
+import {pickups,soundFamily} from './lead-pick.js?v=55'
+import {Room,tones} from './amp.js?v=54'
 import {Reverb} from './effects.js?v=25'
 import {Filter} from './filters.js'
-import {liveVoice} from './lead-writer.js?v=54'
 
+// The electric sources already contain the speaker and amp. A second
+// high-gain chain would flatten the picks. Shape the captured tone here
+// and leave the live/recorded guitar amp and the original input unchanged.
+const profiles={
+  // low cut, body Hz/dB, presence Hz/dB, high cut, parallel drive
+  studio:[117,695,1.8,2300,.8,7650,0],
+  chug:[125,480,2.3,1570,1.1,6320,.21],
+  industrial:[147,780,2.85,2560,-1.6,5350,.26],
+  razor:[114,510,-.9,2950,2.1,8060,.12],
+  combo:[94,421,1.0,1575,1.12,6380,.12],
+  acoustic:[92,241,1.9,3090,.65,10200,0],
+  clean:[82,313,-1.4,3940,2.45,9390,0]
+}
 function instrument(rate,idea){
   const {amp}=idea.fx
-  const steel=amp==='acoustic',blue=amp==='combo',clean=amp==='clean'
-  const heavy=!steel&&!blue&&!clean
-  const mic=new Amp(rate,amp,{...liveVoice(idea),reverb:0,alternate:heavy,
-    body:steel?69:64,clarity:steel?58:51})
-  const bass=new Filter(rate,'hp',steel?88:blue?102:133,.75)
-  const string=new Filter(rate,'lp',steel?9380:blue?3150:4280,.70)
-  const warmth=new Filter(rate,'peak',steel?227:blue?426:716,.81,steel?1.35:blue?2.48:2.7)
-  const nasal=new Filter(rate,'peak',steel?980:blue?2140:3010,1.58,steel?-1.62:blue?-1.86:-3.86)
-  const air=new Filter(rate,'lp',steel?9840:blue?5350:clean?7540:6120,.77)
-  const presence=new Filter(rate,'peak',steel?3720:blue?1180:1570,1.03,steel?1.34:blue?1.02:1.34)
-  const ring=new Filter(rate,'band',steel?4210:blue?3490:4010,1.32)
-  const rise=1-Math.exp(-1/(.0025*rate)),fall=1-Math.exp(-1/(.072*rate))
-  const edge=new Filter(rate,'hp',1710,.69)
-  let power=0
+  const [cut,body,db,bite,biteDb,top,mix]=profiles[amp]||profiles.studio
+  const hp=new Filter(rate,'hp',cut,.68),lp=new Filter(rate,'lp',top,.72)
+  const warm=new Filter(rate,'peak',body,.87,db)
+  const pick=new Filter(rate,'peak',bite,1.21,biteDb)
+  const heavy=soundFamily(amp)==='metal'
+  const ring=new Filter(rate,'band',heavy?3540:4210,1.37)
+  const r=1-Math.exp(-1/(.0028*rate)),f=1-Math.exp(-1/(.078*rate))
+  let env=0
   return raw=>{
-    const neck=string.tick(raw)
-    const touch=steel?raw:blue?.88*neck+.12*raw:.69*neck+.31*raw
-    const cabinet=mic.tick(touch*(heavy?.66:steel?.83:.96))
-    // Retain the pick in parallel. Don't run the string's full high end
-    // back around the cabinet. Control only the harshness of loud attacks.
-    const detail=heavy?.21*neck+.053*edge.tick(touch):steel?.108*edge.tick(raw):.14*neck
-    const y=air.tick(nasal.tick(presence.tick(warmth.tick(bass.tick(cabinet+detail)))))
-    const band=ring.tick(y)
-    power+=(band*band-power)*(band*band>power?rise:fall)
-    return y-band*(steel?.24:.33)*power/(power+.00165)
+    let x=hp.tick(raw)
+    if(mix)x+=mix*(.245*Math.tanh(5*x)-x)
+    const y=lp.tick(pick.tick(warm.tick(x))),edge=ring.tick(y)
+    env+=(edge*edge-env)*(edge*edge>env?r:f)
+    return y-(heavy?.39:.2)*edge*env/(env+.0026)
   }
 }
 function space(rate,beat,idea){
   const {amp,reverb}=idea.fx
-  const steel=amp==='acoustic',blue=amp==='combo'
+  const steel=amp==='acoustic',blue=amp==='combo'||amp==='clean'
   const amount=Math.sqrt(reverb*.01)
   const room=new Room(rate),verb=new Reverb(rate,reverb)
   const hp=new Filter(rate,'hp',steel?270:350,.74)
@@ -67,7 +68,7 @@ function space(rate,beat,idea){
 
 export function renderPerformance(line,rate,bpm,frames,idea,bank,progress=()=>{}){
   const {amp,reverb}=idea.fx
-  if(!bank||bank.length<14*3*18004)throw Error('Guitar samples did not load. Check your connection and retry.')
+  if(!bank?.clips||bank.family!==soundFamily(amp))throw Error('Guitar samples did not load. Check your connection and retry.')
   if(!(['clean','combo','acoustic'].includes(amp)||tones.some(t=>t.id===amp))||
      !Number.isFinite(reverb)||reverb<0||reverb>100)throw Error('Choose a lead tone.')
   const {events}=line

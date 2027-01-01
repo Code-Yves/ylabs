@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="studio11.css?v=21">
 <link rel="stylesheet" href="console.css?v=22">
 <link rel="stylesheet" href="amp-panel.css?v=24">
-<script type="module" src="./app.js?v=54"></script>
+<script type="module" src="./app.js?v=55"></script>
 <link rel="stylesheet" href="editors.css?v=22">
 <link rel="stylesheet" href="local-backup.css?v=51">
 <link rel="stylesheet" href="studio23.css?v=23">
@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="studio26.css?v=27">
 <link rel="stylesheet" href="lead.css?v=54">
 <link rel="stylesheet" href="precision.css?v=53">
-<link rel="stylesheet" href="desk.css?v=54">
+<link rel="stylesheet" href="desk.css?v=55">
 <style>
 #openStage{display:none}
 @media(min-width:780px){
@@ -39,7 +39,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
   <button class="plain" id="homeBtn" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H4m7-7-7 7 7 7"/></svg>Home</button>
   <div class="brand" aria-label="RiffKit"><svg viewBox="0 0 46 42" aria-hidden="true"><path stroke="currentColor" stroke-width="5.6" d="M3 27l3-12 M10 35l7-27 M18 40l10-38 M29 33l6-24 M38 27l3-12"/></svg><span>RiffKit</span></div></div>
   <nav id="navigation">
-    <a id="openStage" class="plain" href="stage.html?v=54" title="Open RiffKit Stage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</a>
+    <a id="openStage" class="plain" href="stage.html?v=55" title="Open RiffKit Stage"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 8 3h8l6 18H2ZM12 3v18M5 14h14"/></svg>Stage</a>
     <button id="library" class="plain" aria-label="Riffs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Riffs</span></button>
     <button class="plain" id="songs" aria-label="Songs" aria-haspopup="dialog"><i data-icon="FolderOpen"></i><span>Songs</span></button>
     <div class="routeNav"><button type="button" class="plain" id="songOutput" aria-label="Audio output" aria-expanded="false" aria-controls="outputMenu" title="Audio output"><i data-icon="Volume2"></i><span>Output</span><i data-icon="ChevronDown"></i></button>
@@ -105,7 +105,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
   </section>
   <section id="backing" class="surface" aria-label="Rhythm and tempo">
     <div class="jamRow">
-      <div class="backingType"><label for="backingType"><span class="ampMark">Rhythm</span></label><span class="select"><select id="backingType" aria-label="Rhythm"><option value="drums">Drums</option><option value="guide">Simple beat</option><option value="click">Metronome</option><option value="free">Count-in only</option></select><i data-icon="ChevronDown"></i></span></div>
+      <div class="backingType"><label for="backingType"><span class="ampMark">Rhythm</span></label><span class="select"><select id="backingType" aria-label="Rhythm"><option value="drums">Drums</option><option value="guide">Simple beat</option><option value="click">Metronome</option></select><i data-icon="ChevronDown"></i></span></div>
       <div id="jamSounds"></div>
     </div>
     <div class="ampPots" id="rhythmKnobs">
@@ -275,7 +275,7 @@ body[data-mode=home] #openStage{display:inline-flex;align-items:center;gap:6px;t
       </div>
       <div class="control soundRow">
         <label for="kitTone"><i data-icon="Drum"></i><span class="ampMark">Drum sound</span></label>
-        <span class="select"><select id="kitTone" aria-label="Drum sound"><option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="doom">Deep doom</option><option value="industrial">Industrial metal</option></select><i data-icon="ChevronDown"></i></span>
+        <span class="select"><select id="kitTone" aria-label="Drum sound"><option value="metal">Modern metal</option><option value="arena">Arena rock</option><option value="thrash">Dry thrash</option><option value="industrial">Industrial metal</option><option value="doom" hidden disabled>Saved kit</option></select><i data-icon="ChevronDown"></i></span>
       </div>
       <div class="control tempoRow">
         <label for="tempo"><i data-icon="Metronome"></i>Tempo</label>
