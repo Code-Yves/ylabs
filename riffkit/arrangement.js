@@ -1,4 +1,4 @@
-import {MAX_SONG,duration,includedRiffs,letter} from './song.js?v=55'
+import {MAX_SONG,duration,includedRiffs,letter} from './song.js?v=56'
 
 const partNames=['Intro','Verse','Chorus','Bridge','Breakdown','Interlude','Solo','Outro']
 function widthFor(song,part,id){

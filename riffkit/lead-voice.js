@@ -1,7 +1,7 @@
 // Performance path for v2 scores. The centre is one played guitar, with
 // independent early reflections and a damped, tempo-aware stereo return.
 import {pickups,soundFamily} from './lead-pick.js?v=55'
-import {Room,tones} from './amp.js?v=54'
+import {Room,tones} from './amp.js?v=56'
 import {Reverb} from './effects.js?v=25'
 import {Filter} from './filters.js'
 

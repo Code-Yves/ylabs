@@ -1,13 +1,18 @@
-import {render} from './drums.js?v=55'
+import {render} from './drums.js?v=56'
 
-// Render from the existing hit list so a kit or room change cannot
-// re-arrange a section, or alter the timing of any of the saved riffs.
-self.onmessage=({data})=>{
+// One editor owns this worker. Initial rendering and knob changes
+// share a kit and the exact score that is currently playing.
+export const roomCache={}
+let kit,hits
+export function retainKit(input,score){kit=input;hits=score}
+export function updateRoom({data}){
   try{
-    const {hits,rate,len,kit,tone,studio}=data
-    const rows=render(hits,len,rate,kit,tone,studio,false,data)
+    if(data.kit)retainKit(data.kit,data.hits)
+    const {rate,len,tone,studio}=data
+    const rows=render(hits,len,rate,kit,tone,studio,false,data,roomCache)
     self.postMessage({rows},rows.map(row=>row.buffer))
   }catch{
     self.postMessage({rows:null})
   }
 }
+self.onmessage=updateRoom

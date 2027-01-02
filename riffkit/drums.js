@@ -83,7 +83,14 @@ export function arrange(a,c) {
   const ev=[],alt={s:0,k:0,g:0,h:0}
   const offset=(c.offset||0)/1000,straight=c.bpm!=null
   function hit(name,when,level,tune=1,loose=.004){
-    const time=when+offset+(when<.02?0:(rand()-.5)*2*loose)
+    // Draw the same random sequence for older grooves, but keep the
+    // quarter-note pulse exactly on the count-in clock. Even a 1 ms
+    // push on beat one would move that kick into the preceding clip.
+    const drift=when<.02?0:(rand()-.5)*2*loose
+    const pulse=startBeat+Math.round((when-startBeat)/period)*period
+    const grid=straight||c.practice
+    const pinned=grid&&Math.abs(when-pulse)<=.024
+    const time=offset+(pinned?pulse:when+drift)
     if(time<-.035||time>=len-.034)return
     const jitter=name==='k'?.0045:name==='s'?.007:.013
     if(name in alt)name+=alt[name]++%4
@@ -142,7 +149,8 @@ export function arrange(a,c) {
       }
       if(back&&(!fillStep||step===12)){
         const snare=groove&&energy<.52||blast&&step%4!==0?'g':'s'
-        hit(snare,t+profile.feel,strength*(blast?.86:1.06),1,death?.002:.004)
+        const feel=straight||c.practice?clamp(profile.feel,-.004,.004):profile.feel
+        hit(snare,t+feel,strength*(blast?.86:1.06),1,death?.002:.004)
       }
       if(fillStep){
         if(step===12)continue
@@ -415,7 +423,14 @@ function machine(rate){
   }
   return machineKit={rate,kick,steel}
 }
-export function render(events,length,sampleRate,[layout,data],tone='metal',studioMix=false,loop=false,controls={}){
+// Keep the unprocessed stereo kit and room send in the background
+// worker. Reverb changes can bypass every sample, choke and mic EQ.
+export function render(events,length,sampleRate,kit,tone='metal',studioMix=false,loop=false,controls={},memo){
+  const [layout,data]=kit
+  const store=memo&&length*sampleRate<=(globalThis.navigator?.deviceMemory<=4?1600000:4300000)
+  const id=store&&JSON.stringify([length,sampleRate,tone,studioMix,loop,controls.drumPunch,
+    tone==='guide'&&controls.drumReverb>0,events])
+  if(store&&memo.id===id&&memo.kit===kit)return finishRoom(memo,controls.drumReverb,true)
   const seq={hat:0,tip:0,ride:0,crash:0,high:0,mid:0,low:0,foot:0,snare:0,ghost:0,kick:-1,open:0}
   const arena=tone==='arena',extra=kits[tone]
   const iron=tone==='industrial'?machine(sampleRate):null
@@ -531,8 +546,15 @@ export function render(events,length,sampleRate,[layout,data],tone='metal',studi
   // Wrap the recorded tails before the bus and feed its detectors a
   // lead-in from the previous bar. Nothing sums above the bus ceiling.
   if(loop)for(const row of [L,R,room])row?.copyWithin(0,frames,frames+pre)
-  if(room)drumRoom(L,R,room,sampleRate,tone,studioMix,controls.drumReverb)
-  if(music)bus(L,R,sampleRate,arena,extra,studioMix,pre)
+  const layers={id,kit,L,R,room,sampleRate,tone,studioMix,pre,loop,frames}
+  if(store)Object.assign(memo,layers)
+  return finishRoom(layers,controls.drumReverb,store)
+}
+function finishRoom(layers,wet,keep){
+  const {room,sampleRate,tone,studioMix,pre,loop,frames}=layers
+  const L=keep?layers.L.slice():layers.L,R=keep?layers.R.slice():layers.R
+  if(room)drumRoom(L,R,room,sampleRate,tone,studioMix,wet)
+  if(tone!=='guide')bus(L,R,sampleRate,tone==='arena',kits[tone],studioMix,pre)
   if(loop)return [L.subarray(pre),R.subarray(pre)]
   const fade=Math.round(sampleRate*.025)
   for(let i=0;i<fade&&i<frames;i++){L[frames-1-i]*=i/fade;R[frames-1-i]*=i/fade}

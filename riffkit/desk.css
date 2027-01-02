@@ -228,3 +228,45 @@
   #arrangeActions button{min-height:42px}
   #pendingLength{margin-right:auto}
 }
+
+/* A closed session stays out of the amp controls. */
+#draftBanner[hidden],body:not([data-mode=home]) #draftBanner{display:none}
+#draftBanner,.draftLine{display:flex;align-items:center;gap:14px}
+#draftBanner{
+  padding:10px 14px 10px 18px;margin:0 0 14px;background:linear-gradient(115deg,#28231f,#1a1918 78%);
+  border-radius:12px;border:1px solid #554034;box-shadow:inset 0 1px #ffffff08
+}
+#draftBanner>.icon{color:#ff9b6e}
+#draftBanner>div,.draftRows .resumeItem{flex:1;min-width:0;align-items:start;text-align:left}
+#draftBanner strong,.draftRows b{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:1rem;font-weight:600}
+#draftBanner small,.draftLine small{display:block;color:#c8c2bd;font-size:.85rem;margin-top:2px}
+#draftReview{min-height:38px;font-size:.9rem;padding:6px 19px;background:#37261f;border-color:#855338;color:#ffb28b}
+#draftReview:hover{background:#583521;color:#fff}
+#draftDelete,.draftLine .removeItem{width:40px;min-height:40px;padding:5px;color:#b7b3af}
+#draftDelete:hover,.draftLine .removeItem:hover{color:#ff9b72}
+.draftRows{max-height:52dvh;overflow:auto}
+.draftLine{border-bottom:1px solid #393633}
+.draftRows .resumeItem{display:block;white-space:normal;padding:14px 4px}
+.draftRows .resumeItem:hover{color:#ff9864}
+#player .trackSummary{min-width:0;display:flex;align-items:baseline;gap:5px 15px;flex-wrap:wrap}
+#draftState{font-size:.81rem;font-weight:500;white-space:nowrap;color:#b8b6b3;line-height:1.6}
+#draftState:not(:empty)::before{display:inline-block;content:'';margin:0 6px .08em 0;width:6px;height:6px;border-radius:50%;background:currentColor}
+#draftState[data-state=protected]{color:#ffb485}
+#draftState[data-state=saved]{color:#93c6ac}
+#draftState[data-state=error]{color:#ff8979}
+#player[aria-busy=true] #draftState[data-state=pending]{color:#ffb485}
+#parts>button:focus-visible,#player .plain:focus-visible,#draftBanner button:focus-visible{outline:2px solid #ffaf82;outline-offset:2px}
+@media(max-width:740px){
+  #draftBanner{padding:8px 10px;gap:6px}
+  #draftReview{padding:6px 12px}
+  #draftBanner>.icon{display:none}
+  #draftBanner small,#draftState{font-size:.8rem}
+  #player .trackSummary{gap:1px 9px}
+}
+
+#waveTip{
+  pointer-events:none;position:absolute;z-index:2;top:6px;left:50%;transform:translateX(-50%);
+  color:#fff6ed;background:#181513f2;border:1px solid #ffffff27;border-radius:6px;padding:3px 9px;
+  font-size:.83rem;line-height:1.4;font-weight:550;font-variant-numeric:tabular-nums;white-space:nowrap;
+  box-shadow:0 2px 7px #0007
+}

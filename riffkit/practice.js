@@ -1,14 +1,14 @@
-import {clickBar,startGuide} from './song.js?v=55'
+import {clickBar,startGuide} from './song.js?v=56'
 
-import {beatPhrase} from './rhythm-track.js?v=55'
+import {beatPhrase} from './rhythm-track.js?v=56'
 
-export function drumLoop(bpm,kit,settings,rate=44100){
+export function drumLoop(bpm,kit,settings,rate=44100,memo){
   if(settings.backing==='click'){
     const bar=clickBar(rate,bpm),loop=new Float32Array(bar.length*4)
     for(let i=0;i<4;i++)loop.set(bar,i*bar.length)
     return [loop]
   }
-  return beatPhrase(bpm,kit,settings,rate).rows
+  return beatPhrase(bpm,kit,settings,rate,0,memo).rows
 }
 
 export class PracticeLoop{
@@ -55,7 +55,7 @@ export class PracticeLoop{
     try{
       const init=!this.worker
       if(init){
-        const worker=this.worker=new Worker(new URL('practice-worker.js?v=55',import.meta.url),{type:'module'})
+        const worker=this.worker=new Worker(new URL('practice-worker.js?v=56',import.meta.url),{type:'module'})
         worker.onmessage=({data})=>{
           if(this.worker!==worker)return
           const completed=this.active,next=this.queued
@@ -93,7 +93,14 @@ export class PracticeLoop{
       this.count=startGuide(this.sound,null,job.bpm,this.volumeGoal,true,true,{countOnly:true})
     }
     const waiting=this.count&&ctx.currentTime<this.count.zero
-    const at=waiting?this.count.zero:ctx.currentTime+.025
+    let at=waiting?this.count.zero:ctx.currentTime+.025
+    // Never fade through a strong attack when switching grooves.
+    // Keep the previous clock running and crossfade between strokes.
+    if(!waiting&&this.playing&&previous===beat){
+      const step=beat/4
+      const remaining=step-((at-this.zero)%step+step)%step
+      if(remaining<.028)at+=remaining+.016
+    }
     const offset=this.playing&&!waiting?Math.max(0,(at-this.zero)/this.beat%16)*beat:0
     this.fade(waiting?ctx.currentTime:at)
     this.zero=at-offset;this.beat=beat

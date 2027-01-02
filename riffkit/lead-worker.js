@@ -1,4 +1,4 @@
-import {produce} from './lead-engine.js?v=55'
+import {produce} from './lead-engine.js?v=56'
 self.onmessage=async({data})=>{
   try{
     const result=await produce(data,progress=>self.postMessage({progress}))

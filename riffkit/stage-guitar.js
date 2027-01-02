@@ -1,4 +1,4 @@
-import {Amp,Room,cleanChannel} from './amp.js?v=28'
+import {Amp,Room,cleanChannel} from './amp.js?v=56'
 import {Reverb} from './effects.js?v=25'
 import {Filter} from './filters.js'
 

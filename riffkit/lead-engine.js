@@ -1,11 +1,11 @@
-import {loadGuitar,pickupTrack} from './stage-guitar.js?v=52'
-import {Amp,cleanChannel,tones} from './amp.js?v=54'
+import {loadGuitar,pickupTrack} from './stage-guitar.js?v=56'
+import {Amp,cleanChannel,tones} from './amp.js?v=56'
 import {Filter} from './filters.js'
 import {Reverb} from './effects.js?v=25'
-import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=55'
+import {analyseRiffs,writeLead,follow} from './lead-writer.js?v=56'
 
 import {loadTakes} from './lead-pick.js?v=55'
-import {renderPerformance} from './lead-voice.js?v=55'
+import {renderPerformance} from './lead-voice.js?v=56'
 export function renderLine(line,rate,bpm,frames,idea,bank,progress=()=>{}){
   if(idea.version===2)return renderPerformance(line,rate,bpm,frames,idea,bank,progress).audio
   if(!bank||bank.length<14*3*18004)throw Error('Guitar samples did not load. Check your connection and retry.')

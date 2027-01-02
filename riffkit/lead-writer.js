@@ -1,6 +1,6 @@
 // Original monophonic phrases, measured in beats. The event list drives both
 // the pickup renderer and Stage. Only this small score is saved with a song.
-import {rootNote} from './bass.js?v=28'
+import {rootNote} from './bass.js?v=56'
 import {tunings} from './tuner.js?v=23'
 import {pitchName,mod} from './stage-chart.js?v=29'
 

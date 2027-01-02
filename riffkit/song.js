@@ -1,6 +1,6 @@
 import {blendJoin,joinFills} from './transitions.js?v=27'
 import {onsets,pitchSampler,clamp} from './pulse.js?v=22'
-import {arrange,render,preview} from './drums.js?v=55'
+import {arrange,render,preview} from './drums.js?v=56'
 
 const mean=xs=>xs.reduce((a,b)=>a+b,0)/Math.max(1,xs.length)
 const q=(xs,f)=>[...xs].sort((a,b)=>a-b)[Math.floor(f*(xs.length-1))]||0
@@ -238,7 +238,7 @@ export function analyzeInWorker(track,rate,options){
     let worker
     const fallback=()=>{worker?.terminate();try{resolve(analyzeSession(track,rate,options))}catch(e){reject(e)}}
     try{
-      worker=new Worker(new URL('song-worker.js?v=55',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('song-worker.js?v=56',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{worker.terminate();data.error?reject(Error(data.error)):resolve(data.result)}
       worker.onerror=fallback
       worker.postMessage({track,rate,options})
@@ -412,7 +412,7 @@ export function scoreDrums(analysis,settings,version){
       }
       for(const hit of phrase){
         for(let at=mod(hit.time-phase,period);at<loop-1e-7;at+=period){
-          const shifted=mod(at+rhythm.offset/1000,loop)
+          const shifted=mod(at+(rhythm.offset||0)/1000,loop)
           for(let j=0;j<Math.round(len/loop);j++)events.push({...hit,time:start+j*loop+shifted})
         }
       }

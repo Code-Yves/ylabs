@@ -1,7 +1,8 @@
+import {rideSections} from './production.js?v=56'
 import {Filter} from './filters.js'
 import {Reverb} from './effects.js?v=25'
 import {ampDefault} from './compression.js'
-import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=54'
+import {guitarTone,spread,cleanChannel,driveDefaults,tones} from './amp.js?v=56'
 import {partnerAmp,shapeGuitar,inputTrim,studioDouble,colourDouble,strength} from './finish.js?v=28'
 
 // New leads are saved dry. Older projects have a printed amp tone, which
@@ -14,7 +15,7 @@ export function leadInput(raw,rate,fx={}){
 
 // Each side uses the monitor amp engine. Studio Mix adds input matching,
 // a complementary amp on paired takes and a finishing EQ after the amp.
-function guitarPass(raw,settings,right,progress){
+function guitarPass(raw,settings,right,progress,preRoom){
   const {amp,rate,drive,depth,body,clarity,compression,reverb,gain,studioMix}=settings
   const amount=strength(settings),active=amount>0&&amp!=='dry'
   const metal=active&&!cleanChannel(amp)
@@ -22,12 +23,15 @@ function guitarPass(raw,settings,right,progress){
   const row=guitarTone(raw,rate,gain,mode,{
     drive:metal&&right?Math.min(100,drive+2):drive,
     depth:metal&&right?Math.min(100,depth+3):depth,
-    body,clarity,compression,reverb,progress,monitorMatch:settings.monitorMatch&&!studioMix,alternate:right,inputTrim:active?inputTrim(raw,rate)**amount:1
+    body,clarity,compression,reverb,progress,preRoom,monitorMatch:settings.monitorMatch&&!studioMix,alternate:right,inputTrim:active?inputTrim(raw,rate)**amount:1
   })
   return metal?shapeGuitar(row,rate,right,amount):row
 }
 
-export function processGuitars(settings,progress){
+function voiceSections(rows,settings){
+  return rideSections(rows,settings.layout,settings.rate,strength(settings),'guitar')
+}
+export function processGuitars(settings,progress,cache){
   const {raw,other,rate,amp,side}=settings
   if(amp==='printed'){
     if(!settings.reverb)return [raw.slice()]
@@ -36,14 +40,14 @@ export function processGuitars(settings,progress){
     for(let i=0;i<row.length;i++)row[i]=room.tick(raw[i])
     return [row]
   }
-  const left=guitarPass(raw,settings,side==='right',other&&progress?v=>progress(v*.5):progress)
+  const left=guitarPass(raw,settings,side==='right',other&&progress?v=>progress(v*.5):progress,cache?.left)
   if(side)return [left]
   if(!other&&settings.doubleTrack&&(strength(settings)||(!settings.studioMix&&amp!=='dry'))){
-    return crossfeed(left,studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)),settings)
+    return voiceSections(crossfeed(left,studioDouble(left,rate,settings.doubleVoice,cleanChannel(settings.amp)),settings),settings)
   }
-  if(!other)return spread(left,rate,amp,settings.monitorMatch&&!settings.studioMix)
-  const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null)
-  return crossfeed(left,right,settings)
+  if(!other)return voiceSections(spread(left,rate,amp,settings.monitorMatch&&!settings.studioMix),settings)
+  const right=guitarPass(other,settings,true,progress?v=>progress(.5+v*.5):null,cache?.right)
+  return voiceSections(crossfeed(left,right,settings),settings)
 }
 // Narrow only the low side information of a mastered guitar pair.
 // Filtering in both directions keeps the pick and the bass in time.
@@ -106,7 +110,28 @@ function crossfeed(left,right,settings){
   }
   return [left,right]
 }
-export async function reamp(input,progress){
+// Match the original immutable source, timing and every pre-room
+// parameter. A selected bar range or rearrangement creates a new source.
+const identities=new WeakMap()
+let serial=0
+export function roomKey(s,source){
+  if(!source||s.amp==='printed'||s.amp==='dry')return null
+  if(!identities.has(source))identities.set(source,++serial)
+  return JSON.stringify([identities.get(source),s.rate,s.raw.length,!!s.other,s.side,
+    s.amp,s.drive,s.depth,s.body,s.clarity,s.compression,s.studioMix,s.studioMix&&s.enhancement,
+    s.bpm,s.grid,s.tighten,s.offset])
+}
+export function processCached(input,key,cache,progress){
+  if(!key)return processGuitars(input,progress)
+  if(key!==cache.key){
+    cache.key=key
+    cache.left={}
+    cache.right={}
+  }
+  return processGuitars(input,progress,cache)
+}
+
+export async function reamp(input,progress,source){
   if(input.raw.length<input.rate||input.amp==='dry'||typeof Worker==='undefined')
     return processGuitars(input)
   // Render independent performances concurrently where device capacity allows.
@@ -115,14 +140,24 @@ export async function reamp(input,progress){
     const done=[0,0]
     const report=i=>v=>{done[i]=v;progress?.((done[0]+done[1])/2)}
     const [[left],[right]]=await Promise.all([
-      background({...setup,raw,side:'left'},report(0)),
-      background({...setup,raw:other,side:'right'},report(1))
+      background({...setup,raw,side:'left'},report(0),source),
+      background({...setup,raw:other,side:'right'},report(1),source)
     ])
-    return crossfeed(left,right,input)
+    return voiceSections(crossfeed(left,right,input),input)
   }
-  return background(input,progress)
+  return background(input,progress,source)
 }
-function background(input,progress){
+// Warm lanes are exclusive to a single job. Evict after inactivity and
+// skip memoisation on long tracks when the device has little headroom.
+const idle=new Map()
+export function releaseTones(){
+  for(const {timer,worker} of idle.values()){clearTimeout(timer);worker.terminate()}
+  idle.clear()
+}
+function background(input,progress,source){
+  const lane=input.side==='right'?'pair':input.side==='left'&&source===input.raw?'lead':'main'
+  const budget=navigator.deviceMemory<=4?1700000:4600000
+  const key=input.raw.length*(input.other?2:1)<=budget?roomKey(input,source):null
   return new Promise((resolve,reject)=>{
     let worker
     const fallback=()=>{
@@ -130,13 +165,21 @@ function background(input,progress){
       try{resolve(processGuitars(input))}catch(error){reject(error)}
     }
     try{
-      worker=new Worker(new URL('tone-worker.js?v=54',import.meta.url),{type:'module'})
+      const prior=idle.get(lane)
+      if(prior){clearTimeout(prior.timer);idle.delete(lane)}
+      worker=prior?.worker||new Worker(new URL('tone-worker.js?v=56',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(typeof data==='number'){progress?.(data);return}
-        worker.terminate();resolve(data)
+        if(!data)return fallback()
+        worker.onmessage=worker.onerror=worker.onmessageerror=null
+        if(key&&!idle.has(lane)){
+          const timer=setTimeout(()=>{idle.delete(lane);worker.terminate()},75000)
+          idle.set(lane,{timer,worker})
+        }else worker.terminate()
+        resolve(data)
       }
-      worker.onerror=fallback
-      worker.postMessage(input)
+      worker.onerror=worker.onmessageerror=fallback
+      worker.postMessage({input,key})
     }catch{fallback()}
   })
 }

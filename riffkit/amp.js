@@ -114,7 +114,16 @@ class Studio {
     this.bottom=new Filter(rate,'hp',57,.66)
     this.air=new Filter(rate,'lp',8280,.66)
     // Tame stationary cabinet whistle, independently of the pick band.
-    this.fizz=new Resonance(rate,tight?5230:4860,2.15,.00021,.44,.005,.070)
+    this.fizz=new Resonance(rate,tight?5230:4860,2.35,.00017,.49,.006,.072)
+    // A muted low string builds pressure just behind the pick. The
+    // input's low-band energy controls how much of that resonance reaches
+    // the cab, leaving the first impact and quieter open strings alone.
+    this.pressure=0;this.inflate=coef(.021,rate);this.deflate=coef(.054,rate)
+    this.brace=tight?.33:id==='industrial'?.185:id==='chug'?.29:.24
+    this.weightBand=new Filter(rate,'peak',id==='industrial'?192:216,1.28,id==='industrial'?.97:tight?.21:.62)
+    this.detail=new Filter(rate,'band',tight?2260:id==='industrial'?1510:1850,1.05)
+    this.articulation=tight?.16:id==='industrial'?.092:id==='chug'?.14:.116
+    this.sheen=new Filter(rate,'peak',tight?6460:id==='industrial'?5680:5940,1.19,tight?-1.4:-2.16)
     this.bodyControl=new Resonance(rate,166,1.48,.005,.42,.009,.065)
     this.edgeControl=new Resonance(rate,3240,1.84,.0038,.31,.003,.048)
     // Keep the cabinet's low mids while rounding the narrow upper-mid
@@ -150,7 +159,10 @@ class Studio {
     this.gate+=(gate-this.gate)*(gate>this.gate?this.up:this.down)
     this.follower+=(a-this.follower)*(a>this.follower?this.follow:this.release)
     this.lowIn+=this.k*(x-this.lowIn)
-    const pre=this.inputLp.tick(this.boost.tick(x-r.cut*this.lowIn))
+    const lowPower=this.lowIn*this.lowIn
+    this.pressure+=(lowPower-this.pressure)*(lowPower>this.pressure?this.inflate:this.deflate)
+    const loaded=amount*this.pressure/(this.pressure+.0135)
+    const pre=this.inputLp.tick(this.boost.tick(x-(r.cut+.095*loaded)*this.lowIn))
     // Soft-limit the overdrive pedal at twice the host rate before the
     // neural head. Keep input backoff for hot bridge pickups.
     // Match the drive at a typical pick level even with levelling off.
@@ -167,10 +179,15 @@ class Studio {
     // restore its shape under the centre detent without delaying the amp.
     this.pick+=(a-this.pick)*(a>this.pick?this.pickAttack:this.pickRelease)
     const free=1-amount,ceiling=.72+.31*free
-    const full=ceiling*valve((box+this.depth*sub)*r.gain/ceiling)
+    const bloom=this.depth*sub*(1-this.brace*loaded)
+    const full=ceiling*valve(this.weightBand.tick(box+bloom)*r.gain/ceiling)
     const tone=this.edgeControl.tick(this.bodyControl.tick(this.throat.tick(full),amount),amount)
     const natural=.23+.96*this.pick/(this.pick+.063)
-    return this.fizz.tick(tone,amount)*(1+free*(natural-1))
+    // Shape the pick from the dry onset. No look-ahead, wet/dry
+    // latency or added treble between strokes.
+    const attack=Math.max(0,this.env-this.pick*1.32)/(this.env+.051)
+    const front=tone+this.articulation*attack*this.detail.tick(tone)
+    return this.sheen.tick(this.fizz.tick(front,amount))*(1+free*(natural-1))
   }
 }
 
@@ -294,7 +311,13 @@ class CleanElectric {
   constructor(rate,options){
     this.cut=new Filter(rate,'hp',48,.75)
     this.low=new Filter(rate,'band',145,.85)
-    this.wood=new Filter(rate,'peak',202,1.16,1.32)
+    this.wood=new Filter(rate,'peak',189,1.06,1.58)
+    // Open-back voicing. Restore some lower mids, soften the brittle
+    // pickup ridge and retain the sparkle above the cone's roll-off.
+    this.warmth=new Filter(rate,'peak',362,1.24,.74)
+    this.chime=new Filter(rate,'peak',2630,1.51,.85)
+    this.pickup=new Filter(rate,'peak',4520,1.88,-1.16)
+    this.shine=new Filter(rate,'band',5910,.86)
     this.mid=new Filter(rate,'peak',523,.92,-2.18)
     this.box=new Filter(rate,'peak',988,1.9,-1.05)
     this.bell=new Filter(rate,'peak',1920,1.03,1.16)
@@ -318,16 +341,24 @@ class CleanElectric {
     this.body+=this.slew*(this.bodyGoal-this.body)
     this.clarity+=this.slew*(this.clarityGoal-this.clarity)
     const di=this.cut.tick(input)
-    const x=this.bell.tick(this.box.tick(this.mid.tick(this.wood.tick(di))))
+    const x=this.chime.tick(this.bell.tick(this.box.tick(this.mid.tick(this.warmth.tick(this.wood.tick(di))))))
     const voice=x+this.body*this.low.tick(x)+this.clarity*this.presence.tick(x)
     const back=this.delay[this.i]
     this.delay[this.i]=this.rear.tick(x)
     if(++this.i===this.delay.length)this.i=0
-    const y=this.top.tick(.82*this.cone.tick(this.glass.tick(voice))+.18*di-.109*back)
+    const cone=this.cone.tick(this.glass.tick(voice))
+    const y=this.top.tick(this.pickup.tick(.84*cone+.16*di-.092*back)+.091*this.shine.tick(di))
     this.lows+=this.sense*(y-this.lows)
     const p=(y-.38*this.lows)**2
     this.power+=(p-this.power)*(p>this.power?this.rise:this.release)
-    return 1.81*y/Math.sqrt(1+compression*13.6*this.power)
+    const output=1.746*y/Math.sqrt(1+compression*13.6*this.power)
+    // Ease isolated hot DI attacks into the available headroom. At
+    // zero compression the clean channel remains linear.
+    if(compression&&Math.abs(output)>.74){
+      const round=.74+.193*Math.tanh((Math.abs(output)-.74)/.193)
+      return output+compression*(Math.sign(output)*round-output)
+    }
+    return output
   }
 }
 
@@ -509,15 +540,24 @@ export class LiveAmp {
 
 export function guitarTone(source,rate,amount,mode,options){
   const out=new Float32Array(source.length)
-  const amp=new Amp(rate,mode,options),dry=amp.p.id==='dry'
+  // A worker can retain the output of the cabinet + compressor. The
+  // live worklet still uses one Amp and never allocates a track buffer.
+  const memo=options?.preRoom,prior=memo?.signal
+  const amp=prior?null:new Amp(rate,mode,memo?{...options,reverb:0}:options)
+  const dry=prior?false:amp.p.id==='dry'
   let peak=0,power=0
   if(!dry){
     const trim=options?.inputTrim??1
+    const direct=prior||(memo?new Float64Array(source.length):null)
+    const room=memo?new Reverb(rate,options.reverb):null
     for(let i=0;i<source.length;i++){
       if((i&65535)===0)options?.progress?.(i/source.length)
-      const v=amp.tick(source[i]*trim)
+      const note=prior?prior[i]:amp.tick(source[i]*trim)
+      if(direct&&!prior)direct[i]=note
+      const v=room?room.tick(note):note
       out[i]=v;peak=Math.max(peak,Math.abs(v));power+=v*v
     }
+    if(memo)memo.signal=direct
   }
   // Only the final level changes in the mix. The input to the non-linear
   // stages is identical to live monitoring, regardless of the mix fader.

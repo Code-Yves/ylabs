@@ -136,7 +136,18 @@ function takeIndex(key,n){
 }
 export function bassTrack(frames,rate,notes,samples){
   const row=new Float32Array(frames),strikes=new Map()
-  for(const {key,time,duration,velocity,muted,connected,decay=.45} of notes){
+  for(let n=0;n<notes.length;n++){
+    const {key,time,duration,velocity,muted,connected,decay=.45}=notes[n]
+    const prev=notes[n-1],distance=prev?key-prev.key:0
+    // A softer left-hand change can stay on the same string. Require
+    // actual DI continuity, a small interval and room to arrive at pitch.
+    const linked=!!prev?.connected&&!prev.muted&&!muted&&Math.abs(distance)<=4&&distance!==0&&
+      Math.abs(time-prev.time-prev.duration)<.014&&prev.duration>.096&&duration>.112
+    const legato=linked&&velocity<prev.velocity*.954
+    const glide=linked&&Math.abs(distance)>1&&duration>.175&&prev.duration>.155&&
+      prev.decay>.145&&velocity<=prev.velocity*1.01
+    const glideFrames=glide?Math.round(rate*Math.min(.043,.017+.005*Math.abs(distance),duration*.2)):0
+    const startRatio=glide?2**(-distance/12)-1:0
     const a=Math.max(0,Math.round(time*rate)),len=Math.min(frames-a,Math.round(duration*rate))
     if(len<2)continue
     const turn=strikes.get(key)||0
@@ -144,11 +155,11 @@ export function bassTrack(frames,rate,notes,samples){
     const index=takeIndex(key,turn),x=samples.subarray(index*48000,(index+1)*48000)
     const speed=24000/rate*2**((100*(key-index-28)-cents[index])/1200)
     const width=end-joins[index],drop=Math.min(.9,ratios[index])
-    const attack=Math.max(1,rate*(.00065+.0019*Math.max(0,1-velocity)))
+    const attack=Math.max(1,rate*(legato?.0065:glide?.004:.00065+.0019*Math.max(0,1-velocity)))
     const release=Math.min(len*(connected?.14:.26),rate*(connected?.012:muted?.022:.066))
     // The recorded RBX already has a driven mid band. Emphasize the real
     // fundamental of the low strings rather than distorting the lows again.
-    const brightness=Math.min(1,Math.max(0,(velocity-.48)*1.9))
+    const brightness=Math.min(1,Math.max(0,(velocity-.48)*1.9))*(legato?.44:glide?.66:1)
     const air=new Filter(rate,'lp',(muted?2050:3350)+brightness*2900)
     const rumble=new Filter(rate,'hp',Math.min(20,.54*hz(key)),.72)
     const root=new Filter(rate,'peak',hz(key),1.28,Math.max(.1,Math.min(3.5,(39-key)*.26)))
@@ -158,8 +169,13 @@ export function bassTrack(frames,rate,notes,samples){
     const gain=.656*velocity*(turn%2?.983:1)
     const roll=Math.exp(-1/(rate*(muted?.021:.039)))
     const damp=muted?Math.exp(-1/(rate*(.19+.31*decay))):1
-    let transient=1,level=1,cursor=0,sustain=1
+    // Start behind the strongest pick transient on a hammer-on.
+    let transient=legato?.25:glide?.54:1,level=1,cursor=legato?138:0,sustain=1
     for(let j=0;j<len;j++,cursor+=speed){
+      if(j<glideFrames){
+        const t=j/glideFrames
+        cursor+=speed*startRatio*(1-t)*(1-t)*(1+2*t)
+      }
       if(cursor>=end){cursor-=width;sustain*=drop}
       let y=sample(x,cursor)
       if(cursor>end-blend){

@@ -1,4 +1,4 @@
-import {layout,styles,styleFor,styleTitle,keys,strings,sectionNames} from './lead-writer.js?v=55'
+import {layout,styles,styleFor,styleTitle,keys,strings,sectionNames} from './lead-writer.js?v=56'
 
 const cache=new WeakMap()
 const id=t=>JSON.stringify([t.rate,t.song.bpm,layout(t.song)])
@@ -25,12 +25,12 @@ function job(payload,signal,progress){
     signal?.addEventListener('abort',cancel,{once:true})
     function fallback(){
       worker?.terminate()
-      import('./lead-engine.js?v=55').then(({produce})=>{
+      import('./lead-engine.js?v=56').then(({produce})=>{
         if(!done)return produce(payload,progress)
       }).then(r=>finish(resolve,r),e=>finish(reject,e))
     }
     try{
-      worker=new Worker(new URL('./lead-worker.js?v=55',import.meta.url),{type:'module'})
+      worker=new Worker(new URL('./lead-worker.js?v=56',import.meta.url),{type:'module'})
       worker.onmessage=({data})=>{
         if(data.error)finish(reject,Error(data.error))
         else if(data.result)finish(resolve,data.result)
